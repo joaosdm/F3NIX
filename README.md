@@ -22,6 +22,9 @@
   - Uninstall games or emulators directly inside F3NIX (`X` → `A` Confirm / `B` Cancel) without leaving to the stock NXE Storage menu, including `.data` cleanup for GOD/XBLA and safety guards against deleting system folders.
 - **F3NIX Cloud (Google Drive / `rclone` / `gclone` Bridge):**
   - Native lightweight C++ HTTP client (`src/cloud_client.cpp`) paired with a zero-dependency cross-platform bridge (`tools/f3nix_cloud_bridge.py`) to browse cloud folders, stream-download games/ROMs/covers directly to `Hdd1:\` in 64 KB chunks, and upload save backups — secured with Bearer token authentication.
+
+![F3NIX Cloud Preview](preview_f3nix_cloud.png)
+
 - **Built-in Secure FTP Server:**
   - Mandatory `USER`/`PASS` authentication (configurable in `Hdd1:\Fenix\fenix.ini`, default `fenix` / `fenix`), path-traversal protection (`..`), and full support for `PASV`, `LIST`, `RETR`, `STOR`, `MKD`, `DELE`, and `RMD`.
 - **Built-in Dashlaunch (`launch.ini`) Manager:**

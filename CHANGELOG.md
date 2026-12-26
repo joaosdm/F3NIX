@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [0.1.0-alpha] - 2026-12-26
 
 ### Added
+- **Built-in Dashlaunch (`launch.ini`) Manager (`src/launch_ini.h`, `src/launch_ini.cpp`):**
+  - Native reader/writer for `launch.ini` managing `Default`, `plugin1..5`, `liveblock`, `noupdater`, `pingpatch`, `contpatch`, `licpatch`, `fatalreboot`, and `exchandler` directly from the console.
 - **Core C++ Architecture for Xbox 360 (Direct3D 9 + XInput):**
   - 60 FPS main loop (`src/main.cpp`), Liquid Glass theme (`src/theme_nextgen.h`), and D3D9 renderer (`src/ui_renderer.cpp`).
 - **PS5 Home UI × Liquid Glass Layout:**

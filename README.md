@@ -2,9 +2,9 @@
   <img src="assets/f3nix_logo.png" alt="F3NIX Dashboard Logo" width="520" />
 </p>
 
-# F3NIX Dashboard (Xbox 360)
+# F3NIX — Complete Xbox 360 Homebrew Suite & Dashboard
 
-**F3NIX** is a modern, open-source dashboard / launcher (`.xex`) for Xbox 360, designed to deliver a clean, fast, next-gen experience — inspired by the **PS5 Home UI** blended with **Liquid Glass** aesthetics and native **Xbox 360** controller button prompts.
+**F3NIX** is an open-source, next-generation **unlock ecosystem & dashboard (`.xex`)** for Xbox 360 — inspired by Aurora, rebuilt from the ground up to be more modern, easier to set up, and packed with system-level tools to get the absolute most out of your Xbox 360 (compatible with **ABadAvatar + XeUnshackle**, RGH, and JTAG).
 
 ![F3NIX Layout Preview](preview_fenix_layout.png)
 
@@ -22,6 +22,8 @@
   - Uninstall games or emulators directly inside F3NIX (`X` → `A` Confirm / `B` Cancel) without leaving to the stock NXE Storage menu, including `.data` cleanup for GOD/XBLA and safety guards against deleting system folders.
 - **Built-in Secure FTP Server:**
   - Mandatory `USER`/`PASS` authentication (configurable in `Hdd1:\Fenix\fenix.ini`, default `fenix` / `fenix`), path-traversal protection (`..`), and full support for `PASV`, `LIST`, `RETR`, `STOR`, `MKD`, `DELE`, and `RMD`.
+- **Built-in Dashlaunch (`launch.ini`) Manager:**
+  - Configure `liveblock`, `noupdater`, `pingpatch`, `contpatch`, `licpatch`, `Default` boot path, and `plugin1..5` directly from F3NIX (`src/launch_ini.cpp`) without editing files on a PC.
 - **SMC Thermal Telemetry & Fan Control:**
   - Real-time `CPU`, `GPU`, `eDRAM`, and `Chassis` temperature readings via `HalSendSMCMessage`, plus quick fan-speed presets (`START` menu).
 

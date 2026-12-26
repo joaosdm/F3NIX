@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [0.1.0-alpha] - 2026-12-26
 
 ### Added
+- **Cross-Platform Plug & Play USB Installer (`tools/f3nix_installer.py`):**
+  - Zero-dependency Python 3 installer working on both **Windows** (`GetDriveTypeW` removable detection) and **Linux** (`/media`, `/run/media`, `/mnt`), generating `F3NIX/`, `Games/`, `Emuladores/`, `Content/0000000000000000/`, `launch.ini`, and `fenix.ini`.
 - **Built-in Web Control & REST API (`src/web_api.h`, `src/web_api.cpp`):**
   - Lightweight HTTP server on port `9999` exposing a mobile/PC Liquid Glass WebUI (`GET /`), live SMC temperature telemetry (`GET /api/temps`, `GET /api/status`), and remote fan speed control (`POST /api/fan/<percent>`).
 - **Built-in File Manager (`src/file_manager.h`, `src/file_manager.cpp`):**

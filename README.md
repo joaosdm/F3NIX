@@ -53,6 +53,7 @@ F3NIX/
 │   ├── ftp_server.h / .cpp   # Authenticated FTP server
 │   └── config.h / .cpp       # Persistent Hdd1:\Fenix\fenix.ini loader/saver
 └── tools/
+    ├── f3nix_installer.py    # Cross-platform (Windows & Linux) USB Plug & Play installer
     ├── preview_layout.py     # PC 720p UI preview generator
     └── deploy_ftp.py         # Environment-driven 1-click FTP deployer
 ```

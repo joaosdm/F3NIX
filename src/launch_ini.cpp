@@ -19,7 +19,13 @@ static bool ParseBool(const std::string& v) {
 LaunchConfig Load(const std::string& path) {
     LaunchConfig cfg;
     FILE* f = std::fopen(path.c_str(), "r");
-    if (!f) return cfg;
+    if (!f) {
+        cfg.fileFound = false;
+        return cfg;
+    }
+
+    cfg.fileFound = true;
+    cfg.loadedPath = path;
 
     char line[512];
     while (std::fgets(line, sizeof(line), f)) {
@@ -50,6 +56,15 @@ LaunchConfig Load(const std::string& path) {
 
     std::fclose(f);
     return cfg;
+}
+
+LaunchConfig LoadAuto() {
+    const char* candidates[] = { "Usb0:\\launch.ini", "Hdd1:\\launch.ini" };
+    for (const char* path : candidates) {
+        LaunchConfig cfg = Load(path);
+        if (cfg.fileFound) return cfg;
+    }
+    return LaunchConfig{};
 }
 
 bool Save(const LaunchConfig& cfg, const std::string& path) {

@@ -41,6 +41,11 @@ Settings Load(const std::string& path) {
         } else if (std::strncmp(line, "ftp_password=", 13) == 0) {
             std::string pw = TrimLine(line + 13);
             if (!pw.empty()) s.ftpPassword = pw;
+        } else if (std::strncmp(line, "web_api_enabled=", 16) == 0) {
+            s.webApiEnabled = (std::atoi(line + 16) != 0);
+        } else if (std::strncmp(line, "web_api_port=", 13) == 0) {
+            int p = std::atoi(line + 13);
+            if (p > 0 && p <= 65535) s.webApiPort = p;
         } else if (std::strncmp(line, "cloud_enabled=", 14) == 0) {
             s.cloudEnabled = (std::atoi(line + 14) != 0);
         } else if (std::strncmp(line, "cloud_host=", 11) == 0) {
@@ -69,6 +74,8 @@ bool Save(const Settings& s, const std::string& path) {
     std::fprintf(f, "ftp_port=%d\n", s.ftpPort);
     std::fprintf(f, "ftp_user=%s\n", s.ftpUser.c_str());
     std::fprintf(f, "ftp_password=%s\n", s.ftpPassword.c_str());
+    std::fprintf(f, "web_api_enabled=%d\n", s.webApiEnabled ? 1 : 0);
+    std::fprintf(f, "web_api_port=%d\n", s.webApiPort);
     std::fprintf(f, "cloud_enabled=%d\n", s.cloudEnabled ? 1 : 0);
     std::fprintf(f, "cloud_host=%s\n", s.cloudHost.c_str());
     std::fprintf(f, "cloud_port=%d\n", s.cloudPort);

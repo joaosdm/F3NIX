@@ -112,7 +112,8 @@ python3 tools/f3nix_installer.py --target /path/to/usb --orbita-zip /path/to/orb
 
 ---
 
-## Security & Privacy
+## Security, Privacy & Xbox Live Disclaimer
 
-- No personal credentials or private IP addresses are stored in this repository.
-- Change the default FTP password (`fenix` / `fenix`) in `Hdd1:\Fenix\fenix.ini` after initial setup.
+- **No Ban Immunity Guarantee:** Using any modified console or homebrew software on Xbox Live violates the Microsoft Services Agreement and may result in console/account bans. **F3NIX cannot guarantee protection against Microsoft enforcement.** Always prefer **offline / local LAN** usage and local offline profiles.
+- **`launch.ini` / `liveblock`:** `liveblock` and `noupdater` in Dashlaunch help block Xbox Live DNS/updates while the exploit is active in memory, but they are risk-reduction measures — not absolute guarantees. F3NIX verifies whether `Usb0:\launch.ini` or `Hdd1:\launch.ini` was actually read and warns if missing.
+- **No Hardcoded Credentials:** No personal credentials or private IP addresses are stored in this repository. Change the default FTP password (`fenix` / `fenix`) in `Hdd1:\F3NIX\fenix.ini` after initial setup; FTP, Web API, and Cloud can each be toggled independently in `fenix.ini`.

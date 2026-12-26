@@ -12,6 +12,9 @@ All notable changes to this project will be documented in this file.
   - Removed "Arcade" and "Emuladores" tabs from the top bar, keeping a clean single **"Jogos"** header for games while moving all **Apps & Emulators** into the bottom 16:9 strip.
 
 ### Fixed
+- **Honest `launch.ini` Verification & Xbox Live Disclaimer:**
+  - `launch_ini.cpp` now searches both `Usb0:\launch.ini` and `Hdd1:\launch.ini` via `LoadAuto()` and tracks `fileFound`/`loadedPath`, preventing false `"LiveBlock ON"` indicators when `launch.ini` is missing.
+  - Added configurable `web_api_enabled`/`web_api_port` in `fenix.ini`, documented the XEDK requirement for `XNET_STARTUP_BYPASS_SECURITY` in `main.cpp`, and added an explicit Xbox Live risk disclaimer to `README.md`.
 - **Unified `Hdd1:\F3NIX\` paths:** updated `config.h`, `font_renderer.h`, `app_manager.cpp`, and `deploy_ftp.py` to consistently use `F3NIX` instead of legacy `Fenix`.
 - **Network Stack Lifecycle:** centralized `XNetStartup`/`WSAStartup` and `WSACleanup` in `src/main.cpp` so Web API, Cloud Client, and Stream Play work even when FTP is disabled.
 - **Atomic Library Cache:** `library_cache.cpp` now writes to `library.db.tmp` before renaming to `library.db`, and refreshes cache after manual rescans and app deletions.

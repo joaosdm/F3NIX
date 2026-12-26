@@ -151,10 +151,14 @@ void Renderer::RenderFrame(const AppState& state) {
         if (logoTex) {
             DrawTexturedRect(320.0f, 140.0f, 640.0f, 360.0f, logoTex);
         }
-        const char* statusMsg = state.liveblockActive
-            ? FenixI18n::Tr(FenixI18n::Key::SplashUnlockOn)
-            : FenixI18n::Tr(FenixI18n::Key::SplashUnlockOff);
-        D3DCOLOR statusCol = state.liveblockActive ? FenixTheme::COLOR_TEMP_OK : FenixTheme::COLOR_TEMP_WARN;
+        const char* statusMsg = !state.launchIniFound
+            ? "F3NIX  |  launch.ini NOT FOUND (Use Offline)"
+            : (state.liveblockActive
+                ? FenixI18n::Tr(FenixI18n::Key::SplashUnlockOn)
+                : FenixI18n::Tr(FenixI18n::Key::SplashUnlockOff));
+        D3DCOLOR statusCol = (state.launchIniFound && state.liveblockActive)
+            ? FenixTheme::COLOR_TEMP_OK
+            : FenixTheme::COLOR_TEMP_WARN;
         g_fonts.DrawText(460.0f, 540.0f, statusMsg, statusCol);
         g_device->EndScene();
         g_device->Present(nullptr, nullptr, nullptr, nullptr);

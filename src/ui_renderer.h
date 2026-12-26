@@ -21,7 +21,8 @@ struct AppState {
     int quickMenuCursor = 0;
     bool deleteConfirmOpen = false;
     bool splashActive = true;       // Splash rápida (~0.9s) na abertura
-    bool liveblockActive = true;    // Selo "Unlock Active • LiveBlock ON"
+    bool launchIniFound = false;    // true somente se launch.ini foi lido do disco
+    bool liveblockActive = false;   // Valor efetivamente lido de launch.ini
 };
 
 class Renderer {

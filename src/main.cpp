@@ -19,6 +19,8 @@
 
 static void InitNetworkStack() {
 #ifdef _XBOX
+    // XEDK requirement: XNET_STARTUP_BYPASS_SECURITY enables standard LAN TCP/UDP sockets
+    // (FTP, local Web API, Cloud Bridge, Stream Play) without Xbox Live IPSec tunneling.
     XNetStartupParams xnsp;
     ZeroMemory(&xnsp, sizeof(xnsp));
     xnsp.cfgSizeOfStruct = sizeof(XNetStartupParams);
@@ -76,11 +78,14 @@ int main() {
     }
 
     FenixWebAPI::Server webApi;
-    webApi.Start(9999);
+    if (state.settings.webApiEnabled) {
+        webApi.Start(state.settings.webApiPort);
+    }
 
-    // Lê status do launch.ini para exibir selo "Unlock Active • LiveBlock ON" na splash rápida
-    FenixDashlaunch::LaunchConfig launchCfg = FenixDashlaunch::Load();
-    state.liveblockActive = launchCfg.liveblock;
+    // Lê explicitamente Usb0:\launch.ini ou Hdd1:\launch.ini (nunca assume LiveBlock ON se arquivo faltar)
+    FenixDashlaunch::LaunchConfig launchCfg = FenixDashlaunch::LoadAuto();
+    state.launchIniFound = launchCfg.fileFound;
+    state.liveblockActive = launchCfg.fileFound && launchCfg.liveblock;
 
     state.activeCategory = static_cast<FenixScanner::Category>(
         state.settings.lastCategory % static_cast<int>(FenixScanner::Category::Count)

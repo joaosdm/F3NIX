@@ -6,6 +6,7 @@
 #include "smc.h"
 #include "theme_nextgen.h"
 #include "ui_renderer.h"
+#include "web_api.h"
 
 #ifdef _XBOX
 #include <xtl.h>
@@ -45,6 +46,9 @@ int main() {
         ftpCfg.password = state.settings.ftpPassword;
         ftpServer.Start(ftpCfg);
     }
+
+    FenixWebAPI::Server webApi;
+    webApi.Start(9999);
 
     state.activeCategory = static_cast<FenixScanner::Category>(
         state.settings.lastCategory % static_cast<int>(FenixScanner::Category::Count)
@@ -116,7 +120,10 @@ int main() {
                 if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
                     int next = (static_cast<int>(state.activeCategory) + 1) %
                                static_cast<int>(FenixScanner::Category::Count);
-                    state.activeCategory = static_cast<FenixScanner::Category>(next);
+                    FenixWebAPI::Server webApi;
+    webApi.Start(9999);
+
+    state.activeCategory = static_cast<FenixScanner::Category>(next);
                     state.settings.lastCategory = next;
                     FenixConfig::Save(state.settings);
                     RefreshFiltered(state);
@@ -124,7 +131,10 @@ int main() {
                 if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
                     int count = static_cast<int>(FenixScanner::Category::Count);
                     int prev = (static_cast<int>(state.activeCategory) + count - 1) % count;
-                    state.activeCategory = static_cast<FenixScanner::Category>(prev);
+                    FenixWebAPI::Server webApi;
+    webApi.Start(9999);
+
+    state.activeCategory = static_cast<FenixScanner::Category>(prev);
                     state.settings.lastCategory = prev;
                     FenixConfig::Save(state.settings);
                     RefreshFiltered(state);
@@ -162,6 +172,7 @@ int main() {
         frameCount++;
     }
 
+    webApi.Stop();
     ftpServer.Stop();
     renderer.Shutdown();
     return 0;

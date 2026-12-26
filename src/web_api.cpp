@@ -1,0 +1,162 @@
+#include "web_api.h"
+#include "smc.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#ifdef _XBOX
+#include <xtl.h>
+#include <winsockx.h>
+#endif
+
+namespace FenixWebAPI {
+
+#ifdef _XBOX
+static SOCKET g_httpSock = INVALID_SOCKET;
+static HANDLE g_httpThread = nullptr;
+static volatile bool g_httpStop = false;
+
+static void SendHttpResponse(SOCKET client, const char* status, const char* contentType, const std::string& body) {
+    char header[512];
+    std::snprintf(header, sizeof(header),
+                  "HTTP/1.1 %s\r\n"
+                  "Content-Type: %s\r\n"
+                  "Content-Length: %u\r\n"
+                  "Access-Control-Allow-Origin: *\r\n"
+                  "Connection: close\r\n\r\n",
+                  status, contentType, static_cast<unsigned int>(body.size()));
+    send(client, header, static_cast<int>(std::strlen(header)), 0);
+    if (!body.empty()) {
+        send(client, body.c_str(), static_cast<int>(body.size()), 0);
+    }
+}
+
+static std::string BuildTempsJson() {
+    FenixSMC::Temperatures t = FenixSMC::ReadTemperatures();
+    char json[256];
+    std::snprintf(json, sizeof(json),
+                  "{\"cpu\":%.1f,\"gpu\":%.1f,\"edram\":%.1f,\"chassis\":%.1f}",
+                  t.cpu, t.gpu, t.edram, t.chassis);
+    return std::string(json);
+}
+
+static std::string BuildDashboardHtml() {
+    FenixSMC::Temperatures t = FenixSMC::ReadTemperatures();
+    char html[1536];
+    std::snprintf(html, sizeof(html),
+                  "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+                  "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                  "<title>F3NIX Web Control</title>"
+                  "<style>body{background:#070a12;color:#f8fafc;font-family:sans-serif;padding:24px;}"
+                  ".card{background:rgba(30,41,59,0.65);border:1px solid rgba(255,255,255,0.15);"
+                  "border-radius:16px;padding:20px;max-width:440px;margin:auto;}"
+                  "h1{color:#ff6b2b;margin-top:0;}button{background:#38bdf8;border:none;color:#070a12;"
+                  "padding:10px 14px;border-radius:10px;font-weight:bold;margin:4px;cursor:pointer;}</style>"
+                  "</head><body><div class='card'><h1>F3NIX Web Control</h1>"
+                  "<p>CPU: <b>%.1f &deg;C</b> | GPU: <b>%.1f &deg;C</b><br>"
+                  "eDRAM: <b>%.1f &deg;C</b> | Case: <b>%.1f &deg;C</b></p>"
+                  "<div><button onclick=\"fetch('/api/fan/0',{method:'POST'})\">Fan Auto</button>"
+                  "<button onclick=\"fetch('/api/fan/60',{method:'POST'})\">60%%</button>"
+                  "<button onclick=\"fetch('/api/fan/70',{method:'POST'})\">70%%</button>"
+                  "<button onclick=\"fetch('/api/fan/80',{method:'POST'})\">80%%</button></div>"
+                  "</div></body></html>",
+                  t.cpu, t.gpu, t.edram, t.chassis);
+    return std::string(html);
+}
+
+static void HandleHttpClient(SOCKET client) {
+    char req[1024];
+    int n = recv(client, req, sizeof(req) - 1, 0);
+    if (n <= 0) {
+        closesocket(client);
+        return;
+    }
+    req[n] = '\0';
+
+    if (std::strncmp(req, "GET /api/temps", 14) == 0) {
+        SendHttpResponse(client, "200 OK", "application/json", BuildTempsJson());
+    } else if (std::strncmp(req, "GET /api/status", 15) == 0) {
+        std::string body = "{\"name\":\"F3NIX\",\"version\":\"0.1.0-alpha\",\"temps\":" + BuildTempsJson() + "}";
+        SendHttpResponse(client, "200 OK", "application/json", body);
+    } else if (std::strncmp(req, "POST /api/fan/", 14) == 0) {
+        int pct = std::atoi(req + 14);
+        FenixSMC::SetFanSpeed(pct);
+        char body[64];
+        std::snprintf(body, sizeof(body), "{\"ok\":true,\"fan_percent\":%d}", pct);
+        SendHttpResponse(client, "200 OK", "application/json", body);
+    } else if (std::strncmp(req, "GET / ", 6) == 0) {
+        SendHttpResponse(client, "200 OK", "text/html; charset=utf-8", BuildDashboardHtml());
+    } else {
+        SendHttpResponse(client, "404 Not Found", "application/json", "{\"error\":\"not_found\"}");
+    }
+
+    closesocket(client);
+}
+
+static DWORD WINAPI HttpThreadProc(LPVOID) {
+    while (!g_httpStop && g_httpSock != INVALID_SOCKET) {
+        sockaddr_in ca;
+        int len = sizeof(ca);
+        SOCKET client = accept(g_httpSock, reinterpret_cast<sockaddr*>(&ca), &len);
+        if (client != INVALID_SOCKET) {
+            HandleHttpClient(client);
+        }
+    }
+    return 0;
+}
+#endif
+
+bool Server::Start(int port) {
+    if (m_running) return true;
+    m_port = port;
+
+#ifdef _XBOX
+    g_httpSock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (g_httpSock == INVALID_SOCKET) return false;
+
+    sockaddr_in addr;
+    ZeroMemory(&addr, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = INADDR_ANY;
+    addr.sin_port = htons(static_cast<u_short>(port));
+
+    if (bind(g_httpSock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR ||
+        listen(g_httpSock, 4) == SOCKET_ERROR) {
+        closesocket(g_httpSock);
+        g_httpSock = INVALID_SOCKET;
+        return false;
+    }
+
+    g_httpStop = false;
+    g_httpThread = CreateThread(nullptr, 0, HttpThreadProc, nullptr, 0, nullptr);
+    m_running = (g_httpThread != nullptr);
+    return m_running;
+#else
+    m_running = true;
+    return true;
+#endif
+}
+
+void Server::Stop() {
+    if (!m_running) return;
+#ifdef _XBOX
+    g_httpStop = true;
+    if (g_httpSock != INVALID_SOCKET) {
+        closesocket(g_httpSock);
+        g_httpSock = INVALID_SOCKET;
+    }
+    if (g_httpThread) {
+        WaitForSingleObject(g_httpThread, 2000);
+        CloseHandle(g_httpThread);
+        g_httpThread = nullptr;
+    }
+#endif
+    m_running = false;
+}
+
+bool Server::IsRunning() const {
+    return m_running;
+}
+
+} // namespace FenixWebAPI

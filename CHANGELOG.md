@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [0.1.0-alpha] - 2026-12-26
 
 ### Added
+- **Built-in Web Control & REST API (`src/web_api.h`, `src/web_api.cpp`):**
+  - Lightweight HTTP server on port `9999` exposing a mobile/PC Liquid Glass WebUI (`GET /`), live SMC temperature telemetry (`GET /api/temps`, `GET /api/status`), and remote fan speed control (`POST /api/fan/<percent>`).
 - **Built-in File Manager (`src/file_manager.h`, `src/file_manager.cpp`):**
   - Browse `Hdd1:\`, `Usb0:\`, and `HddX:\`, copy files/folders recursively in 64 KB chunks with progress callback, move across drives, create folders, and safely delete entries.
 - **Built-in Dashlaunch (`launch.ini`) Manager (`src/launch_ini.h`, `src/launch_ini.cpp`):**

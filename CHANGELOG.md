@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 ## [0.1.0-alpha] - 2026-12-26
 
 ### Added
+- **Native Multi-System Emulator Hub (`src/emulator_hub.h`, `src/emulator_hub.cpp`):**
+  - Built-in catalog & auto-detection for 11 Xbox 360 emulators (`SNES360 Enhanced`, `PCSXR-360`, `RetroArch 360`, `FBA Next 360`, `Genesis Plus GX`, `FCE360`, `VBA360/mGBA`, `Mupen64-360`, `PPSSPP 360`, `ScummVM 360`, and `DOSBox 360`), including ROM counting, ROM listing, and direct launching.
+  - Updated `tools/f3nix_installer.py` to pre-create ready-to-use `Emuladores/<System>/Roms` folders on USB drives.
 - **Cross-Platform Plug & Play USB Installer (`tools/f3nix_installer.py`):**
   - Zero-dependency Python 3 installer working on both **Windows** (`GetDriveTypeW` removable detection) and **Linux** (`/media`, `/run/media`, `/mnt`), generating `F3NIX/`, `Games/`, `Emuladores/`, `Content/0000000000000000/`, `launch.ini`, and `fenix.ini`.
 - **Built-in Web Control & REST API (`src/web_api.h`, `src/web_api.cpp`):**

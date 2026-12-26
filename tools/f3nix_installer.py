@@ -88,8 +88,18 @@ def install_to_target(target: Path, boot_mode: str, ftp_user: str, ftp_pass: str
         target / "F3NIX" / "Assets",
         target / "F3NIX" / "Cache",
         target / "Games",
-        target / "Emuladores",
         target / "Content" / "0000000000000000",
+        target / "Emuladores" / "SNES360" / "Roms",
+        target / "Emuladores" / "PCSXR-360" / "Roms",
+        target / "Emuladores" / "RetroArch" / "Roms",
+        target / "Emuladores" / "FBANext" / "Roms",
+        target / "Emuladores" / "GenesisPlusGX" / "Roms",
+        target / "Emuladores" / "FCE360" / "Roms",
+        target / "Emuladores" / "VBA360" / "Roms",
+        target / "Emuladores" / "Mupen64-360" / "Roms",
+        target / "Emuladores" / "PPSSPP" / "Roms",
+        target / "Emuladores" / "ScummVM" / "Games",
+        target / "Emuladores" / "DOSBox" / "Games",
     ]
     for d in dirs:
         print(f"  [DIR ] {d}")

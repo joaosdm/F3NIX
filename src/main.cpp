@@ -1,0 +1,168 @@
+#include "app_manager.h"
+#include "config.h"
+#include "ftp_server.h"
+#include "launcher.h"
+#include "scanner.h"
+#include "smc.h"
+#include "theme_nextgen.h"
+#include "ui_renderer.h"
+
+#ifdef _XBOX
+#include <xtl.h>
+#endif
+
+static void RefreshFiltered(FenixUI::AppState& state) {
+    state.filteredIndices = FenixScanner::FilterByCategory(state.games, state.activeCategory);
+    if (state.selectedIndex >= static_cast<int>(state.filteredIndices.size())) {
+        state.selectedIndex = 0;
+    }
+}
+
+static int NextFanPreset(int current) {
+    if (current <= 0) return 60;
+    if (current < 70) return 70;
+    if (current < 80) return 80;
+    return 0; // Volta para Auto
+}
+
+int main() {
+    FenixUI::Renderer renderer;
+    if (!renderer.Init()) {
+        return -1;
+    }
+
+    FenixUI::AppState state;
+    state.settings = FenixConfig::Load();
+    if (state.settings.fanSpeedPercent > 0) {
+        FenixSMC::SetFanSpeed(state.settings.fanSpeedPercent);
+    }
+
+    FenixFTP::Server ftpServer;
+    if (state.settings.ftpEnabled) {
+        FenixFTP::ServerConfig ftpCfg;
+        ftpCfg.port = state.settings.ftpPort;
+        ftpCfg.username = state.settings.ftpUser;
+        ftpCfg.password = state.settings.ftpPassword;
+        ftpServer.Start(ftpCfg);
+    }
+
+    state.activeCategory = static_cast<FenixScanner::Category>(
+        state.settings.lastCategory % static_cast<int>(FenixScanner::Category::Count)
+    );
+    state.games = FenixScanner::ScanAllDefaultPaths();
+    RefreshFiltered(state);
+    state.temps = FenixSMC::ReadTemperatures();
+
+    unsigned int frameCount = 0;
+    bool running = true;
+
+    while (running) {
+        if (frameCount % 60 == 0) {
+            state.temps = FenixSMC::ReadTemperatures();
+        }
+
+#ifdef _XBOX
+        XINPUT_STATE pad;
+        if (XInputGetState(0, &pad) == ERROR_SUCCESS) {
+            static WORD prevButtons = 0;
+            WORD pressed = pad.Gamepad.wButtons & ~prevButtons;
+            prevButtons = pad.Gamepad.wButtons;
+
+            if (state.deleteConfirmOpen) {
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    state.deleteConfirmOpen = false;
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    if (!state.filteredIndices.empty()) {
+                        int idx = state.filteredIndices[state.selectedIndex];
+                        if (FenixAppManager::DeleteGame(state.games[idx])) {
+                            state.games = FenixScanner::ScanAllDefaultPaths();
+                            RefreshFiltered(state);
+                        }
+                    }
+                    state.deleteConfirmOpen = false;
+                }
+            } else if (state.quickMenuOpen) {
+                if (pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START)) {
+                    state.quickMenuOpen = false;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                    state.quickMenuCursor = (state.quickMenuCursor + 1) % 3;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                    state.quickMenuCursor = (state.quickMenuCursor + 2) % 3;
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    if (state.quickMenuCursor == 0) {
+                        // Alternar preset do cooler (Auto -> 60% -> 70% -> 80%)
+                        state.settings.fanSpeedPercent = NextFanPreset(state.settings.fanSpeedPercent);
+                        FenixSMC::SetFanSpeed(state.settings.fanSpeedPercent);
+                        FenixConfig::Save(state.settings);
+                    } else if (state.quickMenuCursor == 1) {
+                        // Re-escanear jogos
+                        state.games = FenixScanner::ScanAllDefaultPaths();
+                        RefreshFiltered(state);
+                        state.quickMenuOpen = false;
+                    } else if (state.quickMenuCursor == 2) {
+                        // Voltar para NXE
+                        FenixLauncher::ReturnToNXE();
+                        running = false;
+                    }
+                }
+            } else {
+                if ((pressed & XINPUT_GAMEPAD_DPAD_RIGHT) &&
+                    state.selectedIndex + 1 < static_cast<int>(state.filteredIndices.size())) {
+                    state.selectedIndex++;
+                }
+                if ((pressed & XINPUT_GAMEPAD_DPAD_LEFT) && state.selectedIndex > 0) {
+                    state.selectedIndex--;
+                }
+                if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
+                    int next = (static_cast<int>(state.activeCategory) + 1) %
+                               static_cast<int>(FenixScanner::Category::Count);
+                    state.activeCategory = static_cast<FenixScanner::Category>(next);
+                    state.settings.lastCategory = next;
+                    FenixConfig::Save(state.settings);
+                    RefreshFiltered(state);
+                }
+                if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
+                    int count = static_cast<int>(FenixScanner::Category::Count);
+                    int prev = (static_cast<int>(state.activeCategory) + count - 1) % count;
+                    state.activeCategory = static_cast<FenixScanner::Category>(prev);
+                    state.settings.lastCategory = prev;
+                    FenixConfig::Save(state.settings);
+                    RefreshFiltered(state);
+                }
+                if (pressed & XINPUT_GAMEPAD_X) {
+                    if (!state.filteredIndices.empty()) {
+                        state.deleteConfirmOpen = true;
+                    }
+                }
+                if (pressed & XINPUT_GAMEPAD_START) {
+                    state.quickMenuOpen = true;
+                    state.quickMenuCursor = 0;
+                }
+                if (pressed & XINPUT_GAMEPAD_A) {
+                    if (!state.filteredIndices.empty()) {
+                        int idx = state.filteredIndices[state.selectedIndex];
+                        FenixLauncher::LaunchXex(state.games[idx].execPath);
+                    }
+                }
+                if (pressed & XINPUT_GAMEPAD_BACK) {
+                    FenixLauncher::ReturnToNXE();
+                    running = false;
+                }
+            }
+        }
+#else
+        running = false;
+#endif
+
+        float targetScroll = state.selectedIndex * (FenixTheme::TILE_IDLE_SIZE + FenixTheme::TILE_GAP);
+        if (targetScroll < 0.0f) targetScroll = 0.0f;
+        state.scrollOffset += (targetScroll - state.scrollOffset) * 0.18f;
+
+        renderer.RenderFrame(state);
+        frameCount++;
+    }
+
+    ftpServer.Stop();
+    renderer.Shutdown();
+    return 0;
+}

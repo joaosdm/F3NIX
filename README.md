@@ -1,0 +1,74 @@
+<p align="center">
+  <img src="assets/f3nix_logo.png" alt="F3NIX Dashboard Logo" width="520" />
+</p>
+
+# F3NIX Dashboard (Xbox 360)
+
+**F3NIX** is a modern, open-source dashboard / launcher (`.xex`) for Xbox 360, designed to deliver a clean, fast, next-gen experience — inspired by the **PS5 Home UI** blended with **Liquid Glass** aesthetics and native **Xbox 360** controller button prompts.
+
+![F3NIX Layout Preview](preview_fenix_layout.png)
+
+---
+
+## Key Features
+
+- **Modern UI (PS5 Home UI × Liquid Glass):**
+  - Open edge-to-edge canvas for full-screen game key art, free of technical clutter (no Title IDs or raw file paths exposed to the player).
+  - Top row of 1:1 rounded tiles with a clean focus ring (4px gap), soft drop shadows, and authentic color-coded Xbox 360 button glyphs (`A`, `B`, `X`, `Y`).
+  - Bottom 16:9 quick-access strip for emulators and system tools.
+- **Native Game & Emulator Discovery:**
+  - Automatically scans **GOD** and **XBLA** packages (parsing Big-Endian STFS headers for UTF-16BE titles and embedded PNG icons), extracted **XEX** titles, and **Emulators**.
+- **Direct App Deletion:**
+  - Uninstall games or emulators directly inside F3NIX (`X` → `A` Confirm / `B` Cancel) without leaving to the stock NXE Storage menu, including `.data` cleanup for GOD/XBLA and safety guards against deleting system folders.
+- **Built-in Secure FTP Server:**
+  - Mandatory `USER`/`PASS` authentication (configurable in `Hdd1:\Fenix\fenix.ini`, default `fenix` / `fenix`), path-traversal protection (`..`), and full support for `PASV`, `LIST`, `RETR`, `STOR`, `MKD`, `DELE`, and `RMD`.
+- **SMC Thermal Telemetry & Fan Control:**
+  - Real-time `CPU`, `GPU`, `eDRAM`, and `Chassis` temperature readings via `HalSendSMCMessage`, plus quick fan-speed presets (`START` menu).
+
+---
+
+## Project Structure
+
+```text
+F3NIX/
+├── README.md                 # Project overview
+├── CHANGELOG.md              # Version history
+├── .gitignore                # Excludes local configs and build artifacts
+├── preview_fenix_layout.png  # 720p visual layout preview
+├── assets/
+│   └── f3nix_logo.png        # Official F3NIX branding banner
+├── src/
+│   ├── main.cpp              # 60 FPS main loop (Direct3D 9 + XInput)
+│   ├── theme_nextgen.h       # Liquid Glass palette & 720p layout metrics
+│   ├── ui_renderer.h / .cpp  # Direct3D 9 UI renderer
+│   ├── asset_loader.h / .cpp # D3D9 PNG/DDS texture cache (RAM-capped)
+│   ├── font_renderer.h / .cpp# Font wrapper & color-coded Xbox 360 button glyphs
+│   ├── stfs_reader.h / .cpp  # Big-Endian STFS/GOD/XBLA header parser
+│   ├── scanner.h / .cpp      # Game scanner & category filters
+│   ├── app_manager.h / .cpp  # Safe direct app/game deletion
+│   ├── launcher.h / .cpp     # Title launching via XLaunchNewImage
+│   ├── smc.h / .cpp          # SMC temperature sensors & fan control
+│   ├── ftp_server.h / .cpp   # Authenticated FTP server
+│   └── config.h / .cpp       # Persistent Hdd1:\Fenix\fenix.ini loader/saver
+└── tools/
+    ├── preview_layout.py     # PC 720p UI preview generator
+    └── deploy_ftp.py         # Environment-driven 1-click FTP deployer
+```
+
+---
+
+## Building & Deploying
+
+1. **Build `Fenix.xex`:** requires **Xbox 360 SDK (XEDK 21256.3)** (PowerPC 64-bit Big-Endian + Direct3D 9).
+2. **Deploy to Xbox 360 over FTP:**
+   ```bash
+   FENIX_XBOX_IP=192.168.1.100 FENIX_FTP_USER=fenix FENIX_FTP_PASS=your_password python3 tools/deploy_ftp.py
+   ```
+3. **Set as default dashboard (optional):** point `Default = Hdd:\Fenix\Fenix.xex` in your `launch.ini`.
+
+---
+
+## Security & Privacy
+
+- No personal credentials or private IP addresses are stored in this repository.
+- Change the default FTP password (`fenix` / `fenix`) in `Hdd1:\Fenix\fenix.ini` after initial setup.

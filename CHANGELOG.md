@@ -1,0 +1,28 @@
+# Changelog — F3NIX Dashboard
+
+All notable changes to this project will be documented in this file.
+
+## [0.1.0-alpha] - 2026-12-26
+
+### Added
+- **Core C++ Architecture for Xbox 360 (Direct3D 9 + XInput):**
+  - 60 FPS main loop (`src/main.cpp`), Liquid Glass theme (`src/theme_nextgen.h`), and D3D9 renderer (`src/ui_renderer.cpp`).
+- **PS5 Home UI × Liquid Glass Layout:**
+  - Clean full-screen canvas without technical clutter (no Title IDs or raw paths shown to the user).
+  - Top row of 1:1 rounded tiles with a 4px-gap focus ring, soft drop shadows, and continuous translucent glass surfaces.
+  - Authentic color-coded Xbox 360 button glyphs (`A` green, `B` red, `X` blue, `Y` yellow) in `src/font_renderer.cpp`.
+  - Bottom 16:9 quick-access strip for emulators and tools.
+  - Official **F3NIX** logo (`assets/f3nix_logo.png`) and 720p layout preview (`tools/preview_layout.py`).
+- **Native Game & Emulator Discovery:**
+  - Big-Endian STFS/GOD/XBLA header parser (`src/stfs_reader.cpp`) extracting UTF-16BE titles and embedded PNG thumbnails.
+  - Automatic scanner (`src/scanner.cpp`) for `Hdd1:\Content\0000000000000000\`, `Hdd1:\Games\`, `Hdd1:\Emuladores\`, and `Usb0:\Games\` with category filtering (`LB`/`RB`).
+- **Cover & Font Loader (`src/asset_loader.cpp`, `src/font_renderer.cpp`):**
+  - RAM-capped D3D9 texture cache supporting both in-memory PNGs and on-disk artwork.
+- **SMC Thermal Telemetry & Fan Control (`src/smc.cpp`):**
+  - Live `CPU`, `GPU`, `eDRAM`, and `Chassis` temperature readings via `HalSendSMCMessage` and fan-speed presets (`START` quick menu).
+- **Built-in Secure FTP Server (`src/ftp_server.cpp`):**
+  - Mandatory `USER`/`PASS` authentication (`Hdd1:\Fenix\fenix.ini`, default `fenix`/`fenix`), path-traversal protection (`..`), and full `PASV`, `LIST`, `RETR`, `STOR`, `MKD`, `DELE`, and `RMD` support.
+- **Direct App Deletion (`src/app_manager.cpp`):**
+  - Safe in-dashboard deletion (`X` → `A` Confirm / `B` Cancel) for GOD/XBLA packages (including `.data`) and XEX/Emulator folders, with system-path safeguards.
+- **FTP Deploy Script (`tools/deploy_ftp.py`):**
+  - Driven by environment variables (`FENIX_XBOX_IP`, `FENIX_FTP_USER`, `FENIX_FTP_PASS`) with zero hardcoded credentials.

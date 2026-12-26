@@ -1,0 +1,30 @@
+#pragma once
+
+#include "config.h"
+#include "scanner.h"
+#include "smc.h"
+#include <vector>
+
+namespace FenixUI {
+
+struct AppState {
+    std::vector<FenixScanner::GameEntry> games;
+    std::vector<int> filteredIndices;
+    FenixScanner::Category activeCategory = FenixScanner::Category::All;
+    int selectedIndex = 0;
+    float scrollOffset = 0.0f;
+    FenixSMC::Temperatures temps = { 0, 0, 0, 0 };
+    FenixConfig::Settings settings;
+    bool quickMenuOpen = false;
+    int quickMenuCursor = 0;
+    bool deleteConfirmOpen = false;
+};
+
+class Renderer {
+public:
+    bool Init();
+    void Shutdown();
+    void RenderFrame(const AppState& state);
+};
+
+} // namespace FenixUI

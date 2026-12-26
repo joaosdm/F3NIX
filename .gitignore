@@ -1,0 +1,16 @@
+# Build outputs
+build/
+*.xex
+*.obj
+*.pdb
+*.exe
+*.dll
+
+# Local config / credentials
+fenix.ini
+.env
+
+# Python / OS
+__pycache__/
+*.pyc
+.DS_Store

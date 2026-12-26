@@ -80,7 +80,11 @@ F3NIX/
 ## Third-Party Integrations
 
 ### Orbita (Xbox Cloud Gaming / xCloud)
-F3NIX includes native detection and 1-click launching (`src/orbita_integration.cpp`) for **[Orbita](https://x360.pistatrack.com)** when installed at `Hdd1:\Apps\orbita\default.xex` (or `Usb0:\Apps\orbita\default.xex`). You can also install your own downloaded Orbita package via the F3NIX installer:
+F3NIX includes native detection and 1-click launching (`src/orbita_integration.cpp`) for **[Orbita](https://x360.pistatrack.com)** when installed at `Hdd1:\Apps\orbita\default.xex` (or `Usb0:\Apps\orbita\default.xex`), letting you stream modern next-gen titles (Forza Horizon, Call of Duty: Black Ops 6, EA FC, Assassin's Creed, Fortnite) at 60 FPS on your Xbox 360.
+
+![F3NIX Orbita Integration Preview](preview_f3nix_orbita.png)
+
+You can also install your own downloaded Orbita package via the F3NIX installer:
 ```bash
 python3 tools/f3nix_installer.py --target /path/to/usb --orbita-zip /path/to/orbita-XEX.zip
 ```

@@ -134,29 +134,26 @@ def main():
     vig_l[:, :, 3] = np.clip((x_vig[:, :, 0] ** 1.8) * 195, 0, 255).astype(np.uint8)
     img.alpha_composite(Image.fromarray(vig_l, "RGBA"))
 
-    # 1. Topo minimalista PS5 (contraste claro entre ativo Bold e inativos Light/55%)
+    # 1. Topo minimalista PS5 (apenas "Jogos" à esquerda + telemetria e relógio à direita)
     f_tab_b = load_font(22, bold=True)
-    f_tab = load_font(22, bold=False)
     f_clock = load_font(20, bold=False)
     f_temp = load_font(15, bold=False)
     draw_text_soft(img, (56, 26), "Jogos", f_tab_b)
-    draw_text_soft(img, (150, 26), "Arcade", f_tab, fill=(220, 228, 240, 145))
-    draw_text_soft(img, (250, 26), "Emuladores", f_tab, fill=(220, 228, 240, 145))
 
     draw_text_soft(img, (935, 32), "CPU 68°C  •  GPU 61°C", f_temp, fill=(215, 225, 240, 165))
     draw_text_soft(img, (1152, 27), "18:42", f_clock, fill=(245, 248, 255, 230))
 
-    # 2. Fileira Superior de Ícones 1:1 (120x120 ativo com anel + gap, 84x84 inativos limpos)
+    # 2. Fileira Superior de Ícones 1:1 (apenas Jogos)
     top_games = [
         ("HALO", (55, 130, 220)),
         ("FORZA", (200, 65, 80)),
         ("GTA V", (55, 165, 105)),
         ("RDR", (195, 72, 52)),
         ("FABLE", (72, 150, 120)),
-        ("SNES", (125, 88, 210)),
-        ("PS1", (65, 145, 185)),
         ("GEARS", (145, 62, 68)),
         ("COD", (95, 110, 135)),
+        ("SKYRIM", (88, 120, 150)),
+        ("BIOSHOCK", (52, 132, 142)),
     ]
     cur_x = 56
     f_tile = load_font(14, bold=True)
@@ -190,17 +187,17 @@ def main():
     draw_xbox_button(img, 462, 432, 13, "X", (59, 130, 246))  # Azul Xbox
     draw_text_soft(img, (486, 422), "Opções", f_btn, fill=(230, 238, 250, 220))
 
-    # 4. Faixa Inferior 16:9 (180x100, border-radius 8px, título leve como no PS5)
+    # 4. Faixa Inferior 16:9 (Apps e Emuladores)
     f_sec = load_font(16, bold=False)
-    draw_text_soft(img, (56, 540), "Acesso rápido e Emuladores", f_sec, fill=(230, 238, 250, 175))
+    draw_text_soft(img, (56, 540), "Apps e Emuladores", f_sec, fill=(230, 238, 250, 175))
 
     quick_items = [
         ("SNES360", (115, 85, 205)),
         ("PCSXR-360", (55, 135, 175)),
-        ("COOLER", (220, 105, 55)),
-        ("FTP / REDE", (52, 165, 135)),
+        ("RETROARCH", (72, 155, 125)),
+        ("FBA NEXT", (215, 105, 55)),
         ("ARQUIVOS", (85, 105, 145)),
-        ("CONFIG", (155, 78, 145)),
+        ("CONFIG / FTP", (155, 78, 145)),
     ]
     for i, (qname, qcol) in enumerate(quick_items):
         qx = 56 + i * (180 + 18)

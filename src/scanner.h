@@ -15,10 +15,8 @@ enum class GameType {
 };
 
 enum class Category {
-    All = 0,
-    Xbox360,
-    XBLA,
-    Emulators,
+    Games = 0,     // Fileira superior: Jogos (GOD, XBLA, XEX)
+    AppsAndEmus,   // Faixa inferior: Apps e Emuladores
     Count
 };
 

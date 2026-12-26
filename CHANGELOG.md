@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [0.1.0-alpha] - 2026-12-26
 
+### Changed
+- **Simplified Top Navigation & Bottom Strip:**
+  - Removed "Arcade" and "Emuladores" tabs from the top bar, keeping a clean single **"Jogos"** header for games while moving all **Apps & Emulators** into the bottom 16:9 strip.
+
 ### Added
 - **Native Multi-System Emulator Hub (`src/emulator_hub.h`, `src/emulator_hub.cpp`):**
   - Built-in catalog & auto-detection for 11 Xbox 360 emulators (`SNES360 Enhanced`, `PCSXR-360`, `RetroArch 360`, `FBA Next 360`, `Genesis Plus GX`, `FCE360`, `VBA360/mGBA`, `Mupen64-360`, `PPSSPP 360`, `ScummVM 360`, and `DOSBox 360`), including ROM counting, ROM listing, and direct launching.

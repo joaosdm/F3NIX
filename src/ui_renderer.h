@@ -10,7 +10,7 @@ namespace FenixUI {
 struct AppState {
     std::vector<FenixScanner::GameEntry> games;
     std::vector<int> filteredIndices;
-    FenixScanner::Category activeCategory = FenixScanner::Category::All;
+    FenixScanner::Category activeCategory = FenixScanner::Category::Games;
     int selectedIndex = 0;
     float scrollOffset = 0.0f;
     FenixSMC::Temperatures temps = { 0, 0, 0, 0 };

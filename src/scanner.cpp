@@ -121,17 +121,14 @@ std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category 
     for (size_t i = 0; i < games.size(); ++i) {
         bool match = false;
         switch (cat) {
-            case Category::All:
-                match = true;
+            case Category::Games:
+                match = (games[i].type == GameType::Xbox360GOD ||
+                         games[i].type == GameType::Xbox360XBLA ||
+                         games[i].type == GameType::Xbox360XEX);
                 break;
-            case Category::Xbox360:
-                match = (games[i].type == GameType::Xbox360GOD || games[i].type == GameType::Xbox360XEX);
-                break;
-            case Category::XBLA:
-                match = (games[i].type == GameType::Xbox360XBLA);
-                break;
-            case Category::Emulators:
-                match = (games[i].type == GameType::Emulator || games[i].type == GameType::Homebrew);
+            case Category::AppsAndEmus:
+                match = (games[i].type == GameType::Emulator ||
+                         games[i].type == GameType::Homebrew);
                 break;
             default:
                 break;
@@ -143,11 +140,9 @@ std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category 
 
 const char* CategoryName(Category cat) {
     switch (cat) {
-        case Category::All:       return "Todos";
-        case Category::Xbox360:   return "Xbox 360";
-        case Category::XBLA:      return "Arcade";
-        case Category::Emulators: return "Emuladores";
-        default:                  return "";
+        case Category::Games:       return "Jogos";
+        case Category::AppsAndEmus: return "Apps e Emuladores";
+        default:                    return "";
     }
 }
 

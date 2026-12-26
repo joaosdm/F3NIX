@@ -20,6 +20,8 @@ struct AppState {
     bool quickMenuOpen = false;
     int quickMenuCursor = 0;
     bool deleteConfirmOpen = false;
+    bool splashActive = true;       // Splash rápida (~0.9s) na abertura
+    bool liveblockActive = true;    // Selo "Unlock Active • LiveBlock ON"
 };
 
 class Renderer {

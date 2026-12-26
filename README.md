@@ -68,7 +68,7 @@ F3NIX/
 
 ## Building & Deploying
 
-1. **Build `Fenix.xex`:** requires **Xbox 360 SDK (XEDK 21256.3)** (PowerPC 64-bit Big-Endian + Direct3D 9).
+1. **Build `F3NIX.xex`:** open `F3NIX.sln` in Visual Studio 2010 with **Xbox 360 SDK (XEDK 21256.3)** installed, select **`Release | Xbox 360`**, and build to generate `build/F3NIX.xex`.
 2. **Deploy to Xbox 360 over FTP:**
    ```bash
    FENIX_XBOX_IP=192.168.1.100 FENIX_FTP_USER=fenix FENIX_FTP_PASS=your_password python3 tools/deploy_ftp.py

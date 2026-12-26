@@ -1,7 +1,9 @@
 #include "app_manager.h"
 #include "config.h"
 #include "ftp_server.h"
+#include "launch_ini.h"
 #include "launcher.h"
+#include "library_cache.h"
 #include "scanner.h"
 #include "smc.h"
 #include "theme_nextgen.h"
@@ -51,10 +53,20 @@ int main() {
     FenixWebAPI::Server webApi;
     webApi.Start(9999);
 
+    // Lê status do launch.ini para exibir selo "Unlock Active • LiveBlock ON" na splash rápida
+    FenixDashlaunch::LaunchConfig launchCfg = FenixDashlaunch::Load();
+    state.liveblockActive = launchCfg.liveblock;
+
     state.activeCategory = static_cast<FenixScanner::Category>(
         state.settings.lastCategory % static_cast<int>(FenixScanner::Category::Count)
     );
-    state.games = FenixScanner::ScanAllDefaultPaths();
+
+    // Fast Boot: carrega biblioteca instantaneamente do cache (ou escaneia se primeiro boot)
+    state.games = FenixCache::LoadLibrary();
+    if (state.games.empty()) {
+        state.games = FenixScanner::ScanAllDefaultPaths();
+        FenixCache::SaveLibrary(state.games);
+    }
     RefreshFiltered(state);
     state.temps = FenixSMC::ReadTemperatures();
     state.activeUser = FenixProfile::ReadActiveUser();
@@ -63,6 +75,10 @@ int main() {
     bool running = true;
 
     while (running) {
+        // Encerra a splash screen após ~0.9s (54 frames a 60 FPS)
+        if (state.splashActive && frameCount >= 54) {
+            state.splashActive = false;
+        }
         if (frameCount % 60 == 0) {
             state.temps = FenixSMC::ReadTemperatures();
         }

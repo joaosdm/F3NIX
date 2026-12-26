@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|Xbox 360">
+      <Configuration>Release</Configuration>
+      <Platform>Xbox 360</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|Xbox 360">
+      <Configuration>Debug</Configuration>
+      <Platform>Xbox 360</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{F3A1C901-3600-4F3A-9B01-F3A100000360}</ProjectGuid>
+    <RootNamespace>F3NIX</RootNamespace>
+    <Keyword>Xbox360Proj</Keyword>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)build\</OutDir>
+    <IntDir>$(ProjectDir)build\obj\$(Configuration)\</IntDir>
+    <TargetName>F3NIX</TargetName>
+    <ImageXexOutput>$(OutDir)F3NIX.xex</ImageXexOutput>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">
+    <ClCompile>
+      <Optimization>Full</Optimization>
+      <PreprocessorDefinitions>NDEBUG;_XBOX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WarningLevel>Level3</WarningLevel>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>d3d9.lib;d3dx9.lib;xapilib.lib;xnet.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Xbox 360'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <PreprocessorDefinitions>_DEBUG;_XBOX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WarningLevel>Level3</WarningLevel>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>d3d9d.lib;d3dx9d.lib;xapilibd.lib;xnetd.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="src\app_manager.cpp" />
+    <ClCompile Include="src\asset_loader.cpp" />
+    <ClCompile Include="src\cloud_client.cpp" />
+    <ClCompile Include="src\config.cpp" />
+    <ClCompile Include="src\emulator_hub.cpp" />
+    <ClCompile Include="src\file_manager.cpp" />
+    <ClCompile Include="src\font_renderer.cpp" />
+    <ClCompile Include="src\ftp_server.cpp" />
+    <ClCompile Include="src\launch_ini.cpp" />
+    <ClCompile Include="src\launcher.cpp" />
+    <ClCompile Include="src\library_cache.cpp" />
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\orbita_integration.cpp" />
+    <ClCompile Include="src\scanner.cpp" />
+    <ClCompile Include="src\smc.cpp" />
+    <ClCompile Include="src\stfs_reader.cpp" />
+    <ClCompile Include="src\ui_renderer.cpp" />
+    <ClCompile Include="src\user_profile.cpp" />
+    <ClCompile Include="src\web_api.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="src\app_manager.h" />
+    <ClInclude Include="src\asset_loader.h" />
+    <ClInclude Include="src\cloud_client.h" />
+    <ClInclude Include="src\config.h" />
+    <ClInclude Include="src\emulator_hub.h" />
+    <ClInclude Include="src\file_manager.h" />
+    <ClInclude Include="src\font_renderer.h" />
+    <ClInclude Include="src\ftp_server.h" />
+    <ClInclude Include="src\launch_ini.h" />
+    <ClInclude Include="src\launcher.h" />
+    <ClInclude Include="src\library_cache.h" />
+    <ClInclude Include="src\orbita_integration.h" />
+    <ClInclude Include="src\scanner.h" />
+    <ClInclude Include="src\smc.h" />
+    <ClInclude Include="src\stfs_reader.h" />
+    <ClInclude Include="src\theme_nextgen.h" />
+    <ClInclude Include="src\ui_renderer.h" />
+    <ClInclude Include="src\user_profile.h" />
+    <ClInclude Include="src\web_api.h" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

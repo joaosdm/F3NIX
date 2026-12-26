@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
   - Removed "Arcade" and "Emuladores" tabs from the top bar, keeping a clean single **"Jogos"** header for games while moving all **Apps & Emulators** into the bottom 16:9 strip.
 
 ### Added
+- **Fast Boot Splash & Instant Library Cache (`src/library_cache.h`, `src/library_cache.cpp`):**
+  - Loads game list instantaneously from `Hdd1:\F3NIX\Cache\library.db` during a ~0.9s splash screen displaying the official F3NIX logo and `Unlock Active | LiveBlock ON/OFF` status.
+- **Xbox 360 SDK (XEDK) Build Project (`F3NIX.sln`, `F3NIX.vcxproj`):**
+  - Ready-to-build Visual Studio 2010 / XEDK 21256.3 project targeting `Xbox 360` (`Debug` and `Release`), outputting `build/F3NIX.xex`.
 - **Orbita (xCloud) Third-Party Integration (`src/orbita_integration.h`, `src/orbita_integration.cpp`):**
   - Auto-detection and 1-click launching of `orbita\default.xex` from `Hdd1:\Apps\orbita\`, `Hdd1:\orbita\`, or `Usb0:\Apps\orbita\`, with clear third-party disclaimer (no third-party binaries bundled).
   - Added optional `--orbita-zip` support to `tools/f3nix_installer.py`.

@@ -144,6 +144,22 @@ void Renderer::RenderFrame(const AppState& state) {
     g_device->Clear(0, nullptr, D3DCLEAR_TARGET, FenixTheme::COLOR_BG_BASE, 1.0f, 0);
     g_device->BeginScene();
 
+    // 0. Fast Boot Splash Screen (~0.9s com logo F3NIX + status LiveBlock)
+    if (state.splashActive) {
+        IDirect3DTexture9* logoTex = g_textures.GetOrLoadFromFile("Hdd1:\\F3NIX\\Assets\\f3nix_logo.png");
+        if (logoTex) {
+            DrawTexturedRect(320.0f, 140.0f, 640.0f, 360.0f, logoTex);
+        }
+        const char* statusMsg = state.liveblockActive
+            ? "F3NIX Unlock Active  |  LiveBlock ON"
+            : "F3NIX Unlock Active  |  LiveBlock OFF";
+        D3DCOLOR statusCol = state.liveblockActive ? FenixTheme::COLOR_TEMP_OK : FenixTheme::COLOR_TEMP_WARN;
+        g_fonts.DrawText(460.0f, 540.0f, statusMsg, statusCol);
+        g_device->EndScene();
+        g_device->Present(nullptr, nullptr, nullptr, nullptr);
+        return;
+    }
+
     // 1. Wallpaper do jogo selecionado (se existir em disco)
     if (!state.filteredIndices.empty()) {
         const auto& active = state.games[state.filteredIndices[state.selectedIndex]];

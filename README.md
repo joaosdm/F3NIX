@@ -27,6 +27,11 @@
 
 - **Built-in Secure FTP Server:**
   - Mandatory `USER`/`PASS` authentication (configurable in `Hdd1:\Fenix\fenix.ini`, default `fenix` / `fenix`), path-traversal protection (`..`), and full support for `PASV`, `LIST`, `RETR`, `STOR`, `MKD`, `DELE`, and `RMD`.
+- **F3NIX Stream Play (NVIDIA GeForce NOW & PC Gaming Relay):**
+  - Ultra-low-latency UDP XInput relay (`src/stream_play.cpp`, port `47990`) paired with a cross-platform Windows/Linux host (`tools/f3nix_stream_host.py`) to stream **NVIDIA GeForce NOW**, **Steam**, **Epic Games**, and PC emulators to your Xbox 360 at 720p 60 FPS.
+
+![F3NIX Stream Play Preview](preview_f3nix_stream_play.png)
+
 - **Multi-Language Support (i18n):**
   - Built-in localization (`src/i18n.cpp`) supporting **English (`en`)**, **Portuguese (`pt-BR`)**, **Spanish (`es`)**, and **French (`fr`)**, saved persistently in `Hdd1:\Fenix\fenix.ini`.
 - **Built-in Dashlaunch (`launch.ini`) Manager:**
@@ -61,6 +66,7 @@ F3NIX/
 │   └── config.h / .cpp       # Persistent Hdd1:\Fenix\fenix.ini loader/saver
 └── tools/
     ├── f3nix_cloud_bridge.py # Cross-platform cloud bridge (rclone/gclone/Google Drive)
+    ├── f3nix_stream_host.py  # Cross-platform PC relay host (GeForce NOW / Steam)
     ├── f3nix_installer.py    # Cross-platform (Windows & Linux) USB Plug & Play installer
     ├── preview_layout.py     # PC 720p UI preview generator
     └── deploy_ftp.py         # Environment-driven 1-click FTP deployer

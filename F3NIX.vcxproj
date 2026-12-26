@@ -81,6 +81,7 @@
     <ClCompile Include="src\scanner.cpp" />
     <ClCompile Include="src\smc.cpp" />
     <ClCompile Include="src\stfs_reader.cpp" />
+    <ClCompile Include="src\stream_play.cpp" />
     <ClCompile Include="src\ui_renderer.cpp" />
     <ClCompile Include="src\user_profile.cpp" />
     <ClCompile Include="src\web_api.cpp" />
@@ -103,6 +104,7 @@
     <ClInclude Include="src\scanner.h" />
     <ClInclude Include="src\smc.h" />
     <ClInclude Include="src\stfs_reader.h" />
+    <ClInclude Include="src\stream_play.h" />
     <ClInclude Include="src\theme_nextgen.h" />
     <ClInclude Include="src\ui_renderer.h" />
     <ClInclude Include="src\user_profile.h" />

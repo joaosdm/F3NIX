@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
   - Removed "Arcade" and "Emuladores" tabs from the top bar, keeping a clean single **"Jogos"** header for games while moving all **Apps & Emulators** into the bottom 16:9 strip.
 
 ### Added
+- **F3NIX Stream Play (`src/stream_play.h`, `src/stream_play.cpp`, `tools/f3nix_stream_host.py`):**
+  - Low-latency binary UDP XInput relay (`F3IN`, 20-byte packets on port `47990`) and video frame header protocol (`F3VD`, port `47991`) to play **NVIDIA GeForce NOW**, **Steam**, and PC games on Xbox 360 via a Windows/Linux host, plus 720p UI preview (`preview_f3nix_stream_play.png`).
 - **Multi-Language Support (`src/i18n.h`, `src/i18n.cpp`):**
   - Added built-in translations for **English (`en`)**, **Portuguese (`pt-BR`)**, **Spanish (`es`)**, and **French (`fr`)**, persisted via `language=` in `Hdd1:\Fenix\fenix.ini` and wired into `src/ui_renderer.cpp`.
 - **Fast Boot Splash & Instant Library Cache (`src/library_cache.h`, `src/library_cache.cpp`):**

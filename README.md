@@ -74,6 +74,17 @@ F3NIX/
 
 ---
 
+## Third-Party Integrations
+
+### Orbita (Xbox Cloud Gaming / xCloud)
+F3NIX includes native detection and 1-click launching (`src/orbita_integration.cpp`) for **[Orbita](https://x360.pistatrack.com)** when installed at `Hdd1:\Apps\orbita\default.xex` (or `Usb0:\Apps\orbita\default.xex`). You can also install your own downloaded Orbita package via the F3NIX installer:
+```bash
+python3 tools/f3nix_installer.py --target /path/to/usb --orbita-zip /path/to/orbita-XEX.zip
+```
+> **Disclaimer:** Orbita is independent **third-party software** not developed or distributed by F3NIX. We support the project and provide seamless integration, but F3NIX is not affiliated with Orbita and assumes no responsibility for any failures, outages, or changes to its service. No third-party binaries are included in this repository.
+
+---
+
 ## Security & Privacy
 
 - No personal credentials or private IP addresses are stored in this repository.

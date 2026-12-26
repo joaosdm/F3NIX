@@ -14,6 +14,7 @@ import os
 import platform
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 
@@ -83,10 +84,11 @@ def build_fenix_ini(ftp_user: str, ftp_pass: str, fan_speed: int) -> str:
     )
 
 
-def install_to_target(target: Path, boot_mode: str, ftp_user: str, ftp_pass: str, fan_speed: int, dry_run: bool) -> None:
+def install_to_target(target: Path, boot_mode: str, ftp_user: str, ftp_pass: str, fan_speed: int, dry_run: bool, orbita_zip: Path | None = None) -> None:
     dirs = [
         target / "F3NIX" / "Assets",
         target / "F3NIX" / "Cache",
+        target / "Apps",
         target / "Games",
         target / "Content" / "0000000000000000",
         target / "Emuladores" / "SNES360" / "Roms",
@@ -125,6 +127,17 @@ def install_to_target(target: Path, boot_mode: str, ftp_user: str, ftp_pass: str
     else:
         print("  [INFO] build/F3NIX.xex not found yet — structure & configs created cleanly.")
 
+    # Optional: install user-supplied Orbita (xCloud) third-party package
+    if orbita_zip:
+        if not orbita_zip.exists():
+            print(f"  [WARN] Orbita zip not found: {orbita_zip}")
+        else:
+            print(f"  [3RDP] Extracting Orbita (third-party xCloud client) -> {target / 'Apps'}")
+            print("         Note: Orbita is third-party software (x360.pistatrack.com). F3NIX is not responsible for any failures.")
+            if not dry_run:
+                with zipfile.ZipFile(orbita_zip, "r") as zf:
+                    zf.extractall(target / "Apps")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="F3NIX Plug & Play USB Installer (Windows & Linux)")
@@ -133,6 +146,7 @@ def main() -> int:
     parser.add_argument("--ftp-user", default="fenix", help="FTP username (default: fenix)")
     parser.add_argument("--ftp-pass", default="fenix", help="FTP password (default: fenix)")
     parser.add_argument("--fan", type=int, default=0, help="Initial fan speed %% (0=Auto, 40-100)")
+    parser.add_argument("--orbita-zip", type=str, default="", help="Optional path to third-party orbita-*-XEX.zip to extract into Apps/")
     parser.add_argument("--dry-run", action="store_true", help="Preview actions without writing files")
     args = parser.parse_args()
 
@@ -158,8 +172,9 @@ def main() -> int:
         print(f"[ERROR] Target path does not exist: {target}")
         return 1
 
+    orbita_path = Path(args.orbita_zip) if args.orbita_zip else None
     print(f"\nPreparing F3NIX on: {target} (boot={args.boot.upper()}, dry_run={args.dry_run})")
-    install_to_target(target, args.boot, args.ftp_user, args.ftp_pass, args.fan, args.dry_run)
+    install_to_target(target, args.boot, args.ftp_user, args.ftp_pass, args.fan, args.dry_run, orbita_path)
     print("\nDone! Safely eject your USB drive and plug it into your Xbox 360.")
     return 0
 

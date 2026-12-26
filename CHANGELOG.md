@@ -12,6 +12,9 @@ All notable changes to this project will be documented in this file.
   - Removed "Arcade" and "Emuladores" tabs from the top bar, keeping a clean single **"Jogos"** header for games while moving all **Apps & Emulators** into the bottom 16:9 strip.
 
 ### Added
+- **Orbita (xCloud) Third-Party Integration (`src/orbita_integration.h`, `src/orbita_integration.cpp`):**
+  - Auto-detection and 1-click launching of `orbita\default.xex` from `Hdd1:\Apps\orbita\`, `Hdd1:\orbita\`, or `Usb0:\Apps\orbita\`, with clear third-party disclaimer (no third-party binaries bundled).
+  - Added optional `--orbita-zip` support to `tools/f3nix_installer.py`.
 - **F3NIX Cloud (`src/cloud_client.h`, `src/cloud_client.cpp`, `tools/f3nix_cloud_bridge.py`):**
   - Native C++ HTTP/1.1 client for Xbox 360 supporting remote directory listing (`GET /api/list`), 64 KB streaming downloads (`GET /api/download`) safe for 512 MB RAM, and save uploads (`POST /api/upload`) with Bearer token auth.
   - Zero-dependency Python 3 Cloud Bridge server compatible with `rclone`/`gclone` mounts, Google Drive, OneDrive, and local libraries, with strict path-traversal protection.

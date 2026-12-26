@@ -14,7 +14,7 @@ XBOX_IP = os.environ.get("FENIX_XBOX_IP", "")
 XBOX_PORT = int(os.environ.get("FENIX_FTP_PORT", "21"))
 XBOX_USER = os.environ.get("FENIX_FTP_USER", "fenix")
 XBOX_PASS = os.environ.get("FENIX_FTP_PASS", "fenix")
-REMOTE_DIR = "/Hdd1/Fenix"
+REMOTE_DIR = "/Hdd1/F3NIX"
 
 
 def main() -> int:

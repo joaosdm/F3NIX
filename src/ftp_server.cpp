@@ -264,15 +264,7 @@ bool Server::Start(const ServerConfig& cfg) {
     m_config = cfg;
 
 #ifdef _XBOX
-    XNetStartupParams xnsp;
-    ZeroMemory(&xnsp, sizeof(xnsp));
-    xnsp.cfgSizeOfStruct = sizeof(XNetStartupParams);
-    xnsp.cfgFlags = XNET_STARTUP_BYPASS_SECURITY;
-    XNetStartup(&xnsp);
-
-    WSADATA wsa;
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return false;
-
+    // Rede (XNetStartup / WSAStartup) inicializada globalmente em main.cpp
     g_listenSock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (g_listenSock == INVALID_SOCKET) return false;
 

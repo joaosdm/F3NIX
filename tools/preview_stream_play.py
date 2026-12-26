@@ -61,13 +61,12 @@ def draw_glass_card(base: Image.Image, box, radius: int, tint_rgb, focused=False
 def draw_xbox_button(base: Image.Image, cx: int, cy: int, r: int, letter: str, fill_rgb):
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    d.ellipse([cx - r, cy - r + 2, cx + r, cy + r + 2], fill=(0, 0, 0, 140))
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(fill_rgb[0], fill_rgb[1], fill_rgb[2], 255), outline=(255, 255, 255, 110), width=1)
-    d.ellipse([cx - int(r * 0.65), cy - int(r * 0.85), cx + int(r * 0.65), cy - int(r * 0.1)], fill=(255, 255, 255, 75))
+    d.ellipse([cx - r, cy - r + 2, cx + r, cy + r + 2], fill=(0, 0, 0, 145))
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(fill_rgb[0], fill_rgb[1], fill_rgb[2], 255), outline=(255, 255, 255, 95), width=1)
     f_b = load_font(int(r * 1.25), bold=True)
     bbox = d.textbbox((0, 0), letter, font=f_b)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    d.text((cx - tw / 2, cy - th / 2 - 2), letter, font=f_b, fill=(255, 255, 255, 255))
+    d.text((cx - tw / 2 - bbox[0], cy - th / 2 - bbox[1]), letter, font=f_b, fill=(255, 255, 255, 255))
     base.alpha_composite(layer)
 
 
@@ -106,7 +105,7 @@ def main():
 
     # Topo
     draw_text(img, (56, 28), "F3NIX Stream Play", f_brand)
-    draw_text(img, (286, 34), "PC & Cloud Gaming Relay  •  Windows / Linux / Browser", f_sub, fill=(195, 215, 232, 195))
+    draw_text(img, (312, 34), "PC & Cloud Gaming Relay  •  Windows / Linux / Browser", f_sub, fill=(195, 215, 232, 195))
 
     draw_glass_card(img, [975, 26, 1224, 62], radius=18, tint_rgb=(28, 72, 34), is_pill=True)
     d = ImageDraw.Draw(img)

@@ -11,6 +11,12 @@ All notable changes to this project will be documented in this file.
 - **Simplified Top Navigation & Bottom Strip:**
   - Removed "Arcade" and "Emuladores" tabs from the top bar, keeping a clean single **"Jogos"** header for games while moving all **Apps & Emulators** into the bottom 16:9 strip.
 
+### Fixed
+- **Unified `Hdd1:\F3NIX\` paths:** updated `config.h`, `font_renderer.h`, `app_manager.cpp`, and `deploy_ftp.py` to consistently use `F3NIX` instead of legacy `Fenix`.
+- **Network Stack Lifecycle:** centralized `XNetStartup`/`WSAStartup` and `WSACleanup` in `src/main.cpp` so Web API, Cloud Client, and Stream Play work even when FTP is disabled.
+- **Atomic Library Cache:** `library_cache.cpp` now writes to `library.db.tmp` before renaming to `library.db`, and refreshes cache after manual rescans and app deletions.
+- **English UI Previews & Solid Xbox Buttons:** localized all 4 README screenshots to English and fixed solid circular fills + centered glyphs on `A`/`B`/`X`/`Y` buttons.
+
 ### Added
 - **F3NIX Stream Play (`src/stream_play.h`, `src/stream_play.cpp`, `tools/f3nix_stream_host.py`):**
   - Low-latency binary UDP XInput relay (`F3IN`, 20-byte packets on port `47990`) and video frame header protocol (`F3VD`, port `47991`) to play **NVIDIA GeForce NOW**, **Steam**, and PC games on Xbox 360 via a Windows/Linux host, plus 720p UI preview (`preview_f3nix_stream_play.png`).

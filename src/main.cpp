@@ -14,7 +14,28 @@
 
 #ifdef _XBOX
 #include <xtl.h>
+#include <winsockx.h>
 #endif
+
+static void InitNetworkStack() {
+#ifdef _XBOX
+    XNetStartupParams xnsp;
+    ZeroMemory(&xnsp, sizeof(xnsp));
+    xnsp.cfgSizeOfStruct = sizeof(XNetStartupParams);
+    xnsp.cfgFlags = XNET_STARTUP_BYPASS_SECURITY;
+    XNetStartup(&xnsp);
+
+    WSADATA wsa;
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+#endif
+}
+
+static void ShutdownNetworkStack() {
+#ifdef _XBOX
+    WSACleanup();
+    XNetCleanup();
+#endif
+}
 
 static void RefreshFiltered(FenixUI::AppState& state) {
     state.filteredIndices = FenixScanner::FilterByCategory(state.games, state.activeCategory);
@@ -31,6 +52,8 @@ static int NextFanPreset(int current) {
 }
 
 int main() {
+    InitNetworkStack();
+
     FenixUI::Renderer renderer;
     if (!renderer.Init()) {
         return -1;
@@ -100,6 +123,7 @@ int main() {
                         int idx = state.filteredIndices[state.selectedIndex];
                         if (FenixAppManager::DeleteGame(state.games[idx])) {
                             state.games = FenixScanner::ScanAllDefaultPaths();
+                            FenixCache::SaveLibrary(state.games);
                             RefreshFiltered(state);
                         }
                     }
@@ -119,8 +143,9 @@ int main() {
                         FenixSMC::SetFanSpeed(state.settings.fanSpeedPercent);
                         FenixConfig::Save(state.settings);
                     } else if (state.quickMenuCursor == 1) {
-                        // Re-escanear jogos
+                        // Re-escanear jogos e atualizar cache atômico
                         state.games = FenixScanner::ScanAllDefaultPaths();
+                        FenixCache::SaveLibrary(state.games);
                         RefreshFiltered(state);
                         state.quickMenuOpen = false;
                     } else if (state.quickMenuCursor == 2) {
@@ -195,5 +220,6 @@ int main() {
     webApi.Stop();
     ftpServer.Stop();
     renderer.Shutdown();
+    ShutdownNetworkStack();
     return 0;
 }

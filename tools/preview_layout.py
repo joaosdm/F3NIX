@@ -98,16 +98,14 @@ def draw_text_soft(base: Image.Image, pos, text: str, font, fill=(255, 255, 255,
 def draw_xbox_button(base: Image.Image, cx: int, cy: int, r: int, letter: str, fill_rgb):
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    # Sombra do botão
-    d.ellipse([cx - r, cy - r + 2, cx + r, cy + r + 2], fill=(0, 0, 0, 140))
-    # Esfera colorida do botão Xbox 360
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(fill_rgb[0], fill_rgb[1], fill_rgb[2], 255), outline=(255, 255, 255, 110), width=1)
-    # Brilho superior 3D sutil
-    d.ellipse([cx - int(r * 0.65), cy - int(r * 0.85), cx + int(r * 0.65), cy - int(r * 0.1)], fill=(255, 255, 255, 75))
+    # Sombra suave projetada
+    d.ellipse([cx - r, cy - r + 2, cx + r, cy + r + 2], fill=(0, 0, 0, 145))
+    # Círculo sólido 100% preenchido com a cor oficial do botão Xbox 360
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(fill_rgb[0], fill_rgb[1], fill_rgb[2], 255), outline=(255, 255, 255, 95), width=1)
     f_b = load_font(int(r * 1.25), bold=True)
     bbox = d.textbbox((0, 0), letter, font=f_b)
     tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    d.text((cx - tw / 2, cy - th / 2 - 2), letter, font=f_b, fill=(255, 255, 255, 255))
+    d.text((cx - tw / 2 - bbox[0], cy - th / 2 - bbox[1]), letter, font=f_b, fill=(255, 255, 255, 255))
     base.alpha_composite(layer)
 
 
@@ -134,13 +132,13 @@ def main():
     vig_l[:, :, 3] = np.clip((x_vig[:, :, 0] ** 1.8) * 195, 0, 255).astype(np.uint8)
     img.alpha_composite(Image.fromarray(vig_l, "RGBA"))
 
-    # 1. Topo minimalista PS5: 2 abas limpas ("Jogos" e "Emuladores") + telemetria e relógio à direita
+    # 1. Minimalist PS5-inspired top bar: Games & Emulators + live thermals & clock
     f_tab_b = load_font(22, bold=True)
     f_tab = load_font(22, bold=False)
     f_clock = load_font(20, bold=False)
     f_temp = load_font(15, bold=False)
-    draw_text_soft(img, (56, 26), "Jogos", f_tab_b)
-    draw_text_soft(img, (152, 26), "Emuladores", f_tab, fill=(220, 228, 240, 145))
+    draw_text_soft(img, (56, 26), "Games", f_tab_b)
+    draw_text_soft(img, (156, 26), "Emulators", f_tab, fill=(220, 228, 240, 145))
 
     draw_text_soft(img, (935, 32), "CPU 68°C  •  GPU 61°C", f_temp, fill=(215, 225, 240, 165))
     draw_text_soft(img, (1152, 27), "18:42", f_clock, fill=(245, 248, 255, 230))
@@ -182,24 +180,24 @@ def main():
     draw_liquid_glass_card(img, [56, 408, 224, 456], radius=24, tint_rgb=(255, 255, 255), focused=True, is_pill=True)
     draw_liquid_glass_card(img, [242, 408, 412, 456], radius=24, tint_rgb=(180, 200, 230), focused=False, is_pill=True)
     draw_liquid_glass_card(img, [430, 408, 594, 456], radius=24, tint_rgb=(180, 200, 230), focused=False, is_pill=True)
-    draw_xbox_button(img, 88, 432, 13, "A", (34, 197, 94))    # Verde Xbox
-    draw_text_soft(img, (112, 422), "Jogar", f_btn_b)
-    draw_xbox_button(img, 274, 432, 13, "Y", (234, 179, 8))   # Amarelo Xbox
-    draw_text_soft(img, (298, 422), "Cooler", f_btn, fill=(230, 238, 250, 220))
-    draw_xbox_button(img, 462, 432, 13, "X", (59, 130, 246))  # Azul Xbox
-    draw_text_soft(img, (486, 422), "Opções", f_btn, fill=(230, 238, 250, 220))
+    draw_xbox_button(img, 88, 432, 13, "A", (34, 197, 94))    # Xbox Green
+    draw_text_soft(img, (112, 422), "Play", f_btn_b)
+    draw_xbox_button(img, 274, 432, 13, "Y", (234, 179, 8))   # Xbox Yellow
+    draw_text_soft(img, (298, 422), "Fan", f_btn, fill=(230, 238, 250, 220))
+    draw_xbox_button(img, 462, 432, 13, "X", (59, 130, 246))  # Xbox Blue
+    draw_text_soft(img, (486, 422), "Options", f_btn, fill=(230, 238, 250, 220))
 
-    # 4. Faixa Inferior 16:9 (Recentes e Acesso Rápido, com respiro para o rodapé)
+    # 4. Bottom 16:9 Strip (Quick Access)
     f_sec = load_font(16, bold=False)
-    draw_text_soft(img, (56, 514), "Acesso rápido", f_sec, fill=(230, 238, 250, 175))
+    draw_text_soft(img, (56, 514), "Quick Access", f_sec, fill=(230, 238, 250, 175))
 
     quick_items = [
         ("SNES360", (115, 85, 205)),
         ("PCSXR-360", (55, 135, 175)),
         ("RETROARCH", (72, 155, 125)),
         ("FBA NEXT", (215, 105, 55)),
-        ("ARQUIVOS", (85, 105, 145)),
-        ("FTP / REDE", (52, 165, 135)),
+        ("FILES", (85, 105, 145)),
+        ("FTP / NET", (52, 165, 135)),
     ]
     for i, (qname, qcol) in enumerate(quick_items):
         qx = 56 + i * (180 + 18)
@@ -222,7 +220,7 @@ def main():
     cd.pieslice([1083, 678, 1107, 698], 180, 360, fill=(240, 248, 255, 235))
     img.alpha_composite(cfg_layer)
 
-    draw_text_soft(img, (934, 666), "Configurações", f_foot, fill=(225, 234, 248, 215))
+    draw_text_soft(img, (934, 666), "Settings", f_foot, fill=(225, 234, 248, 215))
     draw_text_soft(img, (1122, 666), "PLAYER 1", f_user, fill=(248, 250, 252, 240))
 
     img.save(OUT)

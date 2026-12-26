@@ -23,7 +23,7 @@ struct Settings {
     std::string cloudToken;
 };
 
-Settings Load(const std::string& path = "Hdd1:\\Fenix\\fenix.ini");
-bool Save(const Settings& s, const std::string& path = "Hdd1:\\Fenix\\fenix.ini");
+Settings Load(const std::string& path = "Hdd1:\\F3NIX\\fenix.ini");
+bool Save(const Settings& s, const std::string& path = "Hdd1:\\F3NIX\\fenix.ini");
 
 } // namespace FenixConfig

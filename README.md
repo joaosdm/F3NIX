@@ -100,6 +100,18 @@ python3 tools/f3nix_installer.py --target /path/to/usb --orbita-zip /path/to/orb
 
 ---
 
+## Implementation Status (`v0.1.0-alpha`)
+
+| Component | Status | Notes |
+| :--- | :--- | :--- |
+| Core C++ modules (`src/*.cpp`, XEDK `.vcxproj`/`.sln`) | Ready for XEDK build | Syntax-validated with `g++ -Wall -Wextra`; awaiting first Xbox 360 SDK (XEDK) hardware compile |
+| Game Scanner (GOD/XBLA STFS, XEX), Atomic Cache (`library.db`), Direct App Deletion | Implemented in C++ | Uses `Hdd1:\F3NIX\` consistently |
+| FTP Server, Web Control API (`:9999`), Cloud Client, Stream Play UDP Relay | Implemented in C++ | Shared network lifecycle initialized in `main.cpp` |
+| PC Tools (`f3nix_installer.py`, `f3nix_cloud_bridge.py`, `f3nix_stream_host.py`, `deploy_ftp.py`) | Ready & tested | Zero-dependency Python 3 (Windows & Linux) |
+| XEDK Font Rendering (`Atg::Font`) & Full Interactive Sub-Screens | In progress | `font_renderer.cpp` stubbed for XEDK `Atg::Font` hookup during hardware compile |
+
+---
+
 ## Security & Privacy
 
 - No personal credentials or private IP addresses are stored in this repository.

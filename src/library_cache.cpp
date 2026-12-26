@@ -39,7 +39,9 @@ std::vector<FenixScanner::GameEntry> LoadLibrary(const std::string& path) {
 }
 
 bool SaveLibrary(const std::vector<FenixScanner::GameEntry>& games, const std::string& path) {
-    FILE* f = std::fopen(path.c_str(), "w");
+    // Gravação atômica: escreve em .tmp e renomeia para evitar corrupção se o console desligar
+    std::string tmpPath = path + ".tmp";
+    FILE* f = std::fopen(tmpPath.c_str(), "w");
     if (!f) return false;
 
     std::fprintf(f, "# F3NIX Instant Boot Library Cache\n");
@@ -53,7 +55,9 @@ bool SaveLibrary(const std::vector<FenixScanner::GameEntry>& games, const std::s
                      g.bgPath.c_str());
     }
     std::fclose(f);
-    return true;
+
+    std::remove(path.c_str());
+    return std::rename(tmpPath.c_str(), path.c_str()) == 0;
 }
 
 } // namespace FenixCache

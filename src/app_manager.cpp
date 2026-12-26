@@ -23,10 +23,10 @@ static bool IsProtectedPath(const std::string& path) {
     if (low.size() <= 6) return true; // ex: "hdd1:" ou "usb0:"
     if (low == "hdd1:\\games" || low == "hdd1:\\emuladores" ||
         low == "hdd1:\\content" || low == "hdd1:\\content\\0000000000000000" ||
-        low == "hdd1:\\fenix" || low == "usb0:\\games") {
+        low == "hdd1:\\fenix" || low == "hdd1:\\f3nix" || low == "usb0:\\games") {
         return true;
     }
-    if (low.find("\\fenix") != std::string::npos) return true;
+    if (low.find("\\fenix") != std::string::npos || low.find("\\f3nix") != std::string::npos) return true;
     return false;
 }
 

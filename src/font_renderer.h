@@ -20,7 +20,7 @@ enum class XboxButton {
 class FontRenderer {
 public:
 #ifdef _XBOX
-    bool Init(IDirect3DDevice9* device, const std::string& fontAssetPath = "Hdd1:\\Fenix\\Assets\\fenix_font.xpr");
+    bool Init(IDirect3DDevice9* device, const std::string& fontAssetPath = "Hdd1:\\F3NIX\\Assets\\fenix_font.xpr");
     void Shutdown();
     void DrawText(float x, float y, const std::string& text, uint32_t color, float scale = 1.0f);
     void DrawXboxButtonGlyph(float cx, float cy, float radius, XboxButton btn);

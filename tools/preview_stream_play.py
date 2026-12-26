@@ -9,7 +9,19 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1280, 720
-OUT = Path(__file__).resolve().parent.parent / "preview_f3nix_stream_play.png"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "preview_f3nix_stream_play.png"
+WORDMARK_PATH = ROOT / "assets" / "f3nix_wordmark.png"
+
+
+def paste_wordmark(base: Image.Image, x: int, y: int, height: int):
+    if not WORDMARK_PATH.exists():
+        return 0
+    wm = Image.open(WORDMARK_PATH).convert("RGBA")
+    w = int(wm.width * (height / wm.height))
+    wm = wm.resize((w, height), Image.Resampling.LANCZOS)
+    base.alpha_composite(wm, (x, y))
+    return w
 
 
 def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -103,9 +115,10 @@ def main():
     f_btn = load_font(17, bold=False)
     f_badge = load_font(13, bold=True)
 
-    # Topo
-    draw_text(img, (56, 28), "F3NIX Stream Play", f_brand)
-    draw_text(img, (312, 34), "PC & Cloud Gaming Relay  •  Windows / Linux / Browser", f_sub, fill=(195, 215, 232, 195))
+    # Topo com wordmark oficial F3NIX
+    wm_w = paste_wordmark(img, 56, 28, 26)
+    draw_text(img, (56 + wm_w + 12, 28), "Stream Play", f_brand)
+    draw_text(img, (56 + wm_w + 178, 34), "PC & Cloud Gaming Relay  •  Windows / Linux / Browser", f_sub, fill=(195, 215, 232, 195))
 
     draw_glass_card(img, [975, 26, 1224, 62], radius=18, tint_rgb=(28, 72, 34), is_pill=True)
     d = ImageDraw.Draw(img)

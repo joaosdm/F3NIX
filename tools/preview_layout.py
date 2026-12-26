@@ -13,7 +13,19 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1280, 720
-OUT = Path(__file__).resolve().parent.parent / "preview_fenix_layout.png"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "preview_fenix_layout.png"
+WORDMARK_PATH = ROOT / "assets" / "f3nix_wordmark.png"
+
+
+def paste_wordmark(base: Image.Image, x: int, y: int, height: int):
+    if not WORDMARK_PATH.exists():
+        return 0
+    wm = Image.open(WORDMARK_PATH).convert("RGBA")
+    w = int(wm.width * (height / wm.height))
+    wm = wm.resize((w, height), Image.Resampling.LANCZOS)
+    base.alpha_composite(wm, (x, y))
+    return w
 
 
 def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -132,13 +144,14 @@ def main():
     vig_l[:, :, 3] = np.clip((x_vig[:, :, 0] ** 1.8) * 195, 0, 255).astype(np.uint8)
     img.alpha_composite(Image.fromarray(vig_l, "RGBA"))
 
-    # 1. Minimalist PS5-inspired top bar: Games & Emulators + live thermals & clock
+    # 1. Minimalist PS5-inspired top bar: F3NIX wordmark + Games & Emulators + live thermals & clock
     f_tab_b = load_font(22, bold=True)
     f_tab = load_font(22, bold=False)
     f_clock = load_font(20, bold=False)
     f_temp = load_font(15, bold=False)
-    draw_text_soft(img, (56, 26), "Games", f_tab_b)
-    draw_text_soft(img, (156, 26), "Emulators", f_tab, fill=(220, 228, 240, 145))
+    wm_w = paste_wordmark(img, 56, 26, 26)
+    draw_text_soft(img, (56 + wm_w + 34, 26), "Games", f_tab_b)
+    draw_text_soft(img, (56 + wm_w + 134, 26), "Emulators", f_tab, fill=(220, 228, 240, 145))
 
     draw_text_soft(img, (935, 32), "CPU 68°C  •  GPU 61°C", f_temp, fill=(215, 225, 240, 165))
     draw_text_soft(img, (1152, 27), "18:42", f_clock, fill=(245, 248, 255, 230))

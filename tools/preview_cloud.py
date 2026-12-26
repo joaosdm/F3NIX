@@ -9,7 +9,19 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1280, 720
-OUT = Path(__file__).resolve().parent.parent / "preview_f3nix_cloud.png"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "preview_f3nix_cloud.png"
+WORDMARK_PATH = ROOT / "assets" / "f3nix_wordmark.png"
+
+
+def paste_wordmark(base: Image.Image, x: int, y: int, height: int):
+    if not WORDMARK_PATH.exists():
+        return 0
+    wm = Image.open(WORDMARK_PATH).convert("RGBA")
+    w = int(wm.width * (height / wm.height))
+    wm = wm.resize((w, height), Image.Resampling.LANCZOS)
+    base.alpha_composite(wm, (x, y))
+    return w
 
 
 def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -93,9 +105,10 @@ def main():
     f_row_b = load_font(16, bold=True)
     f_badge = load_font(13, bold=True)
 
-    # Topo
-    draw_text(img, (56, 28), "F3NIX Cloud", f_title)
-    draw_text(img, (258, 38), "Google Drive / rclone Bridge  •  Bearer Auth", f_sub, fill=(185, 205, 232, 195))
+    # Topo com wordmark oficial F3NIX
+    wm_w = paste_wordmark(img, 56, 30, 28)
+    draw_text(img, (56 + wm_w + 14, 28), "Cloud", f_title)
+    draw_text(img, (56 + wm_w + 114, 38), "Google Drive / rclone Bridge  •  Bearer Auth", f_sub, fill=(185, 205, 232, 195))
 
     # Pill de status online
     draw_glass_panel(img, [970, 28, 1224, 64], radius=18, tint_rgb=(22, 68, 52), alpha_top=175, alpha_bot=205)

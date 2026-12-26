@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
   - Removed "Arcade" and "Emuladores" tabs from the top bar, keeping a clean single **"Jogos"** header for games while moving all **Apps & Emulators** into the bottom 16:9 strip.
 
 ### Added
+- **F3NIX Cloud (`src/cloud_client.h`, `src/cloud_client.cpp`, `tools/f3nix_cloud_bridge.py`):**
+  - Native C++ HTTP/1.1 client for Xbox 360 supporting remote directory listing (`GET /api/list`), 64 KB streaming downloads (`GET /api/download`) safe for 512 MB RAM, and save uploads (`POST /api/upload`) with Bearer token auth.
+  - Zero-dependency Python 3 Cloud Bridge server compatible with `rclone`/`gclone` mounts, Google Drive, OneDrive, and local libraries, with strict path-traversal protection.
+  - Added `cloud_enabled`, `cloud_host`, `cloud_port`, and `cloud_token` persistence in `src/config.h` / `src/config.cpp`.
 - **Native Multi-System Emulator Hub (`src/emulator_hub.h`, `src/emulator_hub.cpp`):**
   - Built-in catalog & auto-detection for 11 Xbox 360 emulators (`SNES360 Enhanced`, `PCSXR-360`, `RetroArch 360`, `FBA Next 360`, `Genesis Plus GX`, `FCE360`, `VBA360/mGBA`, `Mupen64-360`, `PPSSPP 360`, `ScummVM 360`, and `DOSBox 360`), including ROM counting, ROM listing, and direct launching.
   - Updated `tools/f3nix_installer.py` to pre-create ready-to-use `Emuladores/<System>/Roms` folders on USB drives.

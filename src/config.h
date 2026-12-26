@@ -14,6 +14,12 @@ struct Settings {
     int ftpPort = 21;
     std::string ftpUser = "fenix";
     std::string ftpPassword = "fenix"; // Padrão com senha; editável em fenix.ini ou pela UI
+
+    // F3NIX Cloud (acesso a Google Drive / rclone / servidor pessoal via F3NIX Cloud Bridge)
+    bool cloudEnabled = false;
+    std::string cloudHost;
+    int cloudPort = 8080;
+    std::string cloudToken;
 };
 
 Settings Load(const std::string& path = "Hdd1:\\Fenix\\fenix.ini");

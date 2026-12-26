@@ -12,6 +12,8 @@ All notable changes to this project will be documented in this file.
   - Removed "Arcade" and "Emuladores" tabs from the top bar, keeping a clean single **"Jogos"** header for games while moving all **Apps & Emulators** into the bottom 16:9 strip.
 
 ### Added
+- **Multi-Language Support (`src/i18n.h`, `src/i18n.cpp`):**
+  - Added built-in translations for **English (`en`)**, **Portuguese (`pt-BR`)**, **Spanish (`es`)**, and **French (`fr`)**, persisted via `language=` in `Hdd1:\Fenix\fenix.ini` and wired into `src/ui_renderer.cpp`.
 - **Fast Boot Splash & Instant Library Cache (`src/library_cache.h`, `src/library_cache.cpp`):**
   - Loads game list instantaneously from `Hdd1:\F3NIX\Cache\library.db` during a ~0.9s splash screen displaying the official F3NIX logo and `Unlock Active | LiveBlock ON/OFF` status.
 - **Xbox 360 SDK (XEDK) Build Project (`F3NIX.sln`, `F3NIX.vcxproj`):**

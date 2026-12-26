@@ -1,6 +1,7 @@
 #include "ui_renderer.h"
 #include "asset_loader.h"
 #include "font_renderer.h"
+#include "i18n.h"
 #include "theme_nextgen.h"
 
 #ifdef _XBOX
@@ -151,8 +152,8 @@ void Renderer::RenderFrame(const AppState& state) {
             DrawTexturedRect(320.0f, 140.0f, 640.0f, 360.0f, logoTex);
         }
         const char* statusMsg = state.liveblockActive
-            ? "F3NIX Unlock Active  |  LiveBlock ON"
-            : "F3NIX Unlock Active  |  LiveBlock OFF";
+            ? FenixI18n::Tr(FenixI18n::Key::SplashUnlockOn)
+            : FenixI18n::Tr(FenixI18n::Key::SplashUnlockOff);
         D3DCOLOR statusCol = state.liveblockActive ? FenixTheme::COLOR_TEMP_OK : FenixTheme::COLOR_TEMP_WARN;
         g_fonts.DrawText(460.0f, 540.0f, statusMsg, statusCol);
         g_device->EndScene();
@@ -198,15 +199,15 @@ void Renderer::RenderFrame(const AppState& state) {
     // 4. Botões pílula Liquid Glass com ícones coloridos reais do controle Xbox 360
     DrawLiquidGlassCard(FenixTheme::HERO_X, FenixTheme::HERO_CTA_Y, 168.0f, 48.0f, true);
     g_fonts.DrawXboxButtonGlyph(FenixTheme::HERO_X + 32.0f, FenixTheme::HERO_CTA_Y + 24.0f, 13.0f, FenixFont::XboxButton::A);
-    g_fonts.DrawText(FenixTheme::HERO_X + 56.0f, FenixTheme::HERO_CTA_Y + 12.0f, "Jogar", FenixTheme::COLOR_TEXT_PRIMARY);
+    g_fonts.DrawText(FenixTheme::HERO_X + 56.0f, FenixTheme::HERO_CTA_Y + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnPlay), FenixTheme::COLOR_TEXT_PRIMARY);
 
     DrawLiquidGlassCard(FenixTheme::HERO_X + 186.0f, FenixTheme::HERO_CTA_Y, 170.0f, 48.0f, false);
     g_fonts.DrawXboxButtonGlyph(FenixTheme::HERO_X + 218.0f, FenixTheme::HERO_CTA_Y + 24.0f, 13.0f, FenixFont::XboxButton::Y);
-    g_fonts.DrawText(FenixTheme::HERO_X + 242.0f, FenixTheme::HERO_CTA_Y + 12.0f, "Cooler", FenixTheme::COLOR_TEXT_SECONDARY);
+    g_fonts.DrawText(FenixTheme::HERO_X + 242.0f, FenixTheme::HERO_CTA_Y + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnFan), FenixTheme::COLOR_TEXT_SECONDARY);
 
     DrawLiquidGlassCard(FenixTheme::HERO_X + 374.0f, FenixTheme::HERO_CTA_Y, 164.0f, 48.0f, false);
     g_fonts.DrawXboxButtonGlyph(FenixTheme::HERO_X + 406.0f, FenixTheme::HERO_CTA_Y + 24.0f, 13.0f, FenixFont::XboxButton::X);
-    g_fonts.DrawText(FenixTheme::HERO_X + 430.0f, FenixTheme::HERO_CTA_Y + 12.0f, "Opcoes", FenixTheme::COLOR_TEXT_SECONDARY);
+    g_fonts.DrawText(FenixTheme::HERO_X + 430.0f, FenixTheme::HERO_CTA_Y + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnOptions), FenixTheme::COLOR_TEXT_SECONDARY);
 
     // 5. Faixa Inferior de Acesso Rápido 16:9
     for (int i = 0; i < 6; ++i) {
@@ -216,7 +217,7 @@ void Renderer::RenderFrame(const AppState& state) {
 
     // 5b. Rodapé inferior direito: ícone de Configurações + Avatar/Gamertag do Xbox
     g_fonts.DrawXboxButtonGlyph(910.0f, FenixTheme::FOOTER_BAR_Y + 10.0f, 11.0f, FenixFont::XboxButton::Start);
-    g_fonts.DrawText(930.0f, FenixTheme::FOOTER_BAR_Y, "Configuracoes", FenixTheme::COLOR_TEXT_SECONDARY);
+    g_fonts.DrawText(930.0f, FenixTheme::FOOTER_BAR_Y, FenixI18n::Tr(FenixI18n::Key::BtnSettings), FenixTheme::COLOR_TEXT_SECONDARY);
     g_fonts.DrawText(1098.0f, FenixTheme::FOOTER_BAR_Y, state.activeUser.gamertag, FenixTheme::COLOR_TEXT_PRIMARY);
 
     // 6. Overlay do Menu Rápido (START — Fan Control / Rescan / NXE)
@@ -240,14 +241,14 @@ void Renderer::RenderFrame(const AppState& state) {
         DrawLiquidGlassCard(mx, my, mw, mh, true);
 
         const auto& target = state.games[state.filteredIndices[state.selectedIndex]];
-        g_fonts.DrawText(mx + 28.0f, my + 28.0f, "Excluir este app?", FenixTheme::COLOR_TEXT_PRIMARY);
+        g_fonts.DrawText(mx + 28.0f, my + 28.0f, FenixI18n::Tr(FenixI18n::Key::DeletePrompt), FenixTheme::COLOR_TEXT_PRIMARY);
         g_fonts.DrawText(mx + 28.0f, my + 72.0f, target.title, FenixTheme::COLOR_TEXT_SECONDARY);
 
         g_fonts.DrawXboxButtonGlyph(mx + 44.0f, my + 168.0f, 13.0f, FenixFont::XboxButton::A);
-        g_fonts.DrawText(mx + 68.0f, my + 156.0f, "Confirmar", FenixTheme::COLOR_TEMP_HOT);
+        g_fonts.DrawText(mx + 68.0f, my + 156.0f, FenixI18n::Tr(FenixI18n::Key::BtnConfirm), FenixTheme::COLOR_TEMP_HOT);
 
         g_fonts.DrawXboxButtonGlyph(mx + 260.0f, my + 168.0f, 13.0f, FenixFont::XboxButton::B);
-        g_fonts.DrawText(mx + 284.0f, my + 156.0f, "Cancelar", FenixTheme::COLOR_TEXT_PRIMARY);
+        g_fonts.DrawText(mx + 284.0f, my + 156.0f, FenixI18n::Tr(FenixI18n::Key::BtnCancel), FenixTheme::COLOR_TEXT_PRIMARY);
     }
 
     g_device->EndScene();

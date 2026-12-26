@@ -27,6 +27,8 @@
 
 - **Built-in Secure FTP Server:**
   - Mandatory `USER`/`PASS` authentication (configurable in `Hdd1:\Fenix\fenix.ini`, default `fenix` / `fenix`), path-traversal protection (`..`), and full support for `PASV`, `LIST`, `RETR`, `STOR`, `MKD`, `DELE`, and `RMD`.
+- **Multi-Language Support (i18n):**
+  - Built-in localization (`src/i18n.cpp`) supporting **English (`en`)**, **Portuguese (`pt-BR`)**, **Spanish (`es`)**, and **French (`fr`)**, saved persistently in `Hdd1:\Fenix\fenix.ini`.
 - **Built-in Dashlaunch (`launch.ini`) Manager:**
   - Configure `liveblock`, `noupdater`, `pingpatch`, `contpatch`, `licpatch`, `Default` boot path, and `plugin1..5` directly from F3NIX (`src/launch_ini.cpp`) without editing files on a PC.
 - **SMC Thermal Telemetry & Fan Control:**

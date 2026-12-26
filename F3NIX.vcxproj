@@ -72,6 +72,7 @@
     <ClCompile Include="src\file_manager.cpp" />
     <ClCompile Include="src\font_renderer.cpp" />
     <ClCompile Include="src\ftp_server.cpp" />
+    <ClCompile Include="src\i18n.cpp" />
     <ClCompile Include="src\launch_ini.cpp" />
     <ClCompile Include="src\launcher.cpp" />
     <ClCompile Include="src\library_cache.cpp" />
@@ -94,6 +95,7 @@
     <ClInclude Include="src\file_manager.h" />
     <ClInclude Include="src\font_renderer.h" />
     <ClInclude Include="src\ftp_server.h" />
+    <ClInclude Include="src\i18n.h" />
     <ClInclude Include="src\launch_ini.h" />
     <ClInclude Include="src\launcher.h" />
     <ClInclude Include="src\library_cache.h" />

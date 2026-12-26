@@ -8,6 +8,7 @@ struct Settings {
     int fanSpeedPercent = 0;         // 0 = Auto, 40..100 = Manual
     int lastCategory = 0;            // Última aba selecionada
     bool showTempsInHud = true;      // Mostrar CPU/GPU/eDRAM no topo
+    std::string language = "en";     // Idioma da UI: en, pt-BR, es, fr
 
     // Servidor FTP simples e seguro (estilo Aurora)
     bool ftpEnabled = true;

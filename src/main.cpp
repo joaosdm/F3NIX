@@ -1,6 +1,7 @@
 #include "app_manager.h"
 #include "config.h"
 #include "ftp_server.h"
+#include "i18n.h"
 #include "launch_ini.h"
 #include "launcher.h"
 #include "library_cache.h"
@@ -37,6 +38,7 @@ int main() {
 
     FenixUI::AppState state;
     state.settings = FenixConfig::Load();
+    FenixI18n::SetLanguageByCode(state.settings.language);
     if (state.settings.fanSpeedPercent > 0) {
         FenixSMC::SetFanSpeed(state.settings.fanSpeedPercent);
     }

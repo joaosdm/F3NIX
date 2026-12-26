@@ -49,11 +49,12 @@ constexpr float HERO_X           = 56.0f;
 constexpr float HERO_TITLE_Y     = 328.0f;
 constexpr float HERO_CTA_Y       = 412.0f;
 
-// 4. Faixa inferior de acesso rápido com sombra projetada
-constexpr float BOTTOM_LABEL_Y   = 536.0f;
-constexpr float BOTTOM_ROW_Y     = 568.0f;
-constexpr float QUICK_CARD_W     = 182.0f;
-constexpr float QUICK_CARD_H     = 104.0f;
-constexpr float QUICK_CARD_GAP   = 16.0f;
+// 4. Faixa inferior 16:9 com respiro para o rodapé de Configurações + Perfil Xbox
+constexpr float BOTTOM_LABEL_Y   = 514.0f;
+constexpr float BOTTOM_ROW_Y     = 544.0f;
+constexpr float QUICK_CARD_W     = 180.0f;
+constexpr float QUICK_CARD_H     = 96.0f;
+constexpr float QUICK_CARD_GAP   = 18.0f;
+constexpr float FOOTER_BAR_Y     = 668.0f;
 
 } // namespace FenixTheme

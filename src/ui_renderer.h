@@ -3,6 +3,7 @@
 #include "config.h"
 #include "scanner.h"
 #include "smc.h"
+#include "user_profile.h"
 #include <vector>
 
 namespace FenixUI {
@@ -14,6 +15,7 @@ struct AppState {
     int selectedIndex = 0;
     float scrollOffset = 0.0f;
     FenixSMC::Temperatures temps = { 0, 0, 0, 0 };
+    FenixProfile::UserInfo activeUser;
     FenixConfig::Settings settings;
     bool quickMenuOpen = false;
     int quickMenuCursor = 0;

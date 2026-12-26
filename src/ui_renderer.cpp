@@ -198,6 +198,11 @@ void Renderer::RenderFrame(const AppState& state) {
         DrawLiquidGlassCard(x, FenixTheme::BOTTOM_ROW_Y, FenixTheme::QUICK_CARD_W, FenixTheme::QUICK_CARD_H, false);
     }
 
+    // 5b. Rodapé inferior direito: ícone de Configurações + Avatar/Gamertag do Xbox
+    g_fonts.DrawXboxButtonGlyph(910.0f, FenixTheme::FOOTER_BAR_Y + 10.0f, 11.0f, FenixFont::XboxButton::Start);
+    g_fonts.DrawText(930.0f, FenixTheme::FOOTER_BAR_Y, "Configuracoes", FenixTheme::COLOR_TEXT_SECONDARY);
+    g_fonts.DrawText(1098.0f, FenixTheme::FOOTER_BAR_Y, state.activeUser.gamertag, FenixTheme::COLOR_TEXT_PRIMARY);
+
     // 6. Overlay do Menu Rápido (START — Fan Control / Rescan / NXE)
     if (state.quickMenuOpen) {
         DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0x99000000);

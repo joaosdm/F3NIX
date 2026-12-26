@@ -6,6 +6,7 @@
 #include "smc.h"
 #include "theme_nextgen.h"
 #include "ui_renderer.h"
+#include "user_profile.h"
 #include "web_api.h"
 
 #ifdef _XBOX
@@ -56,6 +57,7 @@ int main() {
     state.games = FenixScanner::ScanAllDefaultPaths();
     RefreshFiltered(state);
     state.temps = FenixSMC::ReadTemperatures();
+    state.activeUser = FenixProfile::ReadActiveUser();
 
     unsigned int frameCount = 0;
     bool running = true;

@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 ## [0.1.0-alpha] - 2026-12-26
 
 ### Changed
+- **Top Bar & Xbox Profile Footer:**
+  - Two clean top tabs (**"Jogos"** and **"Emuladores"**) matching the PS5 visual rhythm.
+  - Added bottom-right **Settings** icon + **Xbox User Profile** avatar & Gamertag (`src/user_profile.h`, `src/user_profile.cpp` using `XUserGetName` / `XUserGetSigninState`).
 - **Simplified Top Navigation & Bottom Strip:**
   - Removed "Arcade" and "Emuladores" tabs from the top bar, keeping a clean single **"Jogos"** header for games while moving all **Apps & Emulators** into the bottom 16:9 strip.
 

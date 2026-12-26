@@ -134,11 +134,13 @@ def main():
     vig_l[:, :, 3] = np.clip((x_vig[:, :, 0] ** 1.8) * 195, 0, 255).astype(np.uint8)
     img.alpha_composite(Image.fromarray(vig_l, "RGBA"))
 
-    # 1. Topo minimalista PS5 (apenas "Jogos" à esquerda + telemetria e relógio à direita)
+    # 1. Topo minimalista PS5: 2 abas limpas ("Jogos" e "Emuladores") + telemetria e relógio à direita
     f_tab_b = load_font(22, bold=True)
+    f_tab = load_font(22, bold=False)
     f_clock = load_font(20, bold=False)
     f_temp = load_font(15, bold=False)
     draw_text_soft(img, (56, 26), "Jogos", f_tab_b)
+    draw_text_soft(img, (152, 26), "Emuladores", f_tab, fill=(220, 228, 240, 145))
 
     draw_text_soft(img, (935, 32), "CPU 68°C  •  GPU 61°C", f_temp, fill=(215, 225, 240, 165))
     draw_text_soft(img, (1152, 27), "18:42", f_clock, fill=(245, 248, 255, 230))
@@ -187,9 +189,9 @@ def main():
     draw_xbox_button(img, 462, 432, 13, "X", (59, 130, 246))  # Azul Xbox
     draw_text_soft(img, (486, 422), "Opções", f_btn, fill=(230, 238, 250, 220))
 
-    # 4. Faixa Inferior 16:9 (Apps e Emuladores)
+    # 4. Faixa Inferior 16:9 (Recentes e Acesso Rápido, com respiro para o rodapé)
     f_sec = load_font(16, bold=False)
-    draw_text_soft(img, (56, 540), "Apps e Emuladores", f_sec, fill=(230, 238, 250, 175))
+    draw_text_soft(img, (56, 514), "Acesso rápido", f_sec, fill=(230, 238, 250, 175))
 
     quick_items = [
         ("SNES360", (115, 85, 205)),
@@ -197,13 +199,31 @@ def main():
         ("RETROARCH", (72, 155, 125)),
         ("FBA NEXT", (215, 105, 55)),
         ("ARQUIVOS", (85, 105, 145)),
-        ("CONFIG / FTP", (155, 78, 145)),
+        ("FTP / REDE", (52, 165, 135)),
     ]
     for i, (qname, qcol) in enumerate(quick_items):
         qx = 56 + i * (180 + 18)
-        qy = 572
-        draw_liquid_glass_card(img, [qx, qy, qx + 180, qy + 100], radius=8, tint_rgb=qcol, focused=False)
-        draw_text_soft(img, (qx + 14, qy + 70), qname, f_tile, fill=(242, 246, 255, 230))
+        qy = 544
+        draw_liquid_glass_card(img, [qx, qy, qx + 180, qy + 96], radius=8, tint_rgb=qcol, focused=False)
+        draw_text_soft(img, (qx + 14, qy + 66), qname, f_tile, fill=(242, 246, 255, 230))
+
+    # 5. Rodapé inferior direito (inspiração i1114093.jpeg): Configurações + Avatar/Perfil Xbox
+    f_foot = load_font(15, bold=False)
+    f_user = load_font(15, bold=True)
+    # Ícone de Configurações (círculo vidro + 3 linhas estilo botão Menu/Start do Xbox)
+    cfg_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(cfg_layer)
+    cd.ellipse([900, 662, 926, 688], fill=(255, 255, 255, 34), outline=(255, 255, 255, 160), width=1)
+    for ly in (670, 675, 680):
+        cd.line([(907, ly), (919, ly)], fill=(255, 255, 255, 230), width=2)
+    # Avatar circular do perfil Xbox com anel verde sutil
+    cd.ellipse([1078, 658, 1112, 692], fill=(38, 132, 92, 240), outline=(74, 222, 128, 220), width=2)
+    cd.ellipse([1088, 664, 1102, 678], fill=(240, 248, 255, 235))
+    cd.pieslice([1083, 678, 1107, 698], 180, 360, fill=(240, 248, 255, 235))
+    img.alpha_composite(cfg_layer)
+
+    draw_text_soft(img, (934, 666), "Configurações", f_foot, fill=(225, 234, 248, 215))
+    draw_text_soft(img, (1122, 666), "PLAYER 1", f_user, fill=(248, 250, 252, 240))
 
     img.save(OUT)
     print(f"Preview refinado salvo em: {OUT}")

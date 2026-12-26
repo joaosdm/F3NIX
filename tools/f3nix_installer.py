@@ -117,6 +117,14 @@ def install_to_target(target: Path, boot_mode: str, ftp_user: str, ftp_pass: str
         launch_path.write_text(build_launch_ini(boot_mode), encoding="utf-8")
         fenix_ini_path.write_text(build_fenix_ini(ftp_user, ftp_pass, fan_speed), encoding="utf-8")
 
+    # Copy project assets (logo, wordmark, Stream Play cards) to F3NIX/Assets/
+    assets_src = Path(__file__).resolve().parent.parent / "assets"
+    if assets_src.is_dir():
+        dst_assets = target / "F3NIX" / "Assets"
+        print(f"  [COPY] {assets_src} -> {dst_assets}")
+        if not dry_run:
+            shutil.copytree(assets_src, dst_assets, dirs_exist_ok=True)
+
     # Copy compiled F3NIX.xex if present
     built_xex = Path(__file__).resolve().parent.parent / "build" / "F3NIX.xex"
     if built_xex.exists():

@@ -1,27 +1,24 @@
 #include "orbita_integration.h"
 #include "launcher.h"
-
-#ifdef _XBOX
-#include <xtl.h>
-#endif
+#include "f3nix_compat.h"
 
 namespace FenixOrbita {
 
 OrbitaStatus Detect() {
     OrbitaStatus st;
 #ifdef _XBOX
-    const char* candidates[] = {
+    const char* candidates[5] = {
         "Hdd1:\\Apps\\orbita\\default.xex",
         "Hdd1:\\orbita\\default.xex",
         "Hdd1:\\Emuladores\\orbita\\default.xex",
         "Usb0:\\Apps\\orbita\\default.xex",
         "Usb0:\\orbita\\default.xex"
     };
-    for (const char* path : candidates) {
-        DWORD attr = GetFileAttributesA(path);
+    for (int i = 0; i < 5; ++i) {
+        DWORD attr = GetFileAttributesA(candidates[i]);
         if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
             st.installed = true;
-            st.xexPath = path;
+            st.xexPath = candidates[i];
             break;
         }
     }

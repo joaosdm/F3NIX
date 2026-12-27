@@ -1,22 +1,24 @@
 #pragma once
 
-#include <stdint.h>
+#include "f3nix_compat.h"
 #include <string>
 
 namespace FenixStreamPlay {
 
 struct StreamConfig {
-    std::string hostIp;          // IP do PC rodando GeForce NOW / Steam / F3NIX Stream Host
-    uint16_t inputPort = 47990;  // Canal UDP baixa latência para XInput -> PC
-    uint16_t videoPort = 47991;  // Canal de vídeo 720p 60 FPS (PC -> Xbox 360)
-    int targetFps = 60;
+    std::string hostIp;
+    uint16_t inputPort;
+    uint16_t videoPort;
+    int targetFps;
+
+    StreamConfig() : inputPort(47990), videoPort(47991), targetFps(60) {}
 };
 
 #pragma pack(push, 1)
 struct InputPacket {
-    char magic[4];        // "F3IN"
-    uint32_t seq;         // Número de sequência crescente
-    uint16_t buttons;     // Máscara XINPUT_GAMEPAD_*
+    char magic[4];
+    uint32_t seq;
+    uint16_t buttons;
     uint8_t leftTrigger;
     uint8_t rightTrigger;
     int16_t thumbLX;
@@ -26,7 +28,7 @@ struct InputPacket {
 };
 
 struct VideoFrameHeader {
-    char magic[4];        // "F3VD"
+    char magic[4];
     uint32_t frameId;
     uint16_t width;
     uint16_t height;
@@ -36,17 +38,16 @@ struct VideoFrameHeader {
 
 class Client {
 public:
+    Client() : m_connected(false), m_seq(0) {}
     bool Connect(const StreamConfig& cfg);
     void Disconnect();
     bool IsConnected() const;
-
-    // Envia o estado atual do controle Xbox 360 (XInput) para o PC Host (GeForce NOW / Steam)
     bool SendControllerState(uint16_t buttons, uint8_t lt, uint8_t rt,
                              int16_t lx, int16_t ly, int16_t rx, int16_t ry);
 
 private:
-    bool m_connected = false;
-    uint32_t m_seq = 0;
+    bool m_connected;
+    uint32_t m_seq;
     StreamConfig m_cfg;
 };
 

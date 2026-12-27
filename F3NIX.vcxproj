@@ -93,6 +93,7 @@
     <ClInclude Include="src\cloud_client.h" />
     <ClInclude Include="src\config.h" />
     <ClInclude Include="src\emulator_hub.h" />
+    <ClInclude Include="src\f3nix_compat.h" />
     <ClInclude Include="src\file_manager.h" />
     <ClInclude Include="src\font_renderer.h" />
     <ClInclude Include="src\ftp_server.h" />

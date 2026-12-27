@@ -21,6 +21,10 @@ All notable changes to this project will be documented in this file.
 - **English UI Previews & Solid Xbox Buttons:** localized all 4 README screenshots to English and fixed solid circular fills + centered glyphs on `A`/`B`/`X`/`Y` buttons.
 
 ### Added
+- **Verified Xbox 360 PowerPC Compilation (21/21 `.obj` built with XEDK 21256.3):**
+  - Added `src/f3nix_compat.h` and adapted all 21 C++ source files to compile cleanly with zero errors under Microsoft PowerPC `cl.exe` (`XEDK 21256.3` via Wine) as well as modern `g++`.
+  - Upgraded `src/ui_renderer.cpp` and `src/font_renderer.cpp` from PC fixed-function (`D3DFVF_XYZRHW`) to **native Xbox 360 Xenos HLSL Vertex/Pixel Shaders** (`vs_2_0`/`ps_2_0` + `D3DVERTEXELEMENT9`).
+  - Added `tools/build_xex.sh` for automated Linux/Wine XEDK builds.
 - **F3NIX Stream Play (`src/stream_play.h`, `src/stream_play.cpp`, `tools/f3nix_stream_host.py`):**
   - Low-latency binary UDP XInput relay (`F3IN`, 20-byte packets on port `47990`) and video frame header protocol (`F3VD`, port `47991`) to play **NVIDIA GeForce NOW**, **Steam**, and PC games on Xbox 360 via a Windows/Linux host, plus 720p UI preview (`preview_f3nix_stream_play.png`).
 - **Multi-Language Support (`src/i18n.h`, `src/i18n.cpp`):**

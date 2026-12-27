@@ -1,4 +1,5 @@
 #include "stfs_reader.h"
+#include "f3nix_compat.h"
 
 #include <cstdio>
 #include <cstring>
@@ -36,17 +37,15 @@ PackageInfo ReadPackageHeader(const std::string& filePath) {
     FILE* f = std::fopen(filePath.c_str(), "rb");
     if (!f) return info;
 
-    // Cabeçalho STFS padrão tem os metadados até ~0x971A
     std::vector<uint8_t> buf(0x5800, 0);
-    size_t n = std::fread(buf.data(), 1, buf.size(), f);
+    size_t n = std::fread(&buf[0], 1, buf.size(), f);
     std::fclose(f);
 
     if (n < 0x1720) return info;
 
-    // Magic: "CON ", "LIVE" ou "PIRS"
-    bool magicOk = (std::memcmp(buf.data(), "CON ", 4) == 0) ||
-                   (std::memcmp(buf.data(), "LIVE", 4) == 0) ||
-                   (std::memcmp(buf.data(), "PIRS", 4) == 0);
+    bool magicOk = (std::memcmp(&buf[0], "CON ", 4) == 0) ||
+                   (std::memcmp(&buf[0], "LIVE", 4) == 0) ||
+                   (std::memcmp(&buf[0], "PIRS", 4) == 0);
     if (!magicOk) return info;
 
     info.contentType = ReadBE32(&buf[0x344]);
@@ -54,7 +53,6 @@ PackageInfo ReadPackageHeader(const std::string& filePath) {
     info.displayName = ReadUTF16BE(&buf[0x411], 0x100);
     info.titleName   = ReadUTF16BE(&buf[0x1691], 0x80);
 
-    // Thumbnail PNG embutido (tamanho em 0x1712, dados em 0x171A, máx 0x4000 bytes)
     uint32_t thumbSize = ReadBE32(&buf[0x1712]);
     if (thumbSize > 0 && thumbSize <= 0x4000 && (0x171A + thumbSize) <= n) {
         info.thumbnailPng.assign(buf.begin() + 0x171A, buf.begin() + 0x171A + thumbSize);
@@ -66,7 +64,7 @@ PackageInfo ReadPackageHeader(const std::string& filePath) {
 
 std::string FormatTitleId(uint32_t titleId) {
     char tmp[16];
-    std::snprintf(tmp, sizeof(tmp), "%08X", titleId);
+    F3NIX_SNPRINTF(tmp, sizeof(tmp), "%08X", titleId);
     return std::string(tmp);
 }
 

@@ -5,26 +5,29 @@
 namespace FenixConfig {
 
 struct Settings {
-    int fanSpeedPercent = 0;         // 0 = Auto, 40..100 = Manual
-    int lastCategory = 0;            // Última aba selecionada
-    bool showTempsInHud = true;      // Mostrar CPU/GPU/eDRAM no topo
-    std::string language = "en";     // Idioma da UI: en, pt-BR, es, fr
+    int fanSpeedPercent;
+    int lastCategory;
+    bool showTempsInHud;
+    std::string language;
 
-    // Servidor FTP simples e seguro (estilo Aurora)
-    bool ftpEnabled = true;
-    int ftpPort = 21;
-    std::string ftpUser = "fenix";
-    std::string ftpPassword = "fenix"; // Padrão com senha; editável em fenix.ini ou pela UI
+    bool ftpEnabled;
+    int ftpPort;
+    std::string ftpUser;
+    std::string ftpPassword;
 
-    // Web Control & REST API na LAN local (desativável em modo estritamente offline)
-    bool webApiEnabled = true;
-    int webApiPort = 9999;
+    bool webApiEnabled;
+    int webApiPort;
 
-    // F3NIX Cloud (acesso a Google Drive / rclone / servidor pessoal via F3NIX Cloud Bridge)
-    bool cloudEnabled = false;
+    bool cloudEnabled;
     std::string cloudHost;
-    int cloudPort = 8080;
+    int cloudPort;
     std::string cloudToken;
+
+    Settings()
+        : fanSpeedPercent(0), lastCategory(0), showTempsInHud(true), language("en"),
+          ftpEnabled(true), ftpPort(21), ftpUser("fenix"), ftpPassword("fenix"),
+          webApiEnabled(true), webApiPort(9999),
+          cloudEnabled(false), cloudPort(8080) {}
 };
 
 Settings Load(const std::string& path = "Hdd1:\\F3NIX\\fenix.ini");

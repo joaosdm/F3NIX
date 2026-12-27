@@ -1,23 +1,23 @@
 #include "emulator_hub.h"
 #include "launcher.h"
+#include "f3nix_compat.h"
 
 #include <algorithm>
 #include <cctype>
 
-#ifdef _XBOX
-#include <xtl.h>
-#endif
-
 namespace FenixEmulators {
 
 static std::string ToLower(std::string s) {
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (size_t i = 0; i < s.size(); ++i) {
+        s[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(s[i])));
+    }
     return s;
 }
 
 static bool HasSupportedExtension(const std::string& filename, const std::vector<std::string>& exts) {
     std::string low = ToLower(filename);
-    for (const auto& ext : exts) {
+    for (size_t i = 0; i < exts.size(); ++i) {
+        const std::string& ext = exts[i];
         if (low.size() >= ext.size() &&
             low.compare(low.size() - ext.size(), ext.size(), ext) == 0) {
             return true;
@@ -26,20 +26,40 @@ static bool HasSupportedExtension(const std::string& filename, const std::vector
     return false;
 }
 
+static EmulatorProfile MakeProfile(const char* id, const char* name, const char* sys,
+                                   const char* folder, const char* romsDir, const char* extsCsv) {
+    EmulatorProfile p;
+    p.id = id;
+    p.name = name;
+    p.system = sys;
+    p.folderName = folder;
+    p.xexName = "default.xex";
+    p.romsSubdir = romsDir;
+    std::string s(extsCsv);
+    size_t start = 0;
+    while (start < s.size()) {
+        size_t comma = s.find(',', start);
+        if (comma == std::string::npos) comma = s.size();
+        p.extensions.push_back(s.substr(start, comma - start));
+        start = comma + 1;
+    }
+    return p;
+}
+
 std::vector<EmulatorProfile> GetSupportedCatalog() {
-    return {
-        { "snes360",   "SNES360 Enhanced", "Super Nintendo",       "SNES360",       "default.xex", "Roms", { ".smc", ".sfc", ".zip" }, false, "", "", 0 },
-        { "pcsxr360",  "PCSXR-360",        "PlayStation 1",        "PCSXR-360",     "default.xex", "Roms", { ".bin", ".cue", ".iso", ".img", ".pbp" }, false, "", "", 0 },
-        { "retroarch", "RetroArch 360",    "Multi-System",         "RetroArch",     "default.xex", "Roms", { ".zip", ".nes", ".smc", ".sfc", ".gba", ".md" }, false, "", "", 0 },
-        { "fbanext",   "FBA Next 360",     "Arcade / NeoGeo / CPS","FBANext",       "default.xex", "Roms", { ".zip" }, false, "", "", 0 },
-        { "genesis",   "Genesis Plus GX",  "Mega Drive / Master",  "GenesisPlusGX", "default.xex", "Roms", { ".bin", ".md", ".gen", ".sms", ".gg", ".zip" }, false, "", "", 0 },
-        { "fce360",    "FCE360",           "Nintendo (NES)",       "FCE360",        "default.xex", "Roms", { ".nes", ".zip" }, false, "", "", 0 },
-        { "vba360",    "VBA360 / mGBA",    "Game Boy / GBA",       "VBA360",        "default.xex", "Roms", { ".gb", ".gbc", ".gba", ".zip" }, false, "", "", 0 },
-        { "mupen64",   "Mupen64-360",      "Nintendo 64",          "Mupen64-360",   "default.xex", "Roms", { ".z64", ".n64", ".v64", ".zip" }, false, "", "", 0 },
-        { "ppsspp",    "PPSSPP 360",       "PlayStation Portable", "PPSSPP",        "default.xex", "Roms", { ".iso", ".cso" }, false, "", "", 0 },
-        { "scummvm",   "ScummVM 360",      "Classic Adventures",   "ScummVM",       "default.xex", "Games",{ ".zip" }, false, "", "", 0 },
-        { "dosbox",    "DOSBox 360",       "MS-DOS / Retro PC",    "DOSBox",        "default.xex", "Games",{ ".exe", ".com", ".bat" }, false, "", "", 0 },
-    };
+    std::vector<EmulatorProfile> list;
+    list.push_back(MakeProfile("snes360",   "SNES360 Enhanced", "Super Nintendo",        "SNES360",       "Roms",  ".smc,.sfc,.zip"));
+    list.push_back(MakeProfile("pcsxr360",  "PCSXR-360",        "PlayStation 1",         "PCSXR-360",     "Roms",  ".bin,.cue,.iso,.img,.pbp"));
+    list.push_back(MakeProfile("retroarch", "RetroArch 360",    "Multi-System",          "RetroArch",     "Roms",  ".zip,.nes,.smc,.sfc,.gba,.md"));
+    list.push_back(MakeProfile("fbanext",   "FBA Next 360",     "Arcade / NeoGeo / CPS", "FBANext",       "Roms",  ".zip"));
+    list.push_back(MakeProfile("genesis",   "Genesis Plus GX",  "Mega Drive / Master",   "GenesisPlusGX", "Roms",  ".bin,.md,.gen,.sms,.gg,.zip"));
+    list.push_back(MakeProfile("fce360",    "FCE360",           "Nintendo (NES)",        "FCE360",        "Roms",  ".nes,.zip"));
+    list.push_back(MakeProfile("vba360",    "VBA360 / mGBA",    "Game Boy / GBA",        "VBA360",        "Roms",  ".gb,.gbc,.gba,.zip"));
+    list.push_back(MakeProfile("mupen64",   "Mupen64-360",      "Nintendo 64",           "Mupen64-360",   "Roms",  ".z64,.n64,.v64,.zip"));
+    list.push_back(MakeProfile("ppsspp",    "PPSSPP 360",       "PlayStation Portable",  "PPSSPP",        "Roms",  ".iso,.cso"));
+    list.push_back(MakeProfile("scummvm",   "ScummVM 360",      "Classic Adventures",    "ScummVM",       "Games", ".zip"));
+    list.push_back(MakeProfile("dosbox",    "DOSBox 360",       "MS-DOS / Retro PC",     "DOSBox",        "Games", ".exe,.com,.bat"));
+    return list;
 }
 
 std::vector<std::string> ListRoms(const EmulatorProfile& emu) {
@@ -69,12 +89,13 @@ std::vector<std::string> ListRoms(const EmulatorProfile& emu) {
 }
 
 std::vector<EmulatorProfile> ScanInstalledEmulators() {
-    auto catalog = GetSupportedCatalog();
+    std::vector<EmulatorProfile> catalog = GetSupportedCatalog();
 #ifdef _XBOX
-    const char* roots[] = { "Hdd1:\\Emuladores\\", "Usb0:\\Emuladores\\" };
-    for (auto& emu : catalog) {
-        for (const char* root : roots) {
-            std::string dir = std::string(root) + emu.folderName;
+    const char* roots[2] = { "Hdd1:\\Emuladores\\", "Usb0:\\Emuladores\\" };
+    for (size_t i = 0; i < catalog.size(); ++i) {
+        EmulatorProfile& emu = catalog[i];
+        for (int r = 0; r < 2; ++r) {
+            std::string dir = std::string(roots[r]) + emu.folderName;
             std::string xex = dir + "\\" + emu.xexName;
             DWORD attr = GetFileAttributesA(xex.c_str());
             if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {

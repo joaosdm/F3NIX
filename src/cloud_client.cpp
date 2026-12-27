@@ -1,11 +1,11 @@
 #include "cloud_client.h"
+#include "f3nix_compat.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 #ifdef _XBOX
-#include <xtl.h>
 #include <winsockx.h>
 #endif
 
@@ -38,7 +38,6 @@ static std::string BuildAuthHeader(const CloudConfig& cfg) {
     return "Authorization: Bearer " + cfg.token + "\r\n";
 }
 
-// Lê cabeçalho HTTP até "\r\n\r\n" e devolve eventual início do body já recebido
 static bool ReadHttpHeaders(SOCKET s, std::string& headersOut, std::vector<char>& leftoverBody) {
     char buf[2048];
     std::string raw;
@@ -61,7 +60,7 @@ static uint64_t ParseContentLength(const std::string& headers) {
     const char* key = "Content-Length:";
     size_t p = headers.find(key);
     if (p == std::string::npos) return 0;
-    return static_cast<uint64_t>(std::strtoull(headers.c_str() + p + std::strlen(key), nullptr, 10));
+    return static_cast<uint64_t>(F3NIX_STRTOULL(headers.c_str() + p + std::strlen(key), NULL, 10));
 }
 #endif
 
@@ -109,20 +108,19 @@ std::vector<RemoteEntry> Client::ListFolder(const std::string& remotePath) const
     }
     closesocket(s);
 
-    // Formato leve linha-a-linha: "D|0|NomeDaPasta" ou "F|1048576|jogo.sfc"
     size_t start = 0;
     while (start < payload.size()) {
         size_t end = payload.find('\n', start);
         if (end == std::string::npos) end = payload.size();
         std::string line = payload.substr(start, end - start);
-        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!line.empty() && f3nix_str_back(line) == '\r') f3nix_str_pop_back(line);
 
         size_t p1 = line.find('|');
         size_t p2 = (p1 != std::string::npos) ? line.find('|', p1 + 1) : std::string::npos;
         if (p1 != std::string::npos && p2 != std::string::npos) {
             RemoteEntry e;
             e.isDirectory = (line[0] == 'D');
-            e.sizeBytes = static_cast<uint64_t>(std::strtoull(line.substr(p1 + 1, p2 - p1 - 1).c_str(), nullptr, 10));
+            e.sizeBytes = static_cast<uint64_t>(F3NIX_STRTOULL(line.substr(p1 + 1, p2 - p1 - 1).c_str(), NULL, 10));
             e.name = line.substr(p2 + 1);
             entries.push_back(e);
         }
@@ -159,14 +157,14 @@ bool Client::DownloadFile(const std::string& remotePath, const std::string& loca
 
     uint64_t done = 0;
     if (!leftover.empty()) {
-        std::fwrite(leftover.data(), 1, leftover.size(), out);
+        std::fwrite(&leftover[0], 1, leftover.size(), out);
         done += leftover.size();
     }
 
-    std::vector<char> chunk(65536); // Streaming em blocos de 64 KB
+    std::vector<char> chunk(65536);
     int n;
-    while ((n = recv(s, chunk.data(), static_cast<int>(chunk.size()), 0)) > 0) {
-        std::fwrite(chunk.data(), 1, static_cast<size_t>(n), out);
+    while ((n = recv(s, &chunk[0], static_cast<int>(chunk.size()), 0)) > 0) {
+        std::fwrite(&chunk[0], 1, static_cast<size_t>(n), out);
         done += static_cast<uint64_t>(n);
         if (cb && total > 0) {
             cb(static_cast<float>(done) / static_cast<float>(total), done, total);
@@ -195,15 +193,15 @@ bool Client::UploadFile(const std::string& localPath, const std::string& remoteP
     if (s == INVALID_SOCKET) { std::fclose(in); return false; }
 
     char lenBuf[32];
-    std::snprintf(lenBuf, sizeof(lenBuf), "%ld", size);
+    F3NIX_SNPRINTF(lenBuf, sizeof(lenBuf), "%ld", size);
     std::string req = "POST /api/upload?path=" + remotePath + " HTTP/1.1\r\nHost: " + m_cfg.host + "\r\n" +
                       BuildAuthHeader(m_cfg) + "Content-Length: " + lenBuf + "\r\nConnection: close\r\n\r\n";
     send(s, req.c_str(), static_cast<int>(req.size()), 0);
 
     std::vector<char> chunk(65536);
     size_t r;
-    while ((r = std::fread(chunk.data(), 1, chunk.size(), in)) > 0) {
-        send(s, chunk.data(), static_cast<int>(r), 0);
+    while ((r = std::fread(&chunk[0], 1, chunk.size(), in)) > 0) {
+        send(s, &chunk[0], static_cast<int>(r), 0);
     }
     std::fclose(in);
 

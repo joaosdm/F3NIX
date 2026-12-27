@@ -1,4 +1,5 @@
 #include "config.h"
+#include "f3nix_compat.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -8,8 +9,8 @@ namespace FenixConfig {
 
 static std::string TrimLine(const char* s) {
     std::string out(s);
-    while (!out.empty() && (out.back() == '\n' || out.back() == '\r' || out.back() == ' ')) {
-        out.pop_back();
+    while (!out.empty() && (f3nix_str_back(out) == '\n' || f3nix_str_back(out) == '\r' || f3nix_str_back(out) == ' ')) {
+        f3nix_str_pop_back(out);
     }
     return out;
 }
@@ -65,7 +66,7 @@ bool Save(const Settings& s, const std::string& path) {
     FILE* f = std::fopen(path.c_str(), "w");
     if (!f) return false;
 
-    std::fprintf(f, "# Fenix Dashboard Config\n");
+    std::fprintf(f, "# F3NIX Dashboard Config\n");
     std::fprintf(f, "fan_speed=%d\n", s.fanSpeedPercent);
     std::fprintf(f, "last_category=%d\n", s.lastCategory);
     std::fprintf(f, "show_temps=%d\n", s.showTempsInHud ? 1 : 0);

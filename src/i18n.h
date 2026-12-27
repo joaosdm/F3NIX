@@ -4,42 +4,44 @@
 
 namespace FenixI18n {
 
-enum class Language {
-    EN = 0,    // English
-    PT_BR,     // Português (Brasil)
-    ES,        // Español
-    FR,        // Français
-    Count
+struct Language {
+    enum Value {
+        EN = 0,
+        PT_BR,
+        ES,
+        FR,
+        Count
+    };
 };
 
-enum class Key {
-    TabGames,
-    TabEmulators,
-    BtnPlay,
-    BtnFan,
-    BtnOptions,
-    BtnSettings,
-    BtnBack,
-    BtnConfirm,
-    BtnCancel,
-    SecQuickAccess,
-    SecCloud,
-    DeletePrompt,
-    SplashUnlockOn,
-    SplashUnlockOff,
-    OrbitaLaunch,
-    OrbitaDisclaimer,
-    Count
+struct Key {
+    enum Value {
+        TabGames = 0,
+        TabEmulators,
+        BtnPlay,
+        BtnFan,
+        BtnOptions,
+        BtnSettings,
+        BtnBack,
+        BtnConfirm,
+        BtnCancel,
+        SecQuickAccess,
+        SecCloud,
+        DeletePrompt,
+        SplashUnlockOn,
+        SplashUnlockOff,
+        OrbitaLaunch,
+        OrbitaDisclaimer,
+        Count
+    };
 };
 
-void SetLanguage(Language lang);
+void SetLanguage(Language::Value lang);
 void SetLanguageByCode(const std::string& code);
-Language GetLanguage();
-const char* GetLanguageCode(Language lang);
-const char* GetLanguageLabel(Language lang);
-Language CycleLanguage();
-
-// Retorna a string traduzida no idioma ativo
-const char* Tr(Key key);
+Language::Value GetLanguage();
+const char* GetLanguageCode(Language::Value lang);
+const char* GetLanguageLabel(Language::Value lang);
+Language::Value CycleLanguage();
+const char* Tr(Key::Value key);
 
 } // namespace FenixI18n

@@ -1,24 +1,25 @@
 #include "file_manager.h"
+#include "f3nix_compat.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <vector>
 
-#ifdef _XBOX
-#include <xtl.h>
-#endif
-
 namespace FenixFileManager {
 
 static bool IsRootOrUnsafe(const std::string& path) {
-    if (path.size() <= 6) return true; // ex: "Hdd1:\" ou "Usb0:\"
-    return false;
+    return path.size() <= 6;
+}
+
+static bool CompareFileItems(const FileItem& a, const FileItem& b) {
+    if (a.isDirectory != b.isDirectory) return a.isDirectory > b.isDirectory;
+    return a.name < b.name;
 }
 
 std::vector<FileItem> ListRootDrives() {
     std::vector<FileItem> drives;
-    const char* roots[] = { "Hdd1:\\", "Usb0:\\", "HddX:\\" };
-    const char* names[] = { "Hdd1 (Internal HDD)", "Usb0 (USB Drive)", "HddX (Compatibility)" };
+    const char* roots[3] = { "Hdd1:\\", "Usb0:\\", "HddX:\\" };
+    const char* names[3] = { "Hdd1 (Internal HDD)", "Usb0 (USB Drive)", "HddX (Compatibility)" };
     for (int i = 0; i < 3; ++i) {
         FileItem item;
         item.name = names[i];
@@ -37,7 +38,7 @@ std::vector<FileItem> ListDirectory(const std::string& dirPath) {
 
 #ifdef _XBOX
     std::string base = dirPath;
-    if (!base.empty() && base.back() != '\\') base.push_back('\\');
+    if (!base.empty() && f3nix_str_back(base) != '\\') base.push_back('\\');
 
     WIN32_FIND_DATAA fd;
     HANDLE hFind = FindFirstFileA((base + "*").c_str(), &fd);
@@ -61,10 +62,7 @@ std::vector<FileItem> ListDirectory(const std::string& dirPath) {
     (void)dirPath;
 #endif
 
-    std::sort(items.begin(), items.end(), [](const FileItem& a, const FileItem& b) {
-        if (a.isDirectory != b.isDirectory) return a.isDirectory > b.isDirectory;
-        return a.name < b.name;
-    });
+    std::sort(items.begin(), items.end(), CompareFileItems);
     return items;
 }
 
@@ -82,13 +80,13 @@ bool CopyFileChunked(const std::string& srcPath, const std::string& dstPath, Pro
         return false;
     }
 
-    std::vector<char> buf(65536); // Blocos de 64 KB
+    std::vector<char> buf(65536);
     long copied = 0;
     size_t n = 0;
     bool ok = true;
 
-    while ((n = std::fread(buf.data(), 1, buf.size(), in)) > 0) {
-        if (std::fwrite(buf.data(), 1, n, out) != n) {
+    while ((n = std::fread(&buf[0], 1, buf.size(), in)) > 0) {
+        if (std::fwrite(&buf[0], 1, n, out) != n) {
             ok = false;
             break;
         }
@@ -106,7 +104,7 @@ bool CopyFileChunked(const std::string& srcPath, const std::string& dstPath, Pro
 bool CreateFolder(const std::string& dirPath) {
     if (dirPath.empty()) return false;
 #ifdef _XBOX
-    return CreateDirectoryA(dirPath.c_str(), nullptr) != FALSE;
+    return CreateDirectoryA(dirPath.c_str(), NULL) != FALSE;
 #else
     return false;
 #endif
@@ -119,9 +117,9 @@ bool DeleteEntry(const std::string& path) {
     if (attr == INVALID_FILE_ATTRIBUTES) return false;
 
     if (attr & FILE_ATTRIBUTE_DIRECTORY) {
-        auto children = ListDirectory(path);
-        for (const auto& c : children) {
-            DeleteEntry(c.fullPath);
+        std::vector<FileItem> children = ListDirectory(path);
+        for (size_t i = 0; i < children.size(); ++i) {
+            DeleteEntry(children[i].fullPath);
         }
         return RemoveDirectoryA(path.c_str()) != FALSE;
     }
@@ -138,11 +136,11 @@ bool CopyRecursive(const std::string& srcPath, const std::string& dstPath, Progr
     if (attr == INVALID_FILE_ATTRIBUTES) return false;
 
     if (attr & FILE_ATTRIBUTE_DIRECTORY) {
-        CreateDirectoryA(dstPath.c_str(), nullptr);
-        auto children = ListDirectory(srcPath);
-        for (const auto& c : children) {
-            std::string childDst = dstPath + "\\" + c.name;
-            if (!CopyRecursive(c.fullPath, childDst, cb)) return false;
+        CreateDirectoryA(dstPath.c_str(), NULL);
+        std::vector<FileItem> children = ListDirectory(srcPath);
+        for (size_t i = 0; i < children.size(); ++i) {
+            std::string childDst = dstPath + "\\" + children[i].name;
+            if (!CopyRecursive(children[i].fullPath, childDst, cb)) return false;
         }
         return true;
     }

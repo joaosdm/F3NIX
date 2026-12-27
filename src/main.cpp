@@ -1,5 +1,6 @@
 #include "app_manager.h"
 #include "config.h"
+#include "f3nix_compat.h"
 #include "ftp_server.h"
 #include "i18n.h"
 #include "launch_ini.h"
@@ -13,7 +14,6 @@
 #include "web_api.h"
 
 #ifdef _XBOX
-#include <xtl.h>
 #include <winsockx.h>
 #endif
 
@@ -50,7 +50,7 @@ static int NextFanPreset(int current) {
     if (current <= 0) return 60;
     if (current < 70) return 70;
     if (current < 80) return 80;
-    return 0; // Volta para Auto
+    return 0;
 }
 
 int main() {
@@ -58,6 +58,7 @@ int main() {
 
     FenixUI::Renderer renderer;
     if (!renderer.Init()) {
+        ShutdownNetworkStack();
         return -1;
     }
 
@@ -82,16 +83,14 @@ int main() {
         webApi.Start(state.settings.webApiPort);
     }
 
-    // Lê explicitamente Usb0:\launch.ini ou Hdd1:\launch.ini (nunca assume LiveBlock ON se arquivo faltar)
     FenixDashlaunch::LaunchConfig launchCfg = FenixDashlaunch::LoadAuto();
     state.launchIniFound = launchCfg.fileFound;
     state.liveblockActive = launchCfg.fileFound && launchCfg.liveblock;
 
-    state.activeCategory = static_cast<FenixScanner::Category>(
+    state.activeCategory = static_cast<FenixScanner::Category::Value>(
         state.settings.lastCategory % static_cast<int>(FenixScanner::Category::Count)
     );
 
-    // Fast Boot: carrega biblioteca instantaneamente do cache (ou escaneia se primeiro boot)
     state.games = FenixCache::LoadLibrary();
     if (state.games.empty()) {
         state.games = FenixScanner::ScanAllDefaultPaths();
@@ -105,7 +104,6 @@ int main() {
     bool running = true;
 
     while (running) {
-        // Encerra a splash screen após ~0.9s (54 frames a 60 FPS)
         if (state.splashActive && frameCount >= 54) {
             state.splashActive = false;
         }
@@ -143,18 +141,15 @@ int main() {
                     state.quickMenuCursor = (state.quickMenuCursor + 2) % 3;
                 } else if (pressed & XINPUT_GAMEPAD_A) {
                     if (state.quickMenuCursor == 0) {
-                        // Alternar preset do cooler (Auto -> 60% -> 70% -> 80%)
                         state.settings.fanSpeedPercent = NextFanPreset(state.settings.fanSpeedPercent);
                         FenixSMC::SetFanSpeed(state.settings.fanSpeedPercent);
                         FenixConfig::Save(state.settings);
                     } else if (state.quickMenuCursor == 1) {
-                        // Re-escanear jogos e atualizar cache atômico
                         state.games = FenixScanner::ScanAllDefaultPaths();
                         FenixCache::SaveLibrary(state.games);
                         RefreshFiltered(state);
                         state.quickMenuOpen = false;
                     } else if (state.quickMenuCursor == 2) {
-                        // Voltar para NXE
                         FenixLauncher::ReturnToNXE();
                         running = false;
                     }
@@ -170,10 +165,7 @@ int main() {
                 if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
                     int next = (static_cast<int>(state.activeCategory) + 1) %
                                static_cast<int>(FenixScanner::Category::Count);
-                    FenixWebAPI::Server webApi;
-    webApi.Start(9999);
-
-    state.activeCategory = static_cast<FenixScanner::Category>(next);
+                    state.activeCategory = static_cast<FenixScanner::Category::Value>(next);
                     state.settings.lastCategory = next;
                     FenixConfig::Save(state.settings);
                     RefreshFiltered(state);
@@ -181,10 +173,7 @@ int main() {
                 if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
                     int count = static_cast<int>(FenixScanner::Category::Count);
                     int prev = (static_cast<int>(state.activeCategory) + count - 1) % count;
-                    FenixWebAPI::Server webApi;
-    webApi.Start(9999);
-
-    state.activeCategory = static_cast<FenixScanner::Category>(prev);
+                    state.activeCategory = static_cast<FenixScanner::Category::Value>(prev);
                     state.settings.lastCategory = prev;
                     FenixConfig::Save(state.settings);
                     RefreshFiltered(state);

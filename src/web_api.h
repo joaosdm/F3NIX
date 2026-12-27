@@ -6,13 +6,14 @@ namespace FenixWebAPI {
 
 class Server {
 public:
+    Server() : m_running(false), m_port(9999) {}
     bool Start(int port = 9999);
     void Stop();
     bool IsRunning() const;
 
 private:
-    bool m_running = false;
-    int m_port = 9999;
+    bool m_running;
+    int m_port;
 };
 
 } // namespace FenixWebAPI

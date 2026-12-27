@@ -2,80 +2,36 @@
 
 namespace FenixI18n {
 
-static Language g_lang = Language::EN;
+static Language::Value g_lang = Language::EN;
 
-static const char* kStrings[static_cast<int>(Language::Count)][static_cast<int>(Key::Count)] = {
-    // EN — English
+static const char* kStrings[Language::Count][Key::Count] = {
     {
-        "Games",
-        "Emulators",
-        "Play",
-        "Fan",
-        "Options",
-        "Settings",
-        "Back",
-        "Confirm",
-        "Cancel",
-        "Quick Access",
-        "F3NIX Cloud",
-        "Delete this app?",
+        "Games", "Emulators", "Play", "Fan", "Options", "Settings", "Back", "Confirm", "Cancel",
+        "Quick Access", "F3NIX Cloud", "Delete this app?",
         "F3NIX Unlock Active  |  LiveBlock ON",
         "F3NIX Unlock Active  |  LiveBlock OFF",
         "Launch Orbita",
         "Orbita is third-party software (x360.pistatrack.com). F3NIX is not responsible for service issues."
     },
-    // PT_BR — Português (Brasil)
     {
-        "Jogos",
-        "Emuladores",
-        "Jogar",
-        "Cooler",
-        "Opcoes",
-        "Configuracoes",
-        "Voltar",
-        "Confirmar",
-        "Cancelar",
-        "Acesso rapido",
-        "F3NIX Cloud",
-        "Excluir este app?",
+        "Jogos", "Emuladores", "Jogar", "Cooler", "Opcoes", "Configuracoes", "Voltar", "Confirmar", "Cancelar",
+        "Acesso rapido", "F3NIX Cloud", "Excluir este app?",
         "Desbloqueio F3NIX Ativo  |  LiveBlock ON",
         "Desbloqueio F3NIX Ativo  |  LiveBlock OFF",
         "Abrir Orbita",
         "Orbita e software de terceiros (x360.pistatrack.com). O F3NIX nao se responsabiliza por falhas."
     },
-    // ES — Español
     {
-        "Juegos",
-        "Emuladores",
-        "Jugar",
-        "Ventilador",
-        "Opciones",
-        "Ajustes",
-        "Volver",
-        "Confirmar",
-        "Cancelar",
-        "Acceso rapido",
-        "F3NIX Cloud",
-        "Eliminar esta app?",
+        "Juegos", "Emuladores", "Jugar", "Ventilador", "Opciones", "Ajustes", "Volver", "Confirmar", "Cancelar",
+        "Acceso rapido", "F3NIX Cloud", "Eliminar esta app?",
         "Desbloqueo F3NIX Activo  |  LiveBlock ON",
         "Desbloqueo F3NIX Activo  |  LiveBlock OFF",
         "Abrir Orbita",
         "Orbita es software de terceros (x360.pistatrack.com). F3NIX no se responsabiliza por fallos."
     },
-    // FR — Français
     {
-        "Jeux",
-        "Emulateurs",
-        "Jouer",
-        "Ventilateur",
-        "Options",
-        "Parametres",
-        "Retour",
-        "Confirmer",
-        "Annuler",
-        "Acces rapide",
-        "F3NIX Cloud",
-        "Supprimer cette app?",
+        "Jeux", "Emulateurs", "Jouer", "Ventilateur", "Options", "Parametres", "Retour", "Confirmer", "Annuler",
+        "Acces rapide", "F3NIX Cloud", "Supprimer cette app?",
         "Deblocage F3NIX Actif  |  LiveBlock ON",
         "Deblocage F3NIX Actif  |  LiveBlock OFF",
         "Lancer Orbita",
@@ -83,7 +39,7 @@ static const char* kStrings[static_cast<int>(Language::Count)][static_cast<int>(
     }
 };
 
-void SetLanguage(Language lang) {
+void SetLanguage(Language::Value lang) {
     int idx = static_cast<int>(lang);
     if (idx >= 0 && idx < static_cast<int>(Language::Count)) {
         g_lang = lang;
@@ -97,11 +53,11 @@ void SetLanguageByCode(const std::string& code) {
     else                                      g_lang = Language::EN;
 }
 
-Language GetLanguage() {
+Language::Value GetLanguage() {
     return g_lang;
 }
 
-const char* GetLanguageCode(Language lang) {
+const char* GetLanguageCode(Language::Value lang) {
     switch (lang) {
         case Language::EN:    return "en";
         case Language::PT_BR: return "pt-BR";
@@ -111,7 +67,7 @@ const char* GetLanguageCode(Language lang) {
     }
 }
 
-const char* GetLanguageLabel(Language lang) {
+const char* GetLanguageLabel(Language::Value lang) {
     switch (lang) {
         case Language::EN:    return "English";
         case Language::PT_BR: return "Portugues (BR)";
@@ -121,13 +77,13 @@ const char* GetLanguageLabel(Language lang) {
     }
 }
 
-Language CycleLanguage() {
+Language::Value CycleLanguage() {
     int next = (static_cast<int>(g_lang) + 1) % static_cast<int>(Language::Count);
-    g_lang = static_cast<Language>(next);
+    g_lang = static_cast<Language::Value>(next);
     return g_lang;
 }
 
-const char* Tr(Key key) {
+const char* Tr(Key::Value key) {
     return kStrings[static_cast<int>(g_lang)][static_cast<int>(key)];
 }
 

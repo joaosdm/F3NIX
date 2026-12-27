@@ -1,11 +1,11 @@
 #include "ftp_server.h"
+#include "f3nix_compat.h"
 
 #include <cstdio>
 #include <cstring>
 #include <vector>
 
 #ifdef _XBOX
-#include <xtl.h>
 #include <winsockx.h>
 #endif
 
@@ -13,7 +13,7 @@ namespace FenixFTP {
 
 #ifdef _XBOX
 static SOCKET g_listenSock = INVALID_SOCKET;
-static HANDLE g_threadHandle = nullptr;
+static HANDLE g_threadHandle = NULL;
 static volatile bool g_stopFlag = false;
 static ServerConfig g_activeCfg;
 
@@ -25,7 +25,6 @@ static bool IsSafePath(const std::string& path) {
     return path.find("..") == std::string::npos;
 }
 
-// Converte caminho FTP ("/Hdd1/Games") para caminho Xbox 360 ("Hdd1:\Games")
 static std::string ToXboxPath(const std::string& cwd, const std::string& arg) {
     std::string full;
     if (!arg.empty() && arg[0] == '/') {
@@ -45,8 +44,8 @@ static std::string ToXboxPath(const std::string& cwd, const std::string& arg) {
     }
     std::string drive = full.substr(0, slash);
     std::string rest = full.substr(slash + 1);
-    for (char& c : rest) {
-        if (c == '/') c = '\\';
+    for (size_t i = 0; i < rest.size(); ++i) {
+        if (rest[i] == '/') rest[i] = '\\';
     }
     return drive + ":\\" + rest;
 }
@@ -59,7 +58,7 @@ static SOCKET OpenPasvListener(unsigned short& outPort) {
     ZeroMemory(&addr, sizeof(addr));
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = INADDR_ANY;
-    addr.sin_port = 0; // Porta efêmera escolhida pelo sistema
+    addr.sin_port = 0;
 
     if (bind(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR ||
         listen(s, 1) == SOCKET_ERROR) {
@@ -84,7 +83,7 @@ static SOCKET AcceptDataSocket(SOCKET& pasvSock) {
 }
 
 static void HandleClient(SOCKET client) {
-    SendLine(client, "220 Fenix FTP Server Ready (Auth Required)\r\n");
+    SendLine(client, "220 F3NIX FTP Server Ready (Auth Required)\r\n");
 
     char buf[512];
     std::string pendingUser;
@@ -121,10 +120,10 @@ static void HandleClient(SOCKET client) {
         } else if (!authenticated) {
             SendLine(client, "530 Please login with USER and PASS\r\n");
         } else if (std::strcmp(buf, "SYST") == 0) {
-            SendLine(client, "215 UNIX Type: L8 (Fenix Xbox 360)\r\n");
+            SendLine(client, "215 UNIX Type: L8 (F3NIX Xbox 360)\r\n");
         } else if (std::strcmp(buf, "PWD") == 0) {
             char resp[300];
-            std::snprintf(resp, sizeof(resp), "257 \"%s\" is current directory\r\n", cwd.c_str());
+            F3NIX_SNPRINTF(resp, sizeof(resp), "257 \"%s\" is current directory\r\n", cwd.c_str());
             SendLine(client, resp);
         } else if (std::strncmp(buf, "CWD ", 4) == 0) {
             std::string target = buf + 4;
@@ -143,11 +142,11 @@ static void HandleClient(SOCKET client) {
             XNADDR xna;
             if (pasvSock != INVALID_SOCKET && XNetGetTitleXnAddr(&xna) != XNET_GET_XNADDR_NONE) {
                 char resp[128];
-                std::snprintf(resp, sizeof(resp),
-                              "227 Entering Passive Mode (%u,%u,%u,%u,%u,%u)\r\n",
-                              xna.ina.S_un.S_un_b.s_b1, xna.ina.S_un.S_un_b.s_b2,
-                              xna.ina.S_un.S_un_b.s_b3, xna.ina.S_un.S_un_b.s_b4,
-                              (port >> 8) & 0xFF, port & 0xFF);
+                F3NIX_SNPRINTF(resp, sizeof(resp),
+                               "227 Entering Passive Mode (%u,%u,%u,%u,%u,%u)\r\n",
+                               xna.ina.S_un.S_un_b.s_b1, xna.ina.S_un.S_un_b.s_b2,
+                               xna.ina.S_un.S_un_b.s_b3, xna.ina.S_un.S_un_b.s_b4,
+                               (port >> 8) & 0xFF, port & 0xFF);
                 SendLine(client, resp);
             } else {
                 SendLine(client, "425 Cannot open passive connection\r\n");
@@ -171,10 +170,10 @@ static void HandleClient(SOCKET client) {
                         if (fd.cFileName[0] == '.') continue;
                         bool isDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
                         char line[512];
-                        std::snprintf(line, sizeof(line), "%s 1 fenix fenix %lu Jan 01 00:00 %s\r\n",
-                                      isDir ? "drwxr-xr-x" : "-rw-r--r--",
-                                      static_cast<unsigned long>(fd.nFileSizeLow),
-                                      fd.cFileName);
+                        F3NIX_SNPRINTF(line, sizeof(line), "%s 1 fenix fenix %lu Jan 01 00:00 %s\r\n",
+                                       isDir ? "drwxr-xr-x" : "-rw-r--r--",
+                                       static_cast<unsigned long>(fd.nFileSizeLow),
+                                       fd.cFileName);
                         SendLine(data, line);
                     } while (FindNextFileA(hFind, &fd));
                     FindClose(hFind);
@@ -193,8 +192,8 @@ static void HandleClient(SOCKET client) {
             SendLine(client, "150 Opening BINARY data connection\r\n");
             std::vector<char> chunk(32768);
             size_t r;
-            while ((r = std::fread(chunk.data(), 1, chunk.size(), f)) > 0) {
-                send(data, chunk.data(), static_cast<int>(r), 0);
+            while ((r = std::fread(&chunk[0], 1, chunk.size(), f)) > 0) {
+                send(data, &chunk[0], static_cast<int>(r), 0);
             }
             std::fclose(f);
             closesocket(data);
@@ -210,15 +209,15 @@ static void HandleClient(SOCKET client) {
             SendLine(client, "150 Ready to receive file\r\n");
             std::vector<char> chunk(32768);
             int r;
-            while ((r = recv(data, chunk.data(), static_cast<int>(chunk.size()), 0)) > 0) {
-                std::fwrite(chunk.data(), 1, static_cast<size_t>(r), f);
+            while ((r = recv(data, &chunk[0], static_cast<int>(chunk.size()), 0)) > 0) {
+                std::fwrite(&chunk[0], 1, static_cast<size_t>(r), f);
             }
             std::fclose(f);
             closesocket(data);
             SendLine(client, "226 Transfer complete\r\n");
         } else if (std::strncmp(buf, "MKD ", 4) == 0) {
             std::string arg = buf + 4;
-            if (IsSafePath(arg) && CreateDirectoryA(ToXboxPath(cwd, arg).c_str(), nullptr)) {
+            if (IsSafePath(arg) && CreateDirectoryA(ToXboxPath(cwd, arg).c_str(), NULL)) {
                 SendLine(client, "257 Directory created\r\n");
             } else {
                 SendLine(client, "550 Cannot create directory\r\n");
@@ -264,7 +263,6 @@ bool Server::Start(const ServerConfig& cfg) {
     m_config = cfg;
 
 #ifdef _XBOX
-    // Rede (XNetStartup / WSAStartup) inicializada globalmente em main.cpp
     g_listenSock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (g_listenSock == INVALID_SOCKET) return false;
 
@@ -283,8 +281,8 @@ bool Server::Start(const ServerConfig& cfg) {
 
     g_activeCfg = cfg;
     g_stopFlag = false;
-    g_threadHandle = CreateThread(nullptr, 0, FtpThreadProc, nullptr, 0, nullptr);
-    m_running = (g_threadHandle != nullptr);
+    g_threadHandle = CreateThread(NULL, 0, FtpThreadProc, NULL, 0, NULL);
+    m_running = (g_threadHandle != NULL);
     return m_running;
 #else
     m_running = true;
@@ -303,7 +301,7 @@ void Server::Stop() {
     if (g_threadHandle) {
         WaitForSingleObject(g_threadHandle, 2000);
         CloseHandle(g_threadHandle);
-        g_threadHandle = nullptr;
+        g_threadHandle = NULL;
     }
 #endif
     m_running = false;
@@ -326,11 +324,11 @@ std::string Server::GetLocalIP() const {
     XNADDR xna;
     if (XNetGetTitleXnAddr(&xna) != XNET_GET_XNADDR_NONE) {
         char ip[32];
-        std::snprintf(ip, sizeof(ip), "%u.%u.%u.%u",
-                      xna.ina.S_un.S_un_b.s_b1,
-                      xna.ina.S_un.S_un_b.s_b2,
-                      xna.ina.S_un.S_un_b.s_b3,
-                      xna.ina.S_un.S_un_b.s_b4);
+        F3NIX_SNPRINTF(ip, sizeof(ip), "%u.%u.%u.%u",
+                       xna.ina.S_un.S_un_b.s_b1,
+                       xna.ina.S_un.S_un_b.s_b2,
+                       xna.ina.S_un.S_un_b.s_b3,
+                       xna.ina.S_un.S_un_b.s_b4);
         return std::string(ip);
     }
 #endif

@@ -59,12 +59,12 @@ LaunchConfig Load(const std::string& path) {
 }
 
 LaunchConfig LoadAuto() {
-    const char* candidates[] = { "Usb0:\\launch.ini", "Hdd1:\\launch.ini" };
-    for (const char* path : candidates) {
-        LaunchConfig cfg = Load(path);
+    const char* candidates[2] = { "Usb0:\\launch.ini", "Hdd1:\\launch.ini" };
+    for (int i = 0; i < 2; ++i) {
+        LaunchConfig cfg = Load(candidates[i]);
         if (cfg.fileFound) return cfg;
     }
-    return LaunchConfig{};
+    return LaunchConfig();
 }
 
 bool Save(const LaunchConfig& cfg, const std::string& path) {

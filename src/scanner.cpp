@@ -1,15 +1,16 @@
 #include "scanner.h"
 #include "stfs_reader.h"
+#include "f3nix_compat.h"
 
 #include <algorithm>
 
-#ifdef _XBOX
-#include <xtl.h>
-#endif
-
 namespace FenixScanner {
 
-void ScanXexDirectory(const std::string& rootPath, GameType type, std::vector<GameEntry>& out) {
+static bool CompareGamesByTitle(const GameEntry& a, const GameEntry& b) {
+    return a.title < b.title;
+}
+
+void ScanXexDirectory(const std::string& rootPath, GameType::Value type, std::vector<GameEntry>& out) {
 #ifdef _XBOX
     WIN32_FIND_DATAA fd;
     std::string pattern = rootPath + "\\*";
@@ -34,13 +35,11 @@ void ScanXexDirectory(const std::string& rootPath, GameType type, std::vector<Ga
 
     FindClose(hFind);
 #else
-    (void)rootPath;
-    (void)type;
-    (void)out;
+    (void)rootPath; (void)type; (void)out;
 #endif
 }
 
-static void ScanStfsSubfolder(const std::string& folder, GameType type, std::vector<GameEntry>& out) {
+static void ScanStfsSubfolder(const std::string& folder, GameType::Value type, std::vector<GameEntry>& out) {
 #ifdef _XBOX
     WIN32_FIND_DATAA fd;
     std::string pattern = folder + "\\*";
@@ -66,9 +65,7 @@ static void ScanStfsSubfolder(const std::string& folder, GameType type, std::vec
 
     FindClose(hFind);
 #else
-    (void)folder;
-    (void)type;
-    (void)out;
+    (void)folder; (void)type; (void)out;
 #endif
 }
 
@@ -89,8 +86,7 @@ void ScanContentDirectory(const std::string& contentRoot, std::vector<GameEntry>
 
     FindClose(hFind);
 #else
-    (void)contentRoot;
-    (void)out;
+    (void)contentRoot; (void)out; (void)ScanStfsSubfolder;
 #endif
 }
 
@@ -102,13 +98,11 @@ std::vector<GameEntry> ScanAllDefaultPaths() {
     ScanXexDirectory("Hdd1:\\Emuladores", GameType::Emulator, games);
     ScanXexDirectory("Usb0:\\Games", GameType::Xbox360XEX, games);
 
-    std::sort(games.begin(), games.end(), [](const GameEntry& a, const GameEntry& b) {
-        return a.title < b.title;
-    });
+    std::sort(games.begin(), games.end(), CompareGamesByTitle);
 
     if (games.empty()) {
         GameEntry demo;
-        demo.title = "Fenix Dashboard (Nenhum jogo encontrado)";
+        demo.title = "F3NIX Dashboard (No games found)";
         demo.type = GameType::Homebrew;
         games.push_back(demo);
     }
@@ -116,7 +110,7 @@ std::vector<GameEntry> ScanAllDefaultPaths() {
     return games;
 }
 
-std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category cat) {
+std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category::Value cat) {
     std::vector<int> indices;
     for (size_t i = 0; i < games.size(); ++i) {
         bool match = false;
@@ -138,15 +132,15 @@ std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category 
     return indices;
 }
 
-const char* CategoryName(Category cat) {
+const char* CategoryName(Category::Value cat) {
     switch (cat) {
-        case Category::Games:       return "Jogos";
-        case Category::AppsAndEmus: return "Apps e Emuladores";
+        case Category::Games:       return "Games";
+        case Category::AppsAndEmus: return "Emulators";
         default:                    return "";
     }
 }
 
-const char* GameTypeBadge(GameType type) {
+const char* GameTypeBadge(GameType::Value type) {
     switch (type) {
         case GameType::Xbox360GOD:  return "GOD";
         case GameType::Xbox360XBLA: return "XBLA";

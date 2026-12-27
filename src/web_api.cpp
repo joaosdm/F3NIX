@@ -1,12 +1,12 @@
 #include "web_api.h"
 #include "smc.h"
+#include "f3nix_compat.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 #ifdef _XBOX
-#include <xtl.h>
 #include <winsockx.h>
 #endif
 
@@ -14,18 +14,18 @@ namespace FenixWebAPI {
 
 #ifdef _XBOX
 static SOCKET g_httpSock = INVALID_SOCKET;
-static HANDLE g_httpThread = nullptr;
+static HANDLE g_httpThread = NULL;
 static volatile bool g_httpStop = false;
 
 static void SendHttpResponse(SOCKET client, const char* status, const char* contentType, const std::string& body) {
     char header[512];
-    std::snprintf(header, sizeof(header),
-                  "HTTP/1.1 %s\r\n"
-                  "Content-Type: %s\r\n"
-                  "Content-Length: %u\r\n"
-                  "Access-Control-Allow-Origin: *\r\n"
-                  "Connection: close\r\n\r\n",
-                  status, contentType, static_cast<unsigned int>(body.size()));
+    F3NIX_SNPRINTF(header, sizeof(header),
+                   "HTTP/1.1 %s\r\n"
+                   "Content-Type: %s\r\n"
+                   "Content-Length: %u\r\n"
+                   "Access-Control-Allow-Origin: *\r\n"
+                   "Connection: close\r\n\r\n",
+                   status, contentType, static_cast<unsigned int>(body.size()));
     send(client, header, static_cast<int>(std::strlen(header)), 0);
     if (!body.empty()) {
         send(client, body.c_str(), static_cast<int>(body.size()), 0);
@@ -35,33 +35,33 @@ static void SendHttpResponse(SOCKET client, const char* status, const char* cont
 static std::string BuildTempsJson() {
     FenixSMC::Temperatures t = FenixSMC::ReadTemperatures();
     char json[256];
-    std::snprintf(json, sizeof(json),
-                  "{\"cpu\":%.1f,\"gpu\":%.1f,\"edram\":%.1f,\"chassis\":%.1f}",
-                  t.cpu, t.gpu, t.edram, t.chassis);
+    F3NIX_SNPRINTF(json, sizeof(json),
+                   "{\"cpu\":%.1f,\"gpu\":%.1f,\"edram\":%.1f,\"chassis\":%.1f}",
+                   t.cpu, t.gpu, t.edram, t.chassis);
     return std::string(json);
 }
 
 static std::string BuildDashboardHtml() {
     FenixSMC::Temperatures t = FenixSMC::ReadTemperatures();
     char html[1536];
-    std::snprintf(html, sizeof(html),
-                  "<!DOCTYPE html><html><head><meta charset='utf-8'>"
-                  "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                  "<title>F3NIX Web Control</title>"
-                  "<style>body{background:#070a12;color:#f8fafc;font-family:sans-serif;padding:24px;}"
-                  ".card{background:rgba(30,41,59,0.65);border:1px solid rgba(255,255,255,0.15);"
-                  "border-radius:16px;padding:20px;max-width:440px;margin:auto;}"
-                  "h1{color:#ff6b2b;margin-top:0;}button{background:#38bdf8;border:none;color:#070a12;"
-                  "padding:10px 14px;border-radius:10px;font-weight:bold;margin:4px;cursor:pointer;}</style>"
-                  "</head><body><div class='card'><h1>F3NIX Web Control</h1>"
-                  "<p>CPU: <b>%.1f &deg;C</b> | GPU: <b>%.1f &deg;C</b><br>"
-                  "eDRAM: <b>%.1f &deg;C</b> | Case: <b>%.1f &deg;C</b></p>"
-                  "<div><button onclick=\"fetch('/api/fan/0',{method:'POST'})\">Fan Auto</button>"
-                  "<button onclick=\"fetch('/api/fan/60',{method:'POST'})\">60%%</button>"
-                  "<button onclick=\"fetch('/api/fan/70',{method:'POST'})\">70%%</button>"
-                  "<button onclick=\"fetch('/api/fan/80',{method:'POST'})\">80%%</button></div>"
-                  "</div></body></html>",
-                  t.cpu, t.gpu, t.edram, t.chassis);
+    F3NIX_SNPRINTF(html, sizeof(html),
+                   "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+                   "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                   "<title>F3NIX Web Control</title>"
+                   "<style>body{background:#070a12;color:#f8fafc;font-family:sans-serif;padding:24px;}"
+                   ".card{background:rgba(30,41,59,0.65);border:1px solid rgba(255,255,255,0.15);"
+                   "border-radius:16px;padding:20px;max-width:440px;margin:auto;}"
+                   "h1{color:#ff6b2b;margin-top:0;}button{background:#38bdf8;border:none;color:#070a12;"
+                   "padding:10px 14px;border-radius:10px;font-weight:bold;margin:4px;cursor:pointer;}</style>"
+                   "</head><body><div class='card'><h1>F3NIX Web Control</h1>"
+                   "<p>CPU: <b>%.1f &deg;C</b> | GPU: <b>%.1f &deg;C</b><br>"
+                   "eDRAM: <b>%.1f &deg;C</b> | Case: <b>%.1f &deg;C</b></p>"
+                   "<div><button onclick=\"fetch('/api/fan/0',{method:'POST'})\">Fan Auto</button>"
+                   "<button onclick=\"fetch('/api/fan/60',{method:'POST'})\">60%%</button>"
+                   "<button onclick=\"fetch('/api/fan/70',{method:'POST'})\">70%%</button>"
+                   "<button onclick=\"fetch('/api/fan/80',{method:'POST'})\">80%%</button></div>"
+                   "</div></body></html>",
+                   t.cpu, t.gpu, t.edram, t.chassis);
     return std::string(html);
 }
 
@@ -83,7 +83,7 @@ static void HandleHttpClient(SOCKET client) {
         int pct = std::atoi(req + 14);
         FenixSMC::SetFanSpeed(pct);
         char body[64];
-        std::snprintf(body, sizeof(body), "{\"ok\":true,\"fan_percent\":%d}", pct);
+        F3NIX_SNPRINTF(body, sizeof(body), "{\"ok\":true,\"fan_percent\":%d}", pct);
         SendHttpResponse(client, "200 OK", "application/json", body);
     } else if (std::strncmp(req, "GET / ", 6) == 0) {
         SendHttpResponse(client, "200 OK", "text/html; charset=utf-8", BuildDashboardHtml());
@@ -129,8 +129,8 @@ bool Server::Start(int port) {
     }
 
     g_httpStop = false;
-    g_httpThread = CreateThread(nullptr, 0, HttpThreadProc, nullptr, 0, nullptr);
-    m_running = (g_httpThread != nullptr);
+    g_httpThread = CreateThread(NULL, 0, HttpThreadProc, NULL, 0, NULL);
+    m_running = (g_httpThread != NULL);
     return m_running;
 #else
     m_running = true;
@@ -149,7 +149,7 @@ void Server::Stop() {
     if (g_httpThread) {
         WaitForSingleObject(g_httpThread, 2000);
         CloseHandle(g_httpThread);
-        g_httpThread = nullptr;
+        g_httpThread = NULL;
     }
 #endif
     m_running = false;

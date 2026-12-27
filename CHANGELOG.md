@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [0.1.0-alpha] - 2026-12-26
 
+### Current Build Status & Next Steps (Where We Stopped)
+- **Completed:**
+  - All **21 C++ source files** (`src/*.cpp`) compile cleanly with **zero errors** using the official Xbox 360 SDK **PowerPC compiler (`cl.exe` from XEDK 21256.3)** under Wine on Linux Mint (`build/obj/*.obj` generated).
+  - `imagexex.exe` verified working under Wine.
+  - Full visual branding completed: transparent `assets/f3nix_logo.png` & `assets/f3nix_wordmark.png`, real platform assets in `assets/stream/`, and 4 English 720p previews in `README.md`.
+  - Security review items addressed: verified `launch.ini` detection (`LoadAuto()`), configurable `web_api_enabled`, atomic `library.db` cache, and explicit Xbox Live disclaimer.
+- **Pending (Next Step — Option 1: Linux + Wine):**
+  - `link.exe` currently fails with `LNK1101: incorrect MSPDB100.DLL version` because `vcredist_x86.exe` (SP1) only installs runtime DLLs (`msvcr100.dll`/`msvcp100.dll`), not the Visual Studio 2010 PDB toolchain (`mspdb100.dll` / `mspdbsrv.exe`).
+  - **To finish generating `build/F3NIX.xex`:** install **Microsoft Windows SDK 7.1** (or **Visual C++ 2010 Express**) into the Wine prefix, then run `./tools/build_xex.sh` to complete `link.exe` → `imagexex.exe` → `build/F3NIX.xex`.
+  - **Post-build hardware tasks:** test `F3NIX.xex` on Xbox 360 (`Hdd1:\F3NIX\F3NIX.xex`), wire `Atg::Font` bitmap font rendering in `src/font_renderer.cpp`, and build interactive UI screens for File Manager, Cloud Browser, and Stream Play.
+
 ### Changed
 - **Top Bar & Xbox Profile Footer:**
   - Two clean top tabs (**"Jogos"** and **"Emuladores"**) matching the PS5 visual rhythm.

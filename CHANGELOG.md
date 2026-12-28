@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0-alpha] - 2026-12-28
+
+### Added (Cloud Ecosystem, Store Mods/Translations & Performance)
+- **Public Cloud Endpoint Default (`src/config.h`):** F3NIX now defaults to `api.f3nix.cloud:80` for unauthenticated read-only public services (OTA updates, Store catalog, XboxUnity covers, and game metadata) with zero embedded credentials; private routes (Cloud Saves & personal libraries) remain protected by per-user Bearer token in local `fenix.ini`.
+- **Dynamic F3NIX Store + Mods & Translations (`src/store.*`, `src/ui_renderer.*`, `src/main.cpp`, `tools/f3nix_cloud_bridge.py`):**
+  - Dynamic catalog served via `GET /api/store/catalog` with automatic offline fallback.
+  - Category tabs navigable with **`LB` / `RB`**: `All | Emulators | Utilities | Mods | Translations`.
+  - **1-Click Mod & Translation Auto-Installer:** resolves the installed game folder on HDD/USB automatically by `TitleID`, supports both single-file and multi-file packs (`GET /api/store/files`), and preserves original game files once as `<file>.f3nix.bak` before overwriting.
+- **Automatic XboxUnity Cover & Metadata Cache (`tools/f3nix_cloud_bridge.py`, `src/cover_scraper.cpp`, `src/scanner.h`, `src/library_cache.cpp`):**
+  - On-demand cover fetching & caching (`/Covers/<TitleID>.jpg`) and game metadata/synopsis endpoint (`GET /api/metadata?titleid=<TitleID>`).
+  - Backward-compatible `library_cache` extension storing `synopsis`.
+- **Cloud Saves Auto-Sync & Versioning (`src/cloud_saves.*`, `src/main.cpp`, `tools/f3nix_cloud_bridge.py`):**
+  - Automatic title save backup (`BackupTitleSaves`) before launching games when Cloud is enabled, plus recursive restore (`RestoreCloudSaves`).
+  - Atomic save uploads on the bridge keeping up to 5 rolling snapshots in `/Saves/.history/`.
+- **OTA Updater Hardening (`src/updater.*`, `src/cloud_client.cpp`, `tools/f3nix_cloud_bridge.py`):**
+  - Added IEEE 802.3 **CRC32** verification in `/api/update/check` and before swapping `F3NIX.xex`.
+  - Added Xbox 360 **DNS hostname resolution** (`XNetDnsLookup`) alongside direct IPv4 in both Updater and Cloud Client.
+- **Background Download Queue & LRU Texture Cache (`src/download_queue.*`, `src/asset_loader.*`, `F3NIX.vcxproj`):**
+  - Thread-safe async download worker (`FenixDownloadQueue`) for non-blocking Store/Mod/Translation downloads.
+  - Upgraded `TextureCache` from full-clear at 48 textures to true **LRU eviction** (64 textures) plus negative path caching.
+- **Cloud Bridge Security & Admin Tool (`tools/f3nix_cloud_bridge.py`, `tools/f3nix_admin.py`):**
+  - Added `--public-readonly` mode separating public read-only routes from token-protected private routes, constant-time Bearer token comparison (`hmac.compare_digest`), per-IP sliding-window rate limiting (`HTTP 429`), brute-force lockout, and cover cache disk cap.
+  - Added lightweight stdlib-only `tools/f3nix_admin.py` web panel (intended for localhost/SSH-tunnel use) with OTA publishing and server-side Zip-Slip-safe `.zip` extraction for Mod/Translation packs.
+
 ## [0.1.0-alpha] - 2026-12-26
 
 ### Current Build Status & Next Steps (Where We Stopped)

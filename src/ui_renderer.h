@@ -31,12 +31,14 @@ struct Screen {
 };
 
 struct StoreScreenState {
+    std::vector<FenixStore::StorePackage> allPackages;
     std::vector<FenixStore::StorePackage> packages;
+    int categoryFilter; // 0=All, 1=Emulator, 2=Utility, 3=Mod, 4=Translation
     int selectedIndex;
     int scrollOffset;
     std::string statusMessage;
 
-    StoreScreenState() : selectedIndex(0), scrollOffset(0) {}
+    StoreScreenState() : categoryFilter(0), selectedIndex(0), scrollOffset(0) {}
 };
 
 struct EmulatorHubState {

@@ -64,6 +64,15 @@ static DWORD WINAPI WorkerThreadProc(LPVOID) {
             FenixFileManager::CreateFolder(parent);
         }
 
+        // Preserve original file once (.f3nix.bak) before overwriting with a Mod/Translation
+        DWORD attr = GetFileAttributesA(job.localPath.c_str());
+        if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+            std::string bakPath = job.localPath + ".f3nix.bak";
+            if (GetFileAttributesA(bakPath.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                CopyFileA(job.localPath.c_str(), bakPath.c_str(), TRUE);
+            }
+        }
+
         FenixCloud::Client client(job.cfg);
         bool ok = client.DownloadFile(job.remotePath, job.localPath);
 

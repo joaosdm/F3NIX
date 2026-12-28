@@ -519,7 +519,15 @@ static void RenderEmulatorHubScreen(const AppState& state) {
 
 static void RenderStoreScreen(const AppState& state) {
     const StoreScreenState& ss = state.storeScreen;
-    DrawSubScreenHeader("F3NIX Homebrew Store", "Featured   |   Emulators   |   Utilities   |   1-Click Install");
+    static const char* const kTabs[5] = {
+        "[All] | Emulators | Utilities | Mods | Translations",
+        "All | [Emulators] | Utilities | Mods | Translations",
+        "All | Emulators | [Utilities] | Mods | Translations",
+        "All | Emulators | Utilities | [Mods] | Translations",
+        "All | Emulators | Utilities | Mods | [Translations]"
+    };
+    int tabIdx = (ss.categoryFilter >= 0 && ss.categoryFilter < 5) ? ss.categoryFilter : 0;
+    DrawSubScreenHeader("F3NIX Store — Homebrew, Mods & Traducoes", kTabs[tabIdx]);
 
     float px = FenixTheme::MARGIN_X;
     float pw = FenixTheme::SCREEN_W - px * 2.0f;
@@ -529,12 +537,20 @@ static void RenderStoreScreen(const AppState& state) {
     DrawLiquidGlassCard(px, 102.0f, pw, 224.0f, true);
     if (total > 0 && ss.selectedIndex < total) {
         const FenixStore::StorePackage& active = ss.packages[ss.selectedIndex];
-        D3DCOLOR badgeCol = (active.category == "Emulator") ? FenixTheme::COLOR_ACCENT_FENIX : 0xFF38BDF8;
-        DrawRect(px + 32.0f, 128.0f, 156.0f, 26.0f, badgeCol);
+        D3DCOLOR badgeCol = 0xFF38BDF8;
+        if (active.category == "Emulator") badgeCol = FenixTheme::COLOR_ACCENT_FENIX;
+        else if (active.category == "Mod") badgeCol = 0xFF8B5CF6;
+        else if (active.category == "Translation") badgeCol = 0xFF22C55E;
+        DrawRect(px + 32.0f, 128.0f, 168.0f, 26.0f, badgeCol);
         g_fonts.DrawText(px + 42.0f, 133.0f, active.category, 0xFFFFFFFF, 0.85f);
         g_fonts.DrawText(px + 32.0f, 170.0f, active.name, FenixTheme::COLOR_TEXT_PRIMARY, 1.45f);
-        g_fonts.DrawText(px + 32.0f, 214.0f, "Free  |  Verified Homebrew  |  1-Click Setup",
-                         FenixTheme::COLOR_TEXT_SECONDARY, 0.90f);
+        std::string sub = !active.description.empty()
+            ? active.description
+            : "Free  |  Verified Package  |  1-Click Setup";
+        if (!active.targetTitleId.empty()) {
+            sub += "  |  TitleID: " + active.targetTitleId;
+        }
+        g_fonts.DrawText(px + 32.0f, 214.0f, sub, FenixTheme::COLOR_TEXT_SECONDARY, 0.90f);
 
         // Hero Install CTA Pill
         DrawRect(px + 32.0f, 256.0f, 200.0f, 44.0f, 0xFFF1F5F9);
@@ -581,6 +597,7 @@ static void RenderStoreScreen(const AppState& state) {
     SetColorPipeline();
     g_fonts.DrawXboxButtonGlyph(px + 174.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::B);
     g_fonts.DrawText(px + 194.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), FenixTheme::COLOR_TEXT_SECONDARY);
+    g_fonts.DrawText(px + 340.0f, fy, "[LB / RB] Category", FenixTheme::COLOR_TEXT_SECONDARY);
 }
 #endif
 

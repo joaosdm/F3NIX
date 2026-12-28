@@ -7,8 +7,11 @@ Bind strictly to 127.0.0.1 and access via SSH tunnel:
 
 import argparse
 import html
+import io
+import json
 import os
 import re
+import zipfile
 import zlib
 from email.parser import BytesParser
 from email.policy import default as email_default_policy
@@ -134,6 +137,22 @@ def _render_page(flash: str = "") -> bytes:
       </form>
     </div>
     <div class="card">
+      <h2>Publicar Mod / Traducao (1-Click)</h2>
+      <p class="muted">Envie um arquivo unico ou <code>.zip</code> (a VPS extrai automaticamente para o Xbox 360).</p>
+      <form method="post" action="/upload-mod" enctype="multipart/form-data">
+        <input name="name" placeholder="Nome (ex: Skyrim Traducao PT-BR)" required>
+        <select name="category" style="width:100%;margin:6px 0;padding:8px;border-radius:6px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;">
+          <option value="Translation">Traducao (Translation)</option>
+          <option value="Mod">Mod (Mod)</option>
+        </select>
+        <input name="title_id" placeholder="TitleID do jogo (ex: 425307E6)" pattern="[0-9A-Fa-f]{8}" required>
+        <input name="install_dir" placeholder="Subpasta no jogo (ex: . ou Data)" value=".">
+        <input name="description" placeholder="Descricao curta (opcional)">
+        <input type="file" name="pkg" required>
+        <button type="submit">Publicar Mod / Traducao na Store</button>
+      </form>
+    </div>
+    <div class="card">
       <h2>F3NIX Store ({len(store)} arquivos)</h2>
       <form method="post" action="/upload-store" enctype="multipart/form-data">
         <input type="file" name="pkg" accept=".xex,.json" required>
@@ -196,6 +215,92 @@ class AdminHandler(BaseHTTPRequestHandler):
             os.replace(tmp_xex, upd_dir / "F3NIX.xex")
             os.replace(tmp_txt, upd_dir / "update.txt")
             self._send_html(_render_page(f"OTA v{ver} publicado com sucesso! CRC32: {crc}"))
+            return
+
+        if self.path == "/upload-mod":
+            name = fields.get("name", ("", b""))[1].decode("utf-8", errors="ignore").strip()
+            cat = fields.get("category", ("", b""))[1].decode("utf-8", errors="ignore").strip()
+            if cat not in ("Mod", "Translation"):
+                cat = "Mod"
+            tid = fields.get("title_id", ("", b""))[1].decode("utf-8", errors="ignore").strip().upper()
+            install_dir = fields.get("install_dir", ("", b""))[1].decode("utf-8", errors="ignore").strip() or "."
+            desc = fields.get("description", ("", b""))[1].decode("utf-8", errors="ignore").strip()
+            fname, data = fields.get("pkg", ("", b""))
+            safe_name = Path(fname).name
+            if not name or not re.fullmatch(r"[0-9A-F]{8}", tid) or not safe_name or not data:
+                self._send_html(_render_page("Erro: preencha Nome, TitleID (8 hex) e selecione um arquivo."), 400)
+                return
+
+            slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:40] or "pack"
+            pkg_id = f"{tid.lower()}_{slug}"
+            sub_folder = "Translations" if cat == "Translation" else "Mods"
+            store_dir = DATA_DIR / "Store"
+            base_dir = store_dir / sub_folder
+            base_dir.mkdir(parents=True, exist_ok=True)
+
+            if safe_name.lower().endswith(".zip"):
+                pack_dir = (base_dir / pkg_id).resolve()
+                pack_dir.mkdir(parents=True, exist_ok=True)
+                extracted = 0
+                try:
+                    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                        for info in zf.infolist():
+                            if info.is_dir():
+                                continue
+                            rel = Path(info.filename.replace("\\", "/"))
+                            if rel.is_absolute() or ".." in rel.parts:
+                                continue
+                            out_path = (pack_dir / rel).resolve()
+                            try:
+                                out_path.relative_to(pack_dir)
+                            except ValueError:
+                                continue
+                            out_path.parent.mkdir(parents=True, exist_ok=True)
+                            out_path.write_bytes(zf.read(info))
+                            extracted += 1
+                except zipfile.BadZipFile:
+                    self._send_html(_render_page("Erro: arquivo .zip invalido ou corrompido."), 400)
+                    return
+                if extracted == 0:
+                    self._send_html(_render_page("Erro: nenhum arquivo valido encontrado no .zip."), 400)
+                    return
+                remote_path = f"/Store/{sub_folder}/{pkg_id}/"
+                file_name = "*"
+                summary = f"{extracted} arquivos extraidos"
+            else:
+                clean_file = re.sub(r"[^A-Za-z0-9._-]", "_", safe_name)
+                dest_file = base_dir / f"{tid}_{clean_file}"
+                tmp = dest_file.with_name(dest_file.name + ".tmp")
+                tmp.write_bytes(data)
+                os.replace(tmp, dest_file)
+                remote_path = f"/Store/{sub_folder}/{dest_file.name}"
+                file_name = clean_file
+                summary = f"arquivo '{clean_file}' salvo"
+
+            catalog_file = store_dir / "catalog.json"
+            catalog: list[dict] = []
+            if catalog_file.is_file():
+                try:
+                    raw = json.loads(catalog_file.read_text(encoding="utf-8"))
+                    if isinstance(raw, list):
+                        catalog = raw
+                except Exception:
+                    catalog = []
+            catalog = [e for e in catalog if e.get("id") != pkg_id]
+            catalog.append({
+                "id": pkg_id,
+                "name": name,
+                "category": cat,
+                "remotePath": remote_path,
+                "installDir": install_dir,
+                "fileName": file_name,
+                "targetTitleId": tid,
+                "description": desc or f"{cat} for TitleID {tid}",
+            })
+            tmp_cat = catalog_file.with_suffix(".json.tmp")
+            tmp_cat.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            os.replace(tmp_cat, catalog_file)
+            self._send_html(_render_page(f"{cat} '{name}' publicado ({summary}) para TitleID {tid}!"))
             return
 
         if self.path == "/upload-store":

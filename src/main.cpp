@@ -31,6 +31,19 @@
 
 static const int kVisibleListRows = 10;
 
+static void ApplyStoreCategoryFilter(FenixUI::StoreScreenState& ss) {
+    ss.packages.clear();
+    static const char* const kCats[5] = { "", "Emulator", "Utility", "Mod", "Translation" };
+    const char* wanted = (ss.categoryFilter >= 0 && ss.categoryFilter < 5) ? kCats[ss.categoryFilter] : "";
+    for (std::size_t i = 0; i < ss.allPackages.size(); ++i) {
+        if (wanted[0] == '\0' || ss.allPackages[i].category == wanted) {
+            ss.packages.push_back(ss.allPackages[i]);
+        }
+    }
+    ss.selectedIndex = 0;
+    ss.scrollOffset = 0;
+}
+
 static void ClampListScroll(int selected, int& scroll) {
     if (selected < scroll) scroll = selected;
     if (selected >= scroll + kVisibleListRows) scroll = selected - kVisibleListRows + 1;
@@ -546,9 +559,9 @@ int main() {
                         F3NIX_SNPRINTF(buf, sizeof(buf), "Cover Scraper: %d covers downloaded", count);
                         st.statusMessage = buf;
                     } else if (st.selectedIndex == 9) {
-                        state.storeScreen.packages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
-                        state.storeScreen.selectedIndex = 0;
-                        state.storeScreen.scrollOffset = 0;
+                        state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
+                        state.storeScreen.categoryFilter = 0;
+                        ApplyStoreCategoryFilter(state.storeScreen);
                         state.storeScreen.statusMessage.clear();
                         state.activeScreen = FenixUI::Screen::Store;
                     }
@@ -557,12 +570,18 @@ int main() {
                 FenixUI::StoreScreenState& ss = state.storeScreen;
                 if (pressed & XINPUT_GAMEPAD_B) {
                     state.activeScreen = FenixUI::Screen::Settings;
-                } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                } else if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
+                    ss.categoryFilter = (ss.categoryFilter + 4) % 5;
+                    ApplyStoreCategoryFilter(ss);
+                } else if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
+                    ss.categoryFilter = (ss.categoryFilter + 1) % 5;
+                    ApplyStoreCategoryFilter(ss);
+                } else if (pressed & (XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_RIGHT)) {
                     if (!ss.packages.empty() && ss.selectedIndex + 1 < static_cast<int>(ss.packages.size())) {
                         ss.selectedIndex++;
                         ClampListScroll(ss.selectedIndex, ss.scrollOffset);
                     }
-                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                } else if (pressed & (XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_LEFT)) {
                     if (ss.selectedIndex > 0) {
                         ss.selectedIndex--;
                         ClampListScroll(ss.selectedIndex, ss.scrollOffset);
@@ -570,14 +589,7 @@ int main() {
                 } else if (pressed & XINPUT_GAMEPAD_A) {
                     if (!ss.packages.empty()) {
                         const FenixStore::StorePackage& pkg = ss.packages[ss.selectedIndex];
-                        FenixCloud::CloudConfig cfg = BuildCloudConfig(state.settings);
-                        if (cfg.enabled && !cfg.host.empty()) {
-                            std::string localDst = pkg.installDir + "\\" + pkg.fileName;
-                            FenixDownloadQueue::Enqueue(cfg, pkg.remotePath, localDst, pkg.name);
-                            ss.statusMessage = FenixDownloadQueue::GetStatusText();
-                        } else {
-                            ss.statusMessage = "Cloud Bridge disabled (configure fenix.ini)";
-                        }
+                        FenixStore::QueueInstallPackage(BuildCloudConfig(state.settings), pkg, state.games, ss.statusMessage);
                     }
                 }
             } else if (state.activeScreen == FenixUI::Screen::EmulatorHub) {

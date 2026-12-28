@@ -171,7 +171,7 @@ def _clean_pipe(val: str) -> str:
 
 
 def load_store_catalog() -> list[dict]:
-    """Loads Store catalog from ROOT_DIR/Store/catalog.json (or defaults) + any extra .xex files in Store/."""
+    """Loads Store catalog from ROOT_DIR/Store/catalog.json (or defaults) + auto-discovered Store/Mods/Translations."""
     store_dir = ROOT_DIR / "Store"
     catalog_file = store_dir / "catalog.json"
     entries: list[dict] = []
@@ -185,7 +185,7 @@ def load_store_catalog() -> list[dict]:
     if not entries:
         entries = list(DEFAULT_STORE_CATALOG)
 
-    known_remotes = {str(e.get("remotePath", "")).lower() for e in entries}
+    known_remotes = {str(e.get("remotePath", "")).rstrip("/").lower() for e in entries}
     if store_dir.is_dir():
         for item in sorted(store_dir.iterdir(), key=lambda p: p.name.lower()):
             if item.is_file() and item.suffix.lower() == ".xex":
@@ -199,8 +199,36 @@ def load_store_catalog() -> list[dict]:
                         "remotePath": rpath,
                         "installDir": f"Hdd1:\\Apps\\{stem}",
                         "fileName": "default.xex",
+                        "targetTitleId": "",
+                        "description": "Homebrew XEX package",
                     })
                     known_remotes.add(rpath.lower())
+
+        for sub_name, cat_name in (("Mods", "Mod"), ("Translations", "Translation")):
+            sub_dir = store_dir / sub_name
+            if not sub_dir.is_dir():
+                continue
+            for item in sorted(sub_dir.iterdir(), key=lambda p: p.name.lower()):
+                if item.name.startswith("."):
+                    continue
+                is_dir = item.is_dir()
+                rpath = f"/Store/{sub_name}/{item.name}" + ("/" if is_dir else "")
+                if rpath.rstrip("/").lower() in known_remotes:
+                    continue
+                m_tid = re.match(r"^([0-9A-Fa-f]{8})[ _-](.+)$", item.stem if not is_dir else item.name)
+                tid = m_tid.group(1).upper() if m_tid else ""
+                nice_name = (m_tid.group(2) if m_tid else (item.stem if not is_dir else item.name)).replace("_", " ").replace("-", " ").strip()
+                entries.append({
+                    "id": re.sub(r"[^a-z0-9_-]", "", (item.stem if not is_dir else item.name).lower()) or "pkg",
+                    "name": nice_name or item.name,
+                    "category": cat_name,
+                    "remotePath": rpath,
+                    "installDir": ".",
+                    "fileName": "*" if is_dir else item.name,
+                    "targetTitleId": tid,
+                    "description": f"{cat_name} pack" + (f" for TitleID {tid}" if tid else ""),
+                })
+                known_remotes.add(rpath.rstrip("/").lower())
     return entries
 
 
@@ -318,6 +346,15 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
             return False
         if parsed_path in ("/api/health", "/api/update/check", "/api/update/download", "/api/store/catalog", "/api/metadata"):
             return True
+        if parsed_path == "/api/store/files":
+            target = resolve_safe(rel)
+            if not target:
+                return False
+            try:
+                parts = target.relative_to(ROOT_DIR).parts
+                return len(parts) >= 2 and parts[0].lower() == "store" and not any(p.startswith(".") for p in parts)
+            except ValueError:
+                return False
         if parsed_path == "/api/download":
             target = resolve_safe(rel)
             if not target:
@@ -384,8 +421,38 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
                     _clean_pipe(e.get("remotePath", "")),
                     _clean_pipe(e.get("installDir", "")),
                     _clean_pipe(e.get("fileName", "default.xex")),
+                    _clean_pipe(e.get("targetTitleId", "")).upper(),
+                    _clean_pipe(e.get("description", "")),
                 ]))
             body = ("\n".join(lines) + ("\n" if lines else "")).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if parsed.path == "/api/store/files":
+            target = resolve_safe(rel)
+            if not target or not target.is_dir():
+                self.send_response(404)
+                self.end_headers()
+                return
+            try:
+                parts = target.relative_to(ROOT_DIR).parts
+                if not parts or parts[0].lower() != "store":
+                    self.send_response(403)
+                    self.end_headers()
+                    return
+            except ValueError:
+                self.send_response(403)
+                self.end_headers()
+                return
+            rel_files = []
+            for p in sorted(target.rglob("*")):
+                if p.is_file() and not any(seg.startswith(".") for seg in p.relative_to(target).parts):
+                    rel_files.append(p.relative_to(target).as_posix())
+            body = ("\n".join(rel_files) + ("\n" if rel_files else "")).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))

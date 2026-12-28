@@ -32,12 +32,19 @@
 
 ![F3NIX Stream Play Preview](preview_f3nix_stream_play.png)
 
+- **F3NIX Homebrew Store & Automatic OTA Updates:**
+  - 1-click install catalog (`src/store.cpp`) for 10 popular Xbox 360 emulators and utilities (PCSXR-360, SNES360, RetroArch, FBA Next, Mupen64-360, XeXMenu, Dashlaunch) directly from the console.
+  - Silent background OTA update checks (`src/updater.cpp`) backed by **GitHub Releases** with atomic `XEX2` validation, automatic `.bak` backup, and self-relaunch.
+
+![F3NIX Homebrew Store Preview](preview_f3nix_store.png)
+
+- **System Settings, Dashlaunch, System Link (XLink Kai), Cloud Saves & Cover Scraper:**
+  - Built-in **Dashlaunch (`launch.ini`)** editor (`liveblock`, `noupdater`, `pingpatch`), **System Link / XLink Kai** readiness indicator, **Cloud Saves** backup to Google Drive, **Automatic Cover Art Scraper**, **PS5-style Playtime Tracker**, and **SMC Thermal Telemetry & Fan Control**.
+
+![F3NIX Settings & Ecosystem Preview](preview_f3nix_settings.png)
+
 - **Multi-Language Support (i18n):**
-  - Built-in localization (`src/i18n.cpp`) supporting **English (`en`)**, **Portuguese (`pt-BR`)**, **Spanish (`es`)**, and **French (`fr`)**, saved persistently in `Hdd1:\Fenix\fenix.ini`.
-- **Built-in Dashlaunch (`launch.ini`) Manager:**
-  - Configure `liveblock`, `noupdater`, `pingpatch`, `contpatch`, `licpatch`, `Default` boot path, and `plugin1..5` directly from F3NIX (`src/launch_ini.cpp`) without editing files on a PC.
-- **SMC Thermal Telemetry & Fan Control:**
-  - Real-time `CPU`, `GPU`, `eDRAM`, and `Chassis` temperature readings via `HalSendSMCMessage`, plus quick fan-speed presets (`START` menu).
+  - Built-in localization (`src/i18n.cpp`) supporting **English (`en`)**, **Portuguese (`pt-BR`)**, **Spanish (`es`)**, and **French (`fr`)**, saved persistently in `Hdd1:\F3NIX\fenix.ini`.
 
 ---
 

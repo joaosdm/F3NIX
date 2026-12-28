@@ -631,6 +631,41 @@ void Renderer::RenderFrame(const AppState& state) {
         g_fonts.DrawText(mx + 284.0f, my + 156.0f, FenixI18n::Tr(FenixI18n::Key::BtnCancel), FenixTheme::COLOR_TEXT_PRIMARY);
     }
 
+    if (state.updateModal.open) {
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xAA000000);
+        float mw = 560.0f, mh = 250.0f;
+        float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
+        float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
+        DrawLiquidGlassCard(mx, my, mw, mh, true);
+
+        std::string title = "F3NIX Update Available: v" + state.updateModal.info.version;
+        g_fonts.DrawText(mx + 28.0f, my + 26.0f, title, FenixTheme::COLOR_TEXT_PRIMARY);
+        if (!state.updateModal.info.notes.empty()) {
+            g_fonts.DrawText(mx + 28.0f, my + 68.0f, state.updateModal.info.notes, FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
+        }
+
+        if (state.updateModal.installing) {
+            float bx = mx + 28.0f, by = my + 130.0f, bw = mw - 56.0f, bh = 24.0f;
+            float p = state.updateModal.progress;
+            if (p < 0.0f) p = 0.0f;
+            if (p > 1.0f) p = 1.0f;
+            DrawRect(bx, by, bw, bh, 0x881E293B);
+            DrawRect(bx, by, bw * p, bh, 0xFF38BDF8);
+            g_fonts.DrawText(bx, by + 34.0f, state.updateModal.statusMessage, FenixTheme::COLOR_TEMP_OK, 0.85f);
+        } else {
+            if (!state.updateModal.statusMessage.empty()) {
+                g_fonts.DrawText(mx + 28.0f, my + 118.0f, state.updateModal.statusMessage, FenixTheme::COLOR_TEMP_WARN, 0.85f);
+            }
+            SetColorPipeline();
+            g_fonts.DrawXboxButtonGlyph(mx + 44.0f, my + 196.0f, 13.0f, FenixFont::XboxButton::A);
+            g_fonts.DrawText(mx + 68.0f, my + 184.0f, "Update Now", FenixTheme::COLOR_TEMP_OK);
+
+            SetColorPipeline();
+            g_fonts.DrawXboxButtonGlyph(mx + 290.0f, my + 196.0f, 13.0f, FenixFont::XboxButton::B);
+            g_fonts.DrawText(mx + 314.0f, my + 184.0f, "Later", FenixTheme::COLOR_TEXT_PRIMARY);
+        }
+    }
+
     g_device->EndScene();
 #ifdef F3NIX_DEV_CAPTURE
     FenixDevCapture::CaptureFrame(g_device);

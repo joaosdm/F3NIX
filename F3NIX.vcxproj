@@ -83,6 +83,7 @@
     <ClCompile Include="src\stfs_reader.cpp" />
     <ClCompile Include="src\stream_play.cpp" />
     <ClCompile Include="src\ui_renderer.cpp" />
+    <ClCompile Include="src\updater.cpp" />
     <ClCompile Include="src\user_profile.cpp" />
     <ClCompile Include="src\web_api.cpp" />
   </ItemGroup>

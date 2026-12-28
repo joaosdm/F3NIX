@@ -15,6 +15,7 @@
 #include "stream_play.h"
 #include "theme_nextgen.h"
 #include "ui_renderer.h"
+#include "updater.h"
 #include "user_profile.h"
 #include "web_api.h"
 
@@ -144,6 +145,49 @@ static bool PromptVirtualKeyboard(const wchar_t* title, const wchar_t* desc,
     }
     return !outResult.empty();
 }
+
+static FenixUI::UpdateModalState* g_activeUpdateModal = NULL;
+
+struct UpdateCheckTask {
+    FenixCloud::CloudConfig cfg;
+    FenixUI::UpdateModalState* modal;
+};
+
+static DWORD WINAPI UpdateCheckThreadProc(LPVOID param) {
+    UpdateCheckTask* task = static_cast<UpdateCheckTask*>(param);
+    if (!task) return 0;
+    FenixUpdater::UpdateInfo info;
+    if (FenixUpdater::CheckForUpdate(task->cfg, info) && info.available) {
+        task->modal->info = info;
+        task->modal->open = true;
+    }
+    delete task;
+    return 0;
+}
+
+static void UpdateProgressCb(float p) {
+    if (g_activeUpdateModal) {
+        g_activeUpdateModal->progress = p;
+    }
+}
+
+static DWORD WINAPI UpdateInstallThreadProc(LPVOID param) {
+    UpdateCheckTask* task = static_cast<UpdateCheckTask*>(param);
+    if (!task) return 0;
+    g_activeUpdateModal = task->modal;
+    bool ok = FenixUpdater::DownloadAndInstall(task->cfg, task->modal->info, UpdateProgressCb);
+    g_activeUpdateModal = NULL;
+    if (ok) {
+        task->modal->statusMessage = "Update installed! Relaunching F3NIX...";
+        Sleep(800);
+        FenixLauncher::LaunchXex("Hdd1:\\F3NIX\\F3NIX.xex");
+    } else {
+        task->modal->statusMessage = "Update failed (XEX2 check or network error)";
+        task->modal->installing = false;
+    }
+    delete task;
+    return 0;
+}
 #endif
 
 static void InitNetworkStack() {
@@ -231,6 +275,17 @@ int main() {
     state.streamPlay.config.hostIp = state.settings.cloudHost.empty() ? "192.168.1.10" : state.settings.cloudHost;
     state.streamPlay.statusMessage = FenixI18n::Tr(FenixI18n::Key::StreamIdle);
 
+#ifdef _XBOX
+    if (state.settings.cloudEnabled && !state.settings.cloudHost.empty()) {
+        UpdateCheckTask* checkTask = new UpdateCheckTask();
+        checkTask->cfg = BuildCloudConfig(state.settings);
+        checkTask->modal = &state.updateModal;
+        HANDLE hUpd = CreateThread(NULL, 0, UpdateCheckThreadProc, checkTask, 0, NULL);
+        if (hUpd) CloseHandle(hUpd);
+        else delete checkTask;
+    }
+#endif
+
     FenixStreamPlay::Client streamClient;
     unsigned int frameCount = 0;
     bool running = true;
@@ -250,7 +305,25 @@ int main() {
             WORD pressed = pad.Gamepad.wButtons & ~prevButtons;
             prevButtons = pad.Gamepad.wButtons;
 
-            if (state.activeScreen == FenixUI::Screen::FileManager) {
+            if (state.updateModal.open) {
+                if (!state.updateModal.installing && (pressed & XINPUT_GAMEPAD_B)) {
+                    state.updateModal.open = false;
+                } else if (!state.updateModal.installing && (pressed & XINPUT_GAMEPAD_A)) {
+                    state.updateModal.installing = true;
+                    state.updateModal.progress = 0.0f;
+                    state.updateModal.statusMessage = "Downloading F3NIX " + state.updateModal.info.version + "...";
+                    UpdateCheckTask* instTask = new UpdateCheckTask();
+                    instTask->cfg = BuildCloudConfig(state.settings);
+                    instTask->modal = &state.updateModal;
+                    HANDLE hInst = CreateThread(NULL, 0, UpdateInstallThreadProc, instTask, 0, NULL);
+                    if (hInst) CloseHandle(hInst);
+                    else {
+                        delete instTask;
+                        state.updateModal.installing = false;
+                        state.updateModal.statusMessage = "Failed to start update thread";
+                    }
+                }
+            } else if (state.activeScreen == FenixUI::Screen::FileManager) {
                 FenixUI::FileManagerState& fm = state.fileManager;
                 if (pressed & XINPUT_GAMEPAD_B) {
                     if (fm.currentPath.empty()) {

@@ -29,6 +29,10 @@ All notable changes to this project will be documented in this file.
 - **Native Xbox 360 Virtual Keyboard (`XShowKeyboardUI` in `src/main.cpp`):** press `X` in Stream Play to edit and save the PC Host IP directly from the controller.
 - **Optional PNG Font Atlas Support (`src/font_renderer.h`, `src/font_renderer.cpp`):** loads `Hdd1:\F3NIX\Assets\font_atlas.png` when present, with automatic fallback to the zero-dependency 5×7 GPU bitmap font.
 - **Dev-Only Network Screen Capture (`src/dev_capture.h`, `src/dev_capture.cpp`, `src/ui_renderer.cpp`, `src/web_api.cpp`):** opt-in compile-time `#ifdef F3NIX_DEV_CAPTURE` MJPEG live stream (`GET /dev/stream`, ~15 FPS) and JPEG snapshot (`GET /dev/frame.jpg`) on port `9999` for recording/demos — disabled by default for end users and trivially removable.
+- **Automatic OTA Update System (`src/updater.h`, `src/updater.cpp`, `tools/f3nix_cloud_bridge.py`, `src/main.cpp`, `src/ui_renderer.cpp`):**
+  - Silent background update check on boot via HTTP (`GET /api/update/check`) backed by **GitHub Releases** (`joaosdm/F3NIX`) or local `.f3nix_update/`.
+  - Liquid Glass confirmation modal (`[A] Update Now` | `[B] Later`) with live download progress bar.
+  - Atomic install: downloads to `F3NIX.xex.new`, validates `XEX2` magic header & exact byte size, backs up `F3NIX.xex` -> `F3NIX.xex.bak`, swaps atomically, and relaunches F3NIX automatically.
 
 ### Added (Native Font Renderer & Interactive Sub-Screens)
 - **Zero-Dependency Native 5x7 GPU Font Renderer (`src/font_renderer.cpp`):**

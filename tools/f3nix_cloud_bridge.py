@@ -12,13 +12,59 @@ Usage:
 """
 
 import argparse
+import json
 import os
 import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT_DIR = Path(".").resolve()
 AUTH_TOKEN = ""
+GITHUB_REPO = "joaosdm/F3NIX"
+
+
+def fetch_latest_release_info() -> dict | None:
+    """Returns {'version': str, 'size': int, 'notes': str, 'local_file': Path|None, 'download_url': str}."""
+    local_dir = ROOT_DIR / ".f3nix_update"
+    local_manifest = local_dir / "update.txt"
+    local_xex = local_dir / "F3NIX.xex"
+    if local_manifest.is_file() and local_xex.is_file():
+        info = {"version": "", "size": local_xex.stat().st_size, "notes": "", "local_file": local_xex, "download_url": ""}
+        for line in local_manifest.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                k, v = k.strip().lower(), v.strip()
+                if k == "version":
+                    info["version"] = v.lstrip("vV")
+                elif k == "notes":
+                    info["notes"] = v
+        if info["version"]:
+            return info
+
+    if not GITHUB_REPO:
+        return None
+    try:
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
+            headers={"User-Agent": "F3NIX-Updater/1.0", "Accept": "application/vnd.github+json"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        version = str(data.get("tag_name", "")).lstrip("vV")
+        notes = str(data.get("name") or data.get("body") or "New F3NIX release").splitlines()[0][:120]
+        for asset in data.get("assets", []):
+            if str(asset.get("name", "")).lower() == "f3nix.xex":
+                return {
+                    "version": version,
+                    "size": int(asset.get("size", 0)),
+                    "notes": notes,
+                    "local_file": None,
+                    "download_url": str(asset.get("browser_download_url", "")),
+                }
+    except Exception:
+        return None
+    return None
 
 
 def resolve_safe(rel_path: str) -> Path | None:
@@ -56,6 +102,62 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
             self.wfile.write(b"F3NIX Cloud Bridge OK\n")
+            return
+
+        if parsed.path == "/api/update/check":
+            info = fetch_latest_release_info()
+            if not info:
+                self.send_response(404)
+                self.end_headers()
+                return
+            body = (
+                f"version={info['version']}\n"
+                f"size={info['size']}\n"
+                f"notes={info['notes']}\n"
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if parsed.path == "/api/update/download":
+            info = fetch_latest_release_info()
+            if not info:
+                self.send_response(404)
+                self.end_headers()
+                return
+            if info["local_file"]:
+                target = info["local_file"]
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(target.stat().st_size))
+                self.end_headers()
+                with target.open("rb") as f:
+                    while True:
+                        chunk = f.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                return
+            if info["download_url"]:
+                req = urllib.request.Request(info["download_url"], headers={"User-Agent": "F3NIX-Updater/1.0"})
+                with urllib.request.urlopen(req, timeout=30) as upstream:
+                    length = upstream.headers.get("Content-Length")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    if length:
+                        self.send_header("Content-Length", length)
+                    self.end_headers()
+                    while True:
+                        chunk = upstream.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                return
+            self.send_response(404)
+            self.end_headers()
             return
 
         if parsed.path == "/api/list":
@@ -141,14 +243,16 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
-    global ROOT_DIR, AUTH_TOKEN
+    global ROOT_DIR, AUTH_TOKEN, GITHUB_REPO
 
-    parser = argparse.ArgumentParser(description="F3NIX Cloud Bridge Server (rclone/gclone/Google Drive compatible)")
+    parser = argparse.ArgumentParser(description="F3NIX Cloud Bridge Server (rclone/gclone/Google Drive + OTA Updates)")
     parser.add_argument("--root", required=True, help="Root directory to serve (e.g. rclone mount or Google Drive folder)")
     parser.add_argument("--host", default="0.0.0.0", help="Bind address (default: 0.0.0.0)")
     parser.add_argument("--port", type=int, default=8080, help="HTTP port (default: 8080)")
     parser.add_argument("--token", default=os.environ.get("FENIX_CLOUD_TOKEN", ""), help="Bearer auth token (recommended)")
+    parser.add_argument("--github-repo", default="joaosdm/F3NIX", help="GitHub repo for OTA updates (default: joaosdm/F3NIX)")
     args = parser.parse_args()
+    GITHUB_REPO = args.github_repo
 
     ROOT_DIR = Path(args.root).resolve()
     if not ROOT_DIR.is_dir():

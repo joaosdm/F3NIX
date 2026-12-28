@@ -1,0 +1,202 @@
+#include "updater.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <sstream>
+
+#ifdef _XBOX
+#include <winsockx.h>
+#endif
+
+namespace FenixUpdater {
+
+#ifdef _XBOX
+static SOCKET ConnectHost(const FenixCloud::CloudConfig& cfg) {
+    if (cfg.host.empty() || cfg.port <= 0) return INVALID_SOCKET;
+    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s == INVALID_SOCKET) return INVALID_SOCKET;
+
+    sockaddr_in addr;
+    ZeroMemory(&addr, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(static_cast<u_short>(cfg.port));
+    addr.sin_addr.s_addr = inet_addr(cfg.host.c_str());
+
+    if (addr.sin_addr.s_addr == INADDR_NONE ||
+        connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR) {
+        closesocket(s);
+        return INVALID_SOCKET;
+    }
+    return s;
+}
+
+static std::string BuildAuthHeader(const FenixCloud::CloudConfig& cfg) {
+    if (cfg.token.empty()) return "";
+    return "Authorization: Bearer " + cfg.token + "\r\n";
+}
+
+static bool ReadHttpHeader(SOCKET s, int& statusCode, uint64_t& contentLength, std::string& extraBody) {
+    std::string raw;
+    char buf[1024];
+    std::size_t hdrEnd = std::string::npos;
+
+    while (hdrEnd == std::string::npos && raw.size() < 8192) {
+        int n = recv(s, buf, sizeof(buf), 0);
+        if (n <= 0) return false;
+        raw.append(buf, n);
+        hdrEnd = raw.find("\r\n\r\n");
+    }
+    if (hdrEnd == std::string::npos) return false;
+
+    std::string hdr = raw.substr(0, hdrEnd);
+    extraBody = raw.substr(hdrEnd + 4);
+    statusCode = 0;
+    contentLength = 0;
+
+    std::size_t sp = hdr.find(' ');
+    if (sp != std::string::npos) {
+        statusCode = std::atoi(hdr.c_str() + sp + 1);
+    }
+    std::size_t clPos = hdr.find("Content-Length:");
+    if (clPos == std::string::npos) clPos = hdr.find("content-length:");
+    if (clPos != std::string::npos) {
+        contentLength = F3NIX_STRTOULL(hdr.c_str() + clPos + 15, NULL, 10);
+    }
+    return true;
+}
+
+static bool VerifyXex2Magic(const std::string& path, uint64_t expectedSize) {
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    char magic[4] = {0, 0, 0, 0};
+    std::size_t r = std::fread(magic, 1, 4, f);
+    std::fseek(f, 0, SEEK_END);
+    long fileSize = std::ftell(f);
+    std::fclose(f);
+
+    if (r != 4 || std::memcmp(magic, "XEX2", 4) != 0) return false;
+    if (expectedSize > 0 && static_cast<uint64_t>(fileSize) != expectedSize) return false;
+    return true;
+}
+#endif
+
+bool CheckForUpdate(const FenixCloud::CloudConfig& cfg, UpdateInfo& outInfo) {
+    outInfo = UpdateInfo();
+#ifdef _XBOX
+    if (!cfg.enabled || cfg.host.empty()) return false;
+    SOCKET s = ConnectHost(cfg);
+    if (s == INVALID_SOCKET) return false;
+
+    std::string req =
+        "GET /api/update/check HTTP/1.1\r\n"
+        "Host: " + cfg.host + "\r\n" +
+        BuildAuthHeader(cfg) +
+        "Connection: close\r\n\r\n";
+    send(s, req.c_str(), static_cast<int>(req.size()), 0);
+
+    int status = 0;
+    uint64_t contentLen = 0;
+    std::string body;
+    if (!ReadHttpHeader(s, status, contentLen, body) || status != 200) {
+        closesocket(s);
+        return false;
+    }
+
+    char buf[1024];
+    int n = 0;
+    while ((n = recv(s, buf, sizeof(buf), 0)) > 0 && body.size() < 8192) {
+        body.append(buf, n);
+    }
+    closesocket(s);
+
+    std::istringstream iss(body);
+    std::string line;
+    while (std::getline(iss, line)) {
+        if (!line.empty() && f3nix_str_back(line) == '\r') f3nix_str_pop_back(line);
+        std::size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = line.substr(0, eq);
+        std::string val = line.substr(eq + 1);
+        if (key == "version") outInfo.version = val;
+        else if (key == "size") outInfo.sizeBytes = F3NIX_STRTOULL(val.c_str(), NULL, 10);
+        else if (key == "notes") outInfo.notes = val;
+    }
+
+    outInfo.available = (!outInfo.version.empty() && outInfo.version != CURRENT_VERSION);
+    return outInfo.available;
+#else
+    (void)cfg;
+    return false;
+#endif
+}
+
+bool DownloadAndInstall(const FenixCloud::CloudConfig& cfg, const UpdateInfo& info, ProgressCallback cb) {
+#ifdef _XBOX
+    if (!cfg.enabled || cfg.host.empty()) return false;
+    SOCKET s = ConnectHost(cfg);
+    if (s == INVALID_SOCKET) return false;
+
+    std::string req =
+        "GET /api/update/download HTTP/1.1\r\n"
+        "Host: " + cfg.host + "\r\n" +
+        BuildAuthHeader(cfg) +
+        "Connection: close\r\n\r\n";
+    send(s, req.c_str(), static_cast<int>(req.size()), 0);
+
+    int status = 0;
+    uint64_t contentLen = 0;
+    std::string extra;
+    if (!ReadHttpHeader(s, status, contentLen, extra) || status != 200) {
+        closesocket(s);
+        return false;
+    }
+
+    const std::string xexNew = "Hdd1:\\F3NIX\\F3NIX.xex.new";
+    const std::string xexCur = "Hdd1:\\F3NIX\\F3NIX.xex";
+    const std::string xexBak = "Hdd1:\\F3NIX\\F3NIX.xex.bak";
+
+    FILE* out = std::fopen(xexNew.c_str(), "wb");
+    if (!out) {
+        closesocket(s);
+        return false;
+    }
+
+    uint64_t totalExpected = contentLen > 0 ? contentLen : info.sizeBytes;
+    uint64_t written = 0;
+    if (!extra.empty()) {
+        std::fwrite(extra.data(), 1, extra.size(), out);
+        written += extra.size();
+    }
+
+    char buf[65536];
+    int n = 0;
+    while ((n = recv(s, buf, sizeof(buf), 0)) > 0) {
+        std::fwrite(buf, 1, n, out);
+        written += static_cast<uint64_t>(n);
+        if (cb && totalExpected > 0) {
+            cb(static_cast<float>(written) / static_cast<float>(totalExpected));
+        }
+    }
+    std::fclose(out);
+    closesocket(s);
+
+    if (!VerifyXex2Magic(xexNew, info.sizeBytes)) {
+        DeleteFileA(xexNew.c_str());
+        return false;
+    }
+
+    DeleteFileA(xexBak.c_str());
+    MoveFileA(xexCur.c_str(), xexBak.c_str());
+    if (!MoveFileA(xexNew.c_str(), xexCur.c_str())) {
+        MoveFileA(xexBak.c_str(), xexCur.c_str());
+        return false;
+    }
+    return true;
+#else
+    (void)cfg; (void)info; (void)cb;
+    return false;
+#endif
+}
+
+} // namespace FenixUpdater

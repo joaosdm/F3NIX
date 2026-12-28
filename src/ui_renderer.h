@@ -8,6 +8,7 @@
 #include "scanner.h"
 #include "smc.h"
 #include "stream_play.h"
+#include "updater.h"
 #include "user_profile.h"
 #include <string>
 #include <vector>
@@ -79,6 +80,16 @@ struct StreamPlayState {
     StreamPlayState() : connected(false), selectedPreset(0) {}
 };
 
+struct UpdateModalState {
+    bool open;
+    bool installing;
+    float progress;
+    FenixUpdater::UpdateInfo info;
+    std::string statusMessage;
+
+    UpdateModalState() : open(false), installing(false), progress(0.0f) {}
+};
+
 struct AppState {
     Screen::Value activeScreen;
     bool focusQuickStrip;
@@ -104,6 +115,7 @@ struct AppState {
     StreamPlayState streamPlay;
     SettingsScreenState settingsScreen;
     EmulatorHubState emulatorHub;
+    UpdateModalState updateModal;
 
     AppState()
         : activeScreen(Screen::Home), focusQuickStrip(false), quickStripIndex(0),

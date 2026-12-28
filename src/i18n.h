@@ -32,6 +32,20 @@ struct Key {
         SplashUnlockOff,
         OrbitaLaunch,
         OrbitaDisclaimer,
+        ScreenFileManager,
+        ScreenCloudBrowser,
+        ScreenStreamPlay,
+        FmCopy,
+        FmPaste,
+        FmDelete,
+        FmOpen,
+        CloudDownload,
+        CloudRefresh,
+        CloudOffline,
+        StreamConnect,
+        StreamDisconnect,
+        StreamConnected,
+        StreamIdle,
         Count
     };
 };

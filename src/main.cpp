@@ -1,13 +1,18 @@
 #include "app_manager.h"
+#include "cloud_client.h"
 #include "config.h"
+#include "emulator_hub.h"
 #include "f3nix_compat.h"
+#include "file_manager.h"
 #include "ftp_server.h"
 #include "i18n.h"
 #include "launch_ini.h"
 #include "launcher.h"
 #include "library_cache.h"
+#include "orbita_integration.h"
 #include "scanner.h"
 #include "smc.h"
+#include "stream_play.h"
 #include "theme_nextgen.h"
 #include "ui_renderer.h"
 #include "user_profile.h"
@@ -15,6 +20,130 @@
 
 #ifdef _XBOX
 #include <winsockx.h>
+#endif
+
+static const int kVisibleListRows = 10;
+
+static void ClampListScroll(int selected, int& scroll) {
+    if (selected < scroll) scroll = selected;
+    if (selected >= scroll + kVisibleListRows) scroll = selected - kVisibleListRows + 1;
+    if (scroll < 0) scroll = 0;
+}
+
+static void RefreshFileManager(FenixUI::FileManagerState& fm) {
+    if (fm.currentPath.empty()) {
+        fm.items = FenixFileManager::ListRootDrives();
+    } else {
+        fm.items = FenixFileManager::ListDirectory(fm.currentPath);
+    }
+    fm.selectedIndex = 0;
+    fm.scrollOffset = 0;
+}
+
+static std::string ParentWinPath(const std::string& path) {
+    if (path.empty()) return "";
+    std::string p = path;
+    while (!p.empty() && f3nix_str_back(p) == '\\') f3nix_str_pop_back(p);
+    std::size_t slash = p.find_last_of('\\');
+    if (slash == std::string::npos) return "";
+    return p.substr(0, slash + 1);
+}
+
+static FenixCloud::CloudConfig BuildCloudConfig(const FenixConfig::Settings& s) {
+    FenixCloud::CloudConfig cfg;
+    cfg.enabled = s.cloudEnabled;
+    cfg.host = s.cloudHost;
+    cfg.port = s.cloudPort;
+    cfg.token = s.cloudToken;
+    return cfg;
+}
+
+static void RefreshCloudBrowser(FenixUI::CloudBrowserState& cb, const FenixConfig::Settings& s) {
+    FenixCloud::Client client(BuildCloudConfig(s));
+    cb.online = client.Ping();
+    cb.entries.clear();
+    if (cb.online) {
+        cb.entries = client.ListFolder(cb.currentPath);
+        cb.statusMessage = "Connected: " + s.cloudHost;
+    } else {
+        cb.statusMessage = FenixI18n::Tr(FenixI18n::Key::CloudOffline);
+    }
+    cb.selectedIndex = 0;
+    cb.scrollOffset = 0;
+}
+
+static std::string ParentRemotePath(const std::string& path) {
+    if (path.empty() || path == "/") return "/";
+    std::string p = path;
+    while (p.size() > 1 && f3nix_str_back(p) == '/') f3nix_str_pop_back(p);
+    std::size_t slash = p.find_last_of('/');
+    if (slash == std::string::npos || slash == 0) return "/";
+    return p.substr(0, slash);
+}
+
+#ifdef _XBOX
+static FenixUI::CloudBrowserState* g_activeDownloadState = NULL;
+
+struct CloudDownloadTask {
+    FenixCloud::CloudConfig cfg;
+    std::string remotePath;
+    std::string localPath;
+    std::string fileName;
+    FenixUI::CloudBrowserState* uiState;
+};
+
+static void CloudDownloadProgressCb(float progress01, uint64_t, uint64_t) {
+    if (g_activeDownloadState) {
+        g_activeDownloadState->downloadProgress = progress01;
+    }
+}
+
+static DWORD WINAPI CloudDownloadThreadProc(LPVOID param) {
+    CloudDownloadTask* task = static_cast<CloudDownloadTask*>(param);
+    if (!task) return 0;
+
+    g_activeDownloadState = task->uiState;
+    FenixCloud::Client client(task->cfg);
+    bool ok = client.DownloadFile(task->remotePath, task->localPath, CloudDownloadProgressCb);
+    task->uiState->downloadProgress = ok ? 1.0f : 0.0f;
+    task->uiState->statusMessage = (ok ? "Downloaded: " : "Download failed: ") + task->fileName;
+    task->uiState->downloading = false;
+    g_activeDownloadState = NULL;
+    delete task;
+    return 0;
+}
+
+static bool PromptVirtualKeyboard(const wchar_t* title, const wchar_t* desc,
+                                  const std::string& initial, std::string& outResult) {
+    WCHAR wDefault[64];
+    WCHAR wResult[64];
+    ZeroMemory(wDefault, sizeof(wDefault));
+    ZeroMemory(wResult, sizeof(wResult));
+
+    std::size_t n = initial.size() < 63 ? initial.size() : 63;
+    for (std::size_t i = 0; i < n; ++i) {
+        wDefault[i] = static_cast<WCHAR>(static_cast<unsigned char>(initial[i]));
+    }
+
+    XOVERLAPPED ov;
+    ZeroMemory(&ov, sizeof(ov));
+    DWORD err = XShowKeyboardUI(0, VKBD_DEFAULT, wDefault, title, desc, wResult, 64, &ov);
+    if (err != ERROR_IO_PENDING && err != ERROR_SUCCESS) return false;
+
+    DWORD res = 0;
+    while (!XHasOverlappedIoCompleted(&ov)) {
+        Sleep(16);
+    }
+    if (XGetOverlappedResult(&ov, &res, TRUE) != ERROR_SUCCESS) return false;
+
+    outResult.clear();
+    for (int i = 0; i < 64 && wResult[i] != 0; ++i) {
+        if (wResult[i] >= 0x20 && wResult[i] <= 0x7E) {
+            outResult.push_back(static_cast<char>(wResult[i]));
+        }
+    }
+    return !outResult.empty();
+}
 #endif
 
 static void InitNetworkStack() {
@@ -99,7 +228,10 @@ int main() {
     RefreshFiltered(state);
     state.temps = FenixSMC::ReadTemperatures();
     state.activeUser = FenixProfile::ReadActiveUser();
+    state.streamPlay.config.hostIp = state.settings.cloudHost.empty() ? "192.168.1.10" : state.settings.cloudHost;
+    state.streamPlay.statusMessage = FenixI18n::Tr(FenixI18n::Key::StreamIdle);
 
+    FenixStreamPlay::Client streamClient;
     unsigned int frameCount = 0;
     bool running = true;
 
@@ -118,7 +250,237 @@ int main() {
             WORD pressed = pad.Gamepad.wButtons & ~prevButtons;
             prevButtons = pad.Gamepad.wButtons;
 
-            if (state.deleteConfirmOpen) {
+            if (state.activeScreen == FenixUI::Screen::FileManager) {
+                FenixUI::FileManagerState& fm = state.fileManager;
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    if (fm.currentPath.empty()) {
+                        state.activeScreen = FenixUI::Screen::Home;
+                    } else {
+                        fm.currentPath = ParentWinPath(fm.currentPath);
+                        RefreshFileManager(fm);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                    if (!fm.items.empty() && fm.selectedIndex + 1 < static_cast<int>(fm.items.size())) {
+                        fm.selectedIndex++;
+                        ClampListScroll(fm.selectedIndex, fm.scrollOffset);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                    if (fm.selectedIndex > 0) {
+                        fm.selectedIndex--;
+                        ClampListScroll(fm.selectedIndex, fm.scrollOffset);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    if (!fm.items.empty()) {
+                        const FenixFileManager::FileItem& item = fm.items[fm.selectedIndex];
+                        if (item.isDirectory) {
+                            fm.currentPath = item.fullPath;
+                            RefreshFileManager(fm);
+                        } else if (item.name.size() > 4 &&
+                                   (item.name.substr(item.name.size() - 4) == ".xex" ||
+                                    item.name.substr(item.name.size() - 4) == ".XEX")) {
+                            FenixLauncher::LaunchXex(item.fullPath);
+                        }
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_X) {
+                    if (!fm.items.empty()) {
+                        fm.clipboardPath = fm.items[fm.selectedIndex].fullPath;
+                        fm.clipboardName = fm.items[fm.selectedIndex].name;
+                        fm.statusMessage = "Copied: " + fm.clipboardName;
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_Y) {
+                    if (!fm.clipboardPath.empty() && !fm.currentPath.empty()) {
+                        std::string dst = fm.currentPath;
+                        if (f3nix_str_back(dst) != '\\') dst += '\\';
+                        dst += fm.clipboardName;
+                        if (FenixFileManager::CopyRecursive(fm.clipboardPath, dst)) {
+                            fm.statusMessage = "Pasted: " + fm.clipboardName;
+                            RefreshFileManager(fm);
+                        } else {
+                            fm.statusMessage = "Paste failed";
+                        }
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
+                    if (!fm.items.empty() && !fm.currentPath.empty()) {
+                        std::string target = fm.items[fm.selectedIndex].fullPath;
+                        if (FenixFileManager::DeleteEntry(target)) {
+                            fm.statusMessage = "Deleted: " + fm.items[fm.selectedIndex].name;
+                            RefreshFileManager(fm);
+                        } else {
+                            fm.statusMessage = "Delete failed";
+                        }
+                    }
+                }
+            } else if (state.activeScreen == FenixUI::Screen::CloudBrowser) {
+                FenixUI::CloudBrowserState& cb = state.cloudBrowser;
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    if (cb.currentPath == "/" || cb.currentPath.empty()) {
+                        state.activeScreen = FenixUI::Screen::Home;
+                    } else {
+                        cb.currentPath = ParentRemotePath(cb.currentPath);
+                        RefreshCloudBrowser(cb, state.settings);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                    if (!cb.entries.empty() && cb.selectedIndex + 1 < static_cast<int>(cb.entries.size())) {
+                        cb.selectedIndex++;
+                        ClampListScroll(cb.selectedIndex, cb.scrollOffset);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                    if (cb.selectedIndex > 0) {
+                        cb.selectedIndex--;
+                        ClampListScroll(cb.selectedIndex, cb.scrollOffset);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_Y) {
+                    RefreshCloudBrowser(cb, state.settings);
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    if (cb.online && !cb.entries.empty()) {
+                        const FenixCloud::RemoteEntry& e = cb.entries[cb.selectedIndex];
+                        std::string remoteFull = cb.currentPath;
+                        if (remoteFull.empty() || f3nix_str_back(remoteFull) != '/') remoteFull += '/';
+                        remoteFull += e.name;
+                        if (e.isDirectory) {
+                            cb.currentPath = remoteFull;
+                            RefreshCloudBrowser(cb, state.settings);
+                        } else if (!cb.downloading) {
+                            FenixFileManager::CreateFolder("Hdd1:\\F3NIX\\Downloads");
+                            CloudDownloadTask* task = new CloudDownloadTask();
+                            task->cfg = BuildCloudConfig(state.settings);
+                            task->remotePath = remoteFull;
+                            task->localPath = "Hdd1:\\F3NIX\\Downloads\\" + e.name;
+                            task->fileName = e.name;
+                            task->uiState = &cb;
+                            cb.downloading = true;
+                            cb.downloadProgress = 0.0f;
+                            cb.downloadName = e.name;
+                            cb.statusMessage = "Downloading: " + e.name;
+                            HANDLE hThread = CreateThread(NULL, 0, CloudDownloadThreadProc, task, 0, NULL);
+                            if (hThread) {
+                                CloseHandle(hThread);
+                            } else {
+                                delete task;
+                                cb.downloading = false;
+                                cb.statusMessage = "Download thread failed";
+                            }
+                        }
+                    }
+                }
+            } else if (state.activeScreen == FenixUI::Screen::StreamPlay) {
+                FenixUI::StreamPlayState& sp = state.streamPlay;
+                if (sp.connected) {
+                    streamClient.SendControllerState(
+                        pad.Gamepad.wButtons,
+                        pad.Gamepad.bLeftTrigger,
+                        pad.Gamepad.bRightTrigger,
+                        pad.Gamepad.sThumbLX,
+                        pad.Gamepad.sThumbLY,
+                        pad.Gamepad.sThumbRX,
+                        pad.Gamepad.sThumbRY
+                    );
+                }
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    if (sp.connected) {
+                        streamClient.Disconnect();
+                        sp.connected = false;
+                        sp.statusMessage = FenixI18n::Tr(FenixI18n::Key::StreamIdle);
+                    } else {
+                        state.activeScreen = FenixUI::Screen::Home;
+                    }
+                } else if (!sp.connected && (pressed & XINPUT_GAMEPAD_DPAD_RIGHT)) {
+                    sp.selectedPreset = (sp.selectedPreset + 1) % 4;
+                } else if (!sp.connected && (pressed & XINPUT_GAMEPAD_DPAD_LEFT)) {
+                    sp.selectedPreset = (sp.selectedPreset + 3) % 4;
+                } else if (!sp.connected && (pressed & XINPUT_GAMEPAD_X)) {
+                    std::string newIp;
+                    if (PromptVirtualKeyboard(L"F3NIX Stream Play", L"Enter PC Host IP (e.g. 192.168.1.10):",
+                                              sp.config.hostIp, newIp)) {
+                        sp.config.hostIp = newIp;
+                        state.settings.cloudHost = newIp;
+                        FenixConfig::Save(state.settings);
+                        sp.statusMessage = "Host IP updated: " + newIp;
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    if (sp.connected) {
+                        streamClient.Disconnect();
+                        sp.connected = false;
+                        sp.statusMessage = FenixI18n::Tr(FenixI18n::Key::StreamIdle);
+                    } else {
+                        if (streamClient.Connect(sp.config)) {
+                            sp.connected = true;
+                            sp.statusMessage = FenixI18n::Tr(FenixI18n::Key::StreamConnected);
+                        } else {
+                            sp.statusMessage = "Connection failed: " + sp.config.hostIp;
+                        }
+                    }
+                }
+            } else if (state.activeScreen == FenixUI::Screen::Settings) {
+                FenixUI::SettingsScreenState& st = state.settingsScreen;
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    state.activeScreen = FenixUI::Screen::Home;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                    st.selectedIndex = (st.selectedIndex + 1) % 6;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                    st.selectedIndex = (st.selectedIndex + 5) % 6;
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    if (st.selectedIndex == 0) {
+                        FenixI18n::Language::Value nextLang = FenixI18n::CycleLanguage();
+                        state.settings.language = FenixI18n::GetLanguageCode(nextLang);
+                        FenixConfig::Save(state.settings);
+                        st.statusMessage = std::string("Language: ") + FenixI18n::GetLanguageLabel(nextLang);
+                    } else if (st.selectedIndex == 1) {
+                        state.settings.fanSpeedPercent = NextFanPreset(state.settings.fanSpeedPercent);
+                        FenixSMC::SetFanSpeed(state.settings.fanSpeedPercent);
+                        FenixConfig::Save(state.settings);
+                        st.statusMessage = "Fan speed updated";
+                    } else if (st.selectedIndex == 2) {
+                        state.settings.ftpEnabled = !state.settings.ftpEnabled;
+                        FenixConfig::Save(state.settings);
+                        st.statusMessage = state.settings.ftpEnabled ? "FTP Enabled (restart)" : "FTP Disabled (restart)";
+                    } else if (st.selectedIndex == 3) {
+                        state.settings.webApiEnabled = !state.settings.webApiEnabled;
+                        FenixConfig::Save(state.settings);
+                        st.statusMessage = state.settings.webApiEnabled ? "Web API Enabled" : "Web API Disabled";
+                    } else if (st.selectedIndex == 4) {
+                        st.launchCfg.liveblock = !st.launchCfg.liveblock;
+                        std::string savePath = st.launchCfg.loadedPath.empty() ? "Hdd1:\\launch.ini" : st.launchCfg.loadedPath;
+                        FenixDashlaunch::Save(st.launchCfg, savePath);
+                        state.liveblockActive = st.launchCfg.liveblock;
+                        st.statusMessage = st.launchCfg.liveblock ? "launch.ini: liveblock=true" : "launch.ini: liveblock=false";
+                    } else if (st.selectedIndex == 5) {
+                        st.launchCfg.noupdater = !st.launchCfg.noupdater;
+                        std::string savePath = st.launchCfg.loadedPath.empty() ? "Hdd1:\\launch.ini" : st.launchCfg.loadedPath;
+                        FenixDashlaunch::Save(st.launchCfg, savePath);
+                        st.statusMessage = st.launchCfg.noupdater ? "launch.ini: noupdater=true" : "launch.ini: noupdater=false";
+                    }
+                }
+            } else if (state.activeScreen == FenixUI::Screen::EmulatorHub) {
+                FenixUI::EmulatorHubState& eh = state.emulatorHub;
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    state.activeScreen = FenixUI::Screen::Home;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                    if (!eh.emulators.empty() && eh.selectedIndex + 1 < static_cast<int>(eh.emulators.size())) {
+                        eh.selectedIndex++;
+                        ClampListScroll(eh.selectedIndex, eh.scrollOffset);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                    if (eh.selectedIndex > 0) {
+                        eh.selectedIndex--;
+                        ClampListScroll(eh.selectedIndex, eh.scrollOffset);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_Y) {
+                    eh.emulators = FenixEmulators::ScanInstalledEmulators();
+                    eh.selectedIndex = 0;
+                    eh.scrollOffset = 0;
+                    eh.statusMessage = "Emulators rescanned";
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    if (!eh.emulators.empty()) {
+                        const FenixEmulators::EmulatorProfile& emu = eh.emulators[eh.selectedIndex];
+                        if (emu.installed) {
+                            FenixEmulators::LaunchEmulator(emu);
+                        } else {
+                            eh.statusMessage = "Not installed: Emuladores\\" + emu.folderName + "\\" + emu.xexName;
+                        }
+                    }
+                }
+            } else if (state.deleteConfirmOpen) {
                 if (pressed & XINPUT_GAMEPAD_B) {
                     state.deleteConfirmOpen = false;
                 } else if (pressed & XINPUT_GAMEPAD_A) {
@@ -155,47 +517,87 @@ int main() {
                     }
                 }
             } else {
-                if ((pressed & XINPUT_GAMEPAD_DPAD_RIGHT) &&
-                    state.selectedIndex + 1 < static_cast<int>(state.filteredIndices.size())) {
-                    state.selectedIndex++;
-                }
-                if ((pressed & XINPUT_GAMEPAD_DPAD_LEFT) && state.selectedIndex > 0) {
-                    state.selectedIndex--;
-                }
-                if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
-                    int next = (static_cast<int>(state.activeCategory) + 1) %
-                               static_cast<int>(FenixScanner::Category::Count);
-                    state.activeCategory = static_cast<FenixScanner::Category::Value>(next);
-                    state.settings.lastCategory = next;
-                    FenixConfig::Save(state.settings);
-                    RefreshFiltered(state);
-                }
-                if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
-                    int count = static_cast<int>(FenixScanner::Category::Count);
-                    int prev = (static_cast<int>(state.activeCategory) + count - 1) % count;
-                    state.activeCategory = static_cast<FenixScanner::Category::Value>(prev);
-                    state.settings.lastCategory = prev;
-                    FenixConfig::Save(state.settings);
-                    RefreshFiltered(state);
-                }
-                if (pressed & XINPUT_GAMEPAD_X) {
-                    if (!state.filteredIndices.empty()) {
-                        state.deleteConfirmOpen = true;
+                if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                    state.focusQuickStrip = true;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                    state.focusQuickStrip = false;
+                } else if (state.focusQuickStrip) {
+                    if ((pressed & XINPUT_GAMEPAD_DPAD_RIGHT) && state.quickStripIndex < 5) {
+                        state.quickStripIndex++;
                     }
-                }
-                if (pressed & XINPUT_GAMEPAD_START) {
-                    state.quickMenuOpen = true;
-                    state.quickMenuCursor = 0;
-                }
-                if (pressed & XINPUT_GAMEPAD_A) {
-                    if (!state.filteredIndices.empty()) {
-                        int idx = state.filteredIndices[state.selectedIndex];
-                        FenixLauncher::LaunchXex(state.games[idx].execPath);
+                    if ((pressed & XINPUT_GAMEPAD_DPAD_LEFT) && state.quickStripIndex > 0) {
+                        state.quickStripIndex--;
                     }
-                }
-                if (pressed & XINPUT_GAMEPAD_BACK) {
-                    FenixLauncher::ReturnToNXE();
-                    running = false;
+                    if (pressed & XINPUT_GAMEPAD_A) {
+                        if (state.quickStripIndex == 0) {
+                            state.fileManager.currentPath.clear();
+                            state.fileManager.statusMessage.clear();
+                            RefreshFileManager(state.fileManager);
+                            state.activeScreen = FenixUI::Screen::FileManager;
+                        } else if (state.quickStripIndex == 1) {
+                            state.cloudBrowser.currentPath = "/";
+                            RefreshCloudBrowser(state.cloudBrowser, state.settings);
+                            state.activeScreen = FenixUI::Screen::CloudBrowser;
+                        } else if (state.quickStripIndex == 2) {
+                            state.activeScreen = FenixUI::Screen::StreamPlay;
+                        } else if (state.quickStripIndex == 3) {
+                            FenixOrbita::Launch();
+                        } else if (state.quickStripIndex == 4) {
+                            state.emulatorHub.emulators = FenixEmulators::ScanInstalledEmulators();
+                            state.emulatorHub.selectedIndex = 0;
+                            state.emulatorHub.scrollOffset = 0;
+                            state.emulatorHub.statusMessage.clear();
+                            state.activeScreen = FenixUI::Screen::EmulatorHub;
+                        } else if (state.quickStripIndex == 5) {
+                            state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
+                            state.settingsScreen.selectedIndex = 0;
+                            state.settingsScreen.statusMessage.clear();
+                            state.activeScreen = FenixUI::Screen::Settings;
+                        }
+                    }
+                } else {
+                    if ((pressed & XINPUT_GAMEPAD_DPAD_RIGHT) &&
+                        state.selectedIndex + 1 < static_cast<int>(state.filteredIndices.size())) {
+                        state.selectedIndex++;
+                    }
+                    if ((pressed & XINPUT_GAMEPAD_DPAD_LEFT) && state.selectedIndex > 0) {
+                        state.selectedIndex--;
+                    }
+                    if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
+                        int next = (static_cast<int>(state.activeCategory) + 1) %
+                                   static_cast<int>(FenixScanner::Category::Count);
+                        state.activeCategory = static_cast<FenixScanner::Category::Value>(next);
+                        state.settings.lastCategory = next;
+                        FenixConfig::Save(state.settings);
+                        RefreshFiltered(state);
+                    }
+                    if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
+                        int count = static_cast<int>(FenixScanner::Category::Count);
+                        int prev = (static_cast<int>(state.activeCategory) + count - 1) % count;
+                        state.activeCategory = static_cast<FenixScanner::Category::Value>(prev);
+                        state.settings.lastCategory = prev;
+                        FenixConfig::Save(state.settings);
+                        RefreshFiltered(state);
+                    }
+                    if (pressed & XINPUT_GAMEPAD_X) {
+                        if (!state.filteredIndices.empty()) {
+                            state.deleteConfirmOpen = true;
+                        }
+                    }
+                    if (pressed & XINPUT_GAMEPAD_START) {
+                        state.quickMenuOpen = true;
+                        state.quickMenuCursor = 0;
+                    }
+                    if (pressed & XINPUT_GAMEPAD_A) {
+                        if (!state.filteredIndices.empty()) {
+                            int idx = state.filteredIndices[state.selectedIndex];
+                            FenixLauncher::LaunchXex(state.games[idx].execPath);
+                        }
+                    }
+                    if (pressed & XINPUT_GAMEPAD_BACK) {
+                        FenixLauncher::ReturnToNXE();
+                        running = false;
+                    }
                 }
             }
         }
@@ -211,6 +613,9 @@ int main() {
         frameCount++;
     }
 
+    if (streamClient.IsConnected()) {
+        streamClient.Disconnect();
+    }
     webApi.Stop();
     ftpServer.Stop();
     renderer.Shutdown();

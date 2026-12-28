@@ -123,7 +123,7 @@ def install_to_target(target: Path, boot_mode: str, ftp_user: str, ftp_pass: str
         dst_assets = target / "F3NIX" / "Assets"
         print(f"  [COPY] {assets_src} -> {dst_assets}")
         if not dry_run:
-            shutil.copytree(assets_src, dst_assets, dirs_exist_ok=True)
+            shutil.copytree(assets_src, dst_assets, dirs_exist_ok=True, copy_function=shutil.copy)
 
     # Copy compiled F3NIX.xex if present
     built_xex = Path(__file__).resolve().parent.parent / "build" / "F3NIX.xex"

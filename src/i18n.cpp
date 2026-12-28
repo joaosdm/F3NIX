@@ -11,7 +11,11 @@ static const char* kStrings[Language::Count][Key::Count] = {
         "F3NIX Unlock Active  |  LiveBlock ON",
         "F3NIX Unlock Active  |  LiveBlock OFF",
         "Launch Orbita",
-        "Orbita is third-party software (x360.pistatrack.com). F3NIX is not responsible for service issues."
+        "Orbita is third-party software (x360.pistatrack.com). F3NIX is not responsible for service issues.",
+        "File Manager", "F3NIX Cloud Browser", "F3NIX Stream Play",
+        "Copy", "Paste", "Delete", "Open",
+        "Download", "Refresh", "Cloud Bridge offline or disabled",
+        "Connect", "Disconnect", "Connected — Relaying XInput", "Ready to connect"
     },
     {
         "Jogos", "Emuladores", "Jogar", "Cooler", "Opcoes", "Configuracoes", "Voltar", "Confirmar", "Cancelar",
@@ -19,7 +23,11 @@ static const char* kStrings[Language::Count][Key::Count] = {
         "Desbloqueio F3NIX Ativo  |  LiveBlock ON",
         "Desbloqueio F3NIX Ativo  |  LiveBlock OFF",
         "Abrir Orbita",
-        "Orbita e software de terceiros (x360.pistatrack.com). O F3NIX nao se responsabiliza por falhas."
+        "Orbita e software de terceiros (x360.pistatrack.com). O F3NIX nao se responsabiliza por falhas.",
+        "Gerenciador de Arquivos", "Navegador F3NIX Cloud", "F3NIX Stream Play",
+        "Copiar", "Colar", "Excluir", "Abrir",
+        "Baixar", "Atualizar", "Cloud Bridge offline ou desativado",
+        "Conectar", "Desconectar", "Conectado — Enviando XInput", "Pronto para conectar"
     },
     {
         "Juegos", "Emuladores", "Jugar", "Ventilador", "Opciones", "Ajustes", "Volver", "Confirmar", "Cancelar",
@@ -27,7 +35,11 @@ static const char* kStrings[Language::Count][Key::Count] = {
         "Desbloqueo F3NIX Activo  |  LiveBlock ON",
         "Desbloqueo F3NIX Activo  |  LiveBlock OFF",
         "Abrir Orbita",
-        "Orbita es software de terceros (x360.pistatrack.com). F3NIX no se responsabiliza por fallos."
+        "Orbita es software de terceros (x360.pistatrack.com). F3NIX no se responsabiliza por fallos.",
+        "Gestor de Archivos", "Explorador F3NIX Cloud", "F3NIX Stream Play",
+        "Copiar", "Pegar", "Eliminar", "Abrir",
+        "Descargar", "Actualizar", "Cloud Bridge desconectado o desactivado",
+        "Conectar", "Desconectar", "Conectado — Enviando XInput", "Listo para conectar"
     },
     {
         "Jeux", "Emulateurs", "Jouer", "Ventilateur", "Options", "Parametres", "Retour", "Confirmer", "Annuler",
@@ -35,7 +47,11 @@ static const char* kStrings[Language::Count][Key::Count] = {
         "Deblocage F3NIX Actif  |  LiveBlock ON",
         "Deblocage F3NIX Actif  |  LiveBlock OFF",
         "Lancer Orbita",
-        "Orbita est un logiciel tiers (x360.pistatrack.com). F3NIX n'est pas responsable des pannes."
+        "Orbita est un logiciel tiers (x360.pistatrack.com). F3NIX n'est pas responsable des pannes.",
+        "Gestionnaire de Fichiers", "Navigateur F3NIX Cloud", "F3NIX Stream Play",
+        "Copier", "Coller", "Supprimer", "Ouvrir",
+        "Telecharger", "Actualiser", "Cloud Bridge hors ligne ou desactive",
+        "Connecter", "Deconnecter", "Connecte — Relais XInput actif", "Pret a connecter"
     }
 };
 

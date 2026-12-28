@@ -1,14 +1,89 @@
 #pragma once
 
+#include "cloud_client.h"
 #include "config.h"
+#include "emulator_hub.h"
+#include "file_manager.h"
+#include "launch_ini.h"
 #include "scanner.h"
 #include "smc.h"
+#include "stream_play.h"
 #include "user_profile.h"
+#include <string>
 #include <vector>
 
 namespace FenixUI {
 
+struct Screen {
+    enum Value {
+        Home = 0,
+        FileManager,
+        CloudBrowser,
+        StreamPlay,
+        Settings,
+        EmulatorHub
+    };
+};
+
+struct EmulatorHubState {
+    std::vector<FenixEmulators::EmulatorProfile> emulators;
+    int selectedIndex;
+    int scrollOffset;
+    std::string statusMessage;
+
+    EmulatorHubState() : selectedIndex(0), scrollOffset(0) {}
+};
+
+struct SettingsScreenState {
+    int selectedIndex;
+    FenixDashlaunch::LaunchConfig launchCfg;
+    std::string statusMessage;
+
+    SettingsScreenState() : selectedIndex(0) {}
+};
+
+struct FileManagerState {
+    std::string currentPath;
+    std::vector<FenixFileManager::FileItem> items;
+    int selectedIndex;
+    int scrollOffset;
+    std::string clipboardPath;
+    std::string clipboardName;
+    std::string statusMessage;
+
+    FileManagerState() : selectedIndex(0), scrollOffset(0) {}
+};
+
+struct CloudBrowserState {
+    std::string currentPath;
+    std::vector<FenixCloud::RemoteEntry> entries;
+    int selectedIndex;
+    int scrollOffset;
+    bool online;
+    bool downloading;
+    float downloadProgress;
+    std::string downloadName;
+    std::string statusMessage;
+
+    CloudBrowserState()
+        : currentPath("/"), selectedIndex(0), scrollOffset(0),
+          online(false), downloading(false), downloadProgress(0.0f) {}
+};
+
+struct StreamPlayState {
+    FenixStreamPlay::StreamConfig config;
+    bool connected;
+    int selectedPreset;
+    std::string statusMessage;
+
+    StreamPlayState() : connected(false), selectedPreset(0) {}
+};
+
 struct AppState {
+    Screen::Value activeScreen;
+    bool focusQuickStrip;
+    int quickStripIndex;
+
     std::vector<FenixScanner::GameEntry> games;
     std::vector<int> filteredIndices;
     FenixScanner::Category::Value activeCategory;
@@ -24,8 +99,15 @@ struct AppState {
     bool launchIniFound;
     bool liveblockActive;
 
+    FileManagerState fileManager;
+    CloudBrowserState cloudBrowser;
+    StreamPlayState streamPlay;
+    SettingsScreenState settingsScreen;
+    EmulatorHubState emulatorHub;
+
     AppState()
-        : activeCategory(FenixScanner::Category::Games), selectedIndex(0), scrollOffset(0.0f),
+        : activeScreen(Screen::Home), focusQuickStrip(false), quickStripIndex(0),
+          activeCategory(FenixScanner::Category::Games), selectedIndex(0), scrollOffset(0.0f),
           quickMenuOpen(false), quickMenuCursor(0), deleteConfirmOpen(false),
           splashActive(true), launchIniFound(false), liveblockActive(false) {
         temps.cpu = 0.0f; temps.gpu = 0.0f; temps.edram = 0.0f; temps.chassis = 0.0f;

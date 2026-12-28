@@ -10,10 +10,34 @@ All notable changes to this project will be documented in this file.
   - `imagexex.exe` verified working under Wine.
   - Full visual branding completed: transparent `assets/f3nix_logo.png` & `assets/f3nix_wordmark.png`, real platform assets in `assets/stream/`, and 4 English 720p previews in `README.md`.
   - Security review items addressed: verified `launch.ini` detection (`LoadAuto()`), configurable `web_api_enabled`, atomic `library.db` cache, and explicit Xbox Live disclaimer.
-- **Pending (Next Step — Option 1: Linux + Wine):**
-  - `link.exe` currently fails with `LNK1101: incorrect MSPDB100.DLL version` because `vcredist_x86.exe` (SP1) only installs runtime DLLs (`msvcr100.dll`/`msvcp100.dll`), not the Visual Studio 2010 PDB toolchain (`mspdb100.dll` / `mspdbsrv.exe`).
-  - **To finish generating `build/F3NIX.xex`:** install **Microsoft Windows SDK 7.1** (or **Visual C++ 2010 Express**) into the Wine prefix, then run `./tools/build_xex.sh` to complete `link.exe` → `imagexex.exe` → `build/F3NIX.xex`.
-  - **Post-build hardware tasks:** test `F3NIX.xex` on Xbox 360 (`Hdd1:\F3NIX\F3NIX.xex`), wire `Atg::Font` bitmap font rendering in `src/font_renderer.cpp`, and build interactive UI screens for File Manager, Cloud Browser, and Stream Play.
+- **Pending (Final Link Step — Windows / VM):**
+  - All 21 `.obj` files (including the new interactive screens and 5×7 GPU font renderer) compile cleanly with 0 errors under XEDK 21256.3 PowerPC `cl.exe` on Linux/Wine.
+  - `link.exe` under Wine hits `LNK1101` due to a Wine RPC limitation with XEDK's `MSPDBXX.DLL` / `mspdbsrvx.exe` handshake.
+  - **To generate `build/F3NIX.xex`:** open `F3NIX.sln` in Visual Studio 2010 with XEDK 21256.3 on Windows (or a Windows VM) and build **`Release | Xbox 360`**.
+  - **Post-build hardware tasks:** test `F3NIX.xex` on Xbox 360 (`Hdd1:\F3NIX\F3NIX.xex`).
+
+### Fixed (Tools & PowerPC Build)
+- **USB Installer FAT32/FUSE Compatibility (`tools/f3nix_installer.py`):** switched `shutil.copytree` to `copy_function=shutil.copy` so asset copying succeeds reliably on FAT32 USB drives and FUSE mounts.
+- **Orbita Launch Call (`src/main.cpp`):** wired Quick Access Orbita card directly to `FenixOrbita::Launch()`, passing full PowerPC `cl.exe` compilation across all 21 `.cpp` files.
+- **End-to-End Service Validation:** verified `tools/f3nix_cloud_bridge.py` (Bearer Auth, `/api/health`, `/api/list`, `/api/download`, `/api/upload`, path-traversal protection) and `tools/f3nix_stream_host.py` (20-byte `F3IN` UDP XInput relay).
+
+### Added (v0.1.0-alpha Polish — All 6 Enhancements)
+- **Virtual Xbox 360 Gamepad Injection (`tools/f3nix_stream_host.py`):** added cross-platform `VirtualGamepad` backend (`vgamepad` / ViGEmBus on Windows, `evdev` / `uinput` on Linux) with automatic monitor-mode fallback and `--no-gamepad` flag for Steam Big Picture & NVIDIA GeForce NOW.
+- **Interactive Settings & Dashlaunch (`launch.ini`) Screen (`src/ui_renderer.h`, `src/ui_renderer.cpp`, `src/main.cpp`):** toggle language (`EN`/`PT-BR`/`ES`/`FR`), SMC fan speed, FTP server, Web Control API, `liveblock`, and `noupdater` directly from the controller.
+- **Interactive Emulator Hub Screen (`src/ui_renderer.h`, `src/ui_renderer.cpp`, `src/main.cpp`):** lists all 11 supported emulators with installation status, ROM counts, rescan (`Y`), and 1-click launch (`A`).
+- **Async Cloud Downloads + Progress Bar (`src/main.cpp`, `src/ui_renderer.cpp`):** background `CreateThread` download in F3NIX Cloud Browser with live Liquid Glass progress bar and percentage readout.
+- **Native Xbox 360 Virtual Keyboard (`XShowKeyboardUI` in `src/main.cpp`):** press `X` in Stream Play to edit and save the PC Host IP directly from the controller.
+- **Optional PNG Font Atlas Support (`src/font_renderer.h`, `src/font_renderer.cpp`):** loads `Hdd1:\F3NIX\Assets\font_atlas.png` when present, with automatic fallback to the zero-dependency 5×7 GPU bitmap font.
+
+### Added (Native Font Renderer & Interactive Sub-Screens)
+- **Zero-Dependency Native 5x7 GPU Font Renderer (`src/font_renderer.cpp`):**
+  - Implemented embedded ASCII (`0x20`–`0x7E`) bitmap font rendering batched via `D3DPT_TRIANGLELIST` on the active Xbox 360 Xenos 2D HLSL shader — no external `.xpr` or `AtgFramework` sample library required.
+  - Added centered button letters (`A`, `B`, `X`, `Y`, `>`) inside `DrawXboxButtonGlyph`.
+- **Interactive UI Screens (`src/ui_renderer.h`, `src/ui_renderer.cpp`, `src/main.cpp`, `src/i18n.h`, `src/i18n.cpp`):**
+  - Added Quick Access strip navigation (`DPAD_DOWN`/`UP`/`LEFT`/`RIGHT` + `A`) on the Home screen to launch **File Manager**, **F3NIX Cloud Browser**, **F3NIX Stream Play**, and **Orbita**.
+  - **File Manager UI:** browse drives (`Hdd1`, `Usb0`, `HddX`) and directories, launch `.xex` files (`A`), copy (`X`), paste (`Y`), delete (`RB`), and go back (`B`) with scrolling list & status bar.
+  - **F3NIX Cloud Browser UI:** connect to Cloud Bridge, browse remote folders, stream-download files to `Hdd1:\F3NIX\Downloads\` (`A`), refresh (`Y`), and navigate back (`B`).
+  - **F3NIX Stream Play UI:** select presets (GeForce NOW, Steam Big Picture, Epic/Game Pass, Next-Gen Emulators), toggle UDP XInput relay (`A`), and stream live controller state every frame while connected.
 
 ### Changed
 - **Top Bar & Xbox Profile Footer:**

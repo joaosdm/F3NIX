@@ -1,5 +1,8 @@
 #include "ui_renderer.h"
 #include "asset_loader.h"
+#ifdef F3NIX_DEV_CAPTURE
+#include "dev_capture.h"
+#endif
 #include "font_renderer.h"
 #include "i18n.h"
 #include "theme_nextgen.h"
@@ -629,6 +632,9 @@ void Renderer::RenderFrame(const AppState& state) {
     }
 
     g_device->EndScene();
+#ifdef F3NIX_DEV_CAPTURE
+    FenixDevCapture::CaptureFrame(g_device);
+#endif
     g_device->Present(NULL, NULL, NULL, NULL);
 #else
     (void)state;

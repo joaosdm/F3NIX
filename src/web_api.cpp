@@ -1,4 +1,7 @@
 #include "web_api.h"
+#ifdef F3NIX_DEV_CAPTURE
+#include "dev_capture.h"
+#endif
 #include "smc.h"
 #include "f3nix_compat.h"
 
@@ -87,6 +90,40 @@ static void HandleHttpClient(SOCKET client) {
         SendHttpResponse(client, "200 OK", "application/json", body);
     } else if (std::strncmp(req, "GET / ", 6) == 0) {
         SendHttpResponse(client, "200 OK", "text/html; charset=utf-8", BuildDashboardHtml());
+#ifdef F3NIX_DEV_CAPTURE
+    } else if (std::strncmp(req, "GET /dev/frame.jpg", 18) == 0) {
+        std::vector<uint8_t> jpg;
+        if (FenixDevCapture::GetLatestJpeg(jpg)) {
+            char hdr[160];
+            F3NIX_SNPRINTF(hdr, sizeof(hdr),
+                "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\nConnection: close\r\n\r\n",
+                static_cast<unsigned int>(jpg.size()));
+            send(client, hdr, static_cast<int>(std::strlen(hdr)), 0);
+            send(client, reinterpret_cast<const char*>(&jpg[0]), static_cast<int>(jpg.size()), 0);
+        } else {
+            SendHttpResponse(client, "503 Service Unavailable", "text/plain", "No frame yet");
+        }
+    } else if (std::strncmp(req, "GET /dev/stream", 15) == 0) {
+        const char* mjpegHdr =
+            "HTTP/1.1 200 OK\r\n"
+            "Content-Type: multipart/x-mixed-replace; boundary=frame\r\n"
+            "Cache-Control: no-cache\r\n"
+            "Connection: close\r\n\r\n";
+        send(client, mjpegHdr, static_cast<int>(std::strlen(mjpegHdr)), 0);
+        while (!g_httpStop) {
+            std::vector<uint8_t> jpg;
+            if (FenixDevCapture::GetLatestJpeg(jpg)) {
+                char partHdr[128];
+                F3NIX_SNPRINTF(partHdr, sizeof(partHdr),
+                    "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
+                    static_cast<unsigned int>(jpg.size()));
+                if (send(client, partHdr, static_cast<int>(std::strlen(partHdr)), 0) <= 0) break;
+                if (send(client, reinterpret_cast<const char*>(&jpg[0]), static_cast<int>(jpg.size()), 0) <= 0) break;
+                if (send(client, "\r\n", 2, 0) <= 0) break;
+            }
+            Sleep(66);
+        }
+#endif
     } else {
         SendHttpResponse(client, "404 Not Found", "application/json", "{\"error\":\"not_found\"}");
     }

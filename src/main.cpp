@@ -1,6 +1,8 @@
 #include "app_manager.h"
 #include "cloud_client.h"
+#include "cloud_saves.h"
 #include "config.h"
+#include "cover_scraper.h"
 #include "emulator_hub.h"
 #include "f3nix_compat.h"
 #include "file_manager.h"
@@ -10,9 +12,12 @@
 #include "launcher.h"
 #include "library_cache.h"
 #include "orbita_integration.h"
+#include "playtime.h"
 #include "scanner.h"
 #include "smc.h"
+#include "store.h"
 #include "stream_play.h"
+#include "system_link.h"
 #include "theme_nextgen.h"
 #include "ui_renderer.h"
 #include "updater.h"
@@ -259,6 +264,8 @@ int main() {
     FenixDashlaunch::LaunchConfig launchCfg = FenixDashlaunch::LoadAuto();
     state.launchIniFound = launchCfg.fileFound;
     state.liveblockActive = launchCfg.fileFound && launchCfg.liveblock;
+    state.systemLink = FenixSystemLink::QueryStatus(launchCfg);
+    state.playtime.Load();
 
     state.activeCategory = static_cast<FenixScanner::Category::Value>(
         state.settings.lastCategory % static_cast<int>(FenixScanner::Category::Count)
@@ -489,9 +496,9 @@ int main() {
                 if (pressed & XINPUT_GAMEPAD_B) {
                     state.activeScreen = FenixUI::Screen::Home;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
-                    st.selectedIndex = (st.selectedIndex + 1) % 6;
+                    st.selectedIndex = (st.selectedIndex + 1) % 10;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
-                    st.selectedIndex = (st.selectedIndex + 5) % 6;
+                    st.selectedIndex = (st.selectedIndex + 9) % 10;
                 } else if (pressed & XINPUT_GAMEPAD_A) {
                     if (st.selectedIndex == 0) {
                         FenixI18n::Language::Value nextLang = FenixI18n::CycleLanguage();
@@ -522,6 +529,51 @@ int main() {
                         std::string savePath = st.launchCfg.loadedPath.empty() ? "Hdd1:\\launch.ini" : st.launchCfg.loadedPath;
                         FenixDashlaunch::Save(st.launchCfg, savePath);
                         st.statusMessage = st.launchCfg.noupdater ? "launch.ini: noupdater=true" : "launch.ini: noupdater=false";
+                    } else if (st.selectedIndex == 6) {
+                        FenixSystemLink::EnablePingPatch(st.launchCfg);
+                        state.systemLink = FenixSystemLink::QueryStatus(st.launchCfg);
+                        st.statusMessage = state.systemLink.summary;
+                    } else if (st.selectedIndex == 7) {
+                        FenixCloudSaves::SyncReport rep = FenixCloudSaves::BackupProfileSaves(BuildCloudConfig(state.settings));
+                        char buf[96];
+                        F3NIX_SNPRINTF(buf, sizeof(buf), "Cloud Saves: %d uploaded, %d failed", rep.uploaded, rep.failed);
+                        st.statusMessage = buf;
+                    } else if (st.selectedIndex == 8) {
+                        int count = FenixCoverScraper::FetchMissingCovers(BuildCloudConfig(state.settings), state.games);
+                        if (count > 0) FenixCache::SaveLibrary(state.games);
+                        char buf[96];
+                        F3NIX_SNPRINTF(buf, sizeof(buf), "Cover Scraper: %d covers downloaded", count);
+                        st.statusMessage = buf;
+                    } else if (st.selectedIndex == 9) {
+                        state.storeScreen.packages = FenixStore::GetCatalog();
+                        state.storeScreen.selectedIndex = 0;
+                        state.storeScreen.scrollOffset = 0;
+                        state.storeScreen.statusMessage.clear();
+                        state.activeScreen = FenixUI::Screen::Store;
+                    }
+                }
+            } else if (state.activeScreen == FenixUI::Screen::Store) {
+                FenixUI::StoreScreenState& ss = state.storeScreen;
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    state.activeScreen = FenixUI::Screen::Settings;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                    if (!ss.packages.empty() && ss.selectedIndex + 1 < static_cast<int>(ss.packages.size())) {
+                        ss.selectedIndex++;
+                        ClampListScroll(ss.selectedIndex, ss.scrollOffset);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                    if (ss.selectedIndex > 0) {
+                        ss.selectedIndex--;
+                        ClampListScroll(ss.selectedIndex, ss.scrollOffset);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    if (!ss.packages.empty()) {
+                        const FenixStore::StorePackage& pkg = ss.packages[ss.selectedIndex];
+                        if (FenixStore::InstallPackage(BuildCloudConfig(state.settings), pkg)) {
+                            ss.statusMessage = "Installed: " + pkg.name;
+                        } else {
+                            ss.statusMessage = "Install failed (check Cloud Bridge /Store/)";
+                        }
                     }
                 }
             } else if (state.activeScreen == FenixUI::Screen::EmulatorHub) {
@@ -664,7 +716,10 @@ int main() {
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (!state.filteredIndices.empty()) {
                             int idx = state.filteredIndices[state.selectedIndex];
-                            FenixLauncher::LaunchXex(state.games[idx].execPath);
+                            const FenixScanner::GameEntry& g = state.games[idx];
+                            state.playtime.RecordLaunch(g.titleId.empty() ? g.title : g.titleId);
+                            state.playtime.Save();
+                            FenixLauncher::LaunchXex(g.execPath);
                         }
                     }
                     if (pressed & XINPUT_GAMEPAD_BACK) {

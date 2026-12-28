@@ -355,22 +355,26 @@ static void RenderSettingsScreen(const AppState& state) {
         F3NIX_SNPRINTF(fanBuf, sizeof(fanBuf), "%d%%", state.settings.fanSpeedPercent);
     }
 
-    std::string rows[6];
-    rows[0] = std::string("Language:            ") + FenixI18n::GetLanguageLabel(FenixI18n::GetLanguage());
-    rows[1] = std::string("Fan Speed (SMC):     ") + fanBuf;
-    rows[2] = std::string("FTP Server:          ") + (state.settings.ftpEnabled ? "ON" : "OFF");
-    rows[3] = std::string("Web Control API:     ") + (state.settings.webApiEnabled ? "ON" : "OFF");
-    rows[4] = std::string("Dashlaunch liveblock:") + (st.launchCfg.liveblock ? " ON" : " OFF");
-    rows[5] = std::string("Dashlaunch noupdater:") + (st.launchCfg.noupdater ? " ON" : " OFF");
+    std::string rows[10];
+    rows[0] = std::string("Language:             ") + FenixI18n::GetLanguageLabel(FenixI18n::GetLanguage());
+    rows[1] = std::string("Fan Speed (SMC):      ") + fanBuf;
+    rows[2] = std::string("FTP Server:           ") + (state.settings.ftpEnabled ? "ON" : "OFF");
+    rows[3] = std::string("Web Control API:      ") + (state.settings.webApiEnabled ? "ON" : "OFF");
+    rows[4] = std::string("Dashlaunch liveblock: ") + (st.launchCfg.liveblock ? "ON" : "OFF");
+    rows[5] = std::string("Dashlaunch noupdater: ") + (st.launchCfg.noupdater ? "ON" : "OFF");
+    rows[6] = std::string("System Link / XLink:  ") + (state.systemLink.pingPatchEnabled ? "READY (pingpatch ON)" : "Enable pingpatch");
+    rows[7] = "Cloud Saves:          Backup Profile Saves Now";
+    rows[8] = "Cover Art Scraper:    Fetch Missing Covers";
+    rows[9] = "F3NIX Homebrew Store: Open Catalog (1-Click Install)";
 
-    for (int i = 0; i < 6; ++i) {
-        float ry = py + 24.0f + i * 64.0f;
+    for (int i = 0; i < 10; ++i) {
+        float ry = py + 14.0f + i * 43.0f;
         bool focused = (i == st.selectedIndex);
         if (focused) {
-            DrawRect(px + 16.0f, ry, pw - 32.0f, 52.0f, 0x5538BDF8);
+            DrawRect(px + 16.0f, ry, pw - 32.0f, 38.0f, 0x5538BDF8);
         }
-        g_fonts.DrawText(px + 32.0f, ry + 16.0f, rows[i],
-                         focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY);
+        g_fonts.DrawText(px + 32.0f, ry + 9.0f, rows[i],
+                         focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY, 0.9f);
     }
 
     if (!st.statusMessage.empty()) {
@@ -430,6 +434,45 @@ static void RenderEmulatorHubScreen(const AppState& state) {
     SetColorPipeline();
     g_fonts.DrawXboxButtonGlyph(px + 344.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::B);
     g_fonts.DrawText(px + 364.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), FenixTheme::COLOR_TEXT_SECONDARY);
+}
+
+static void RenderStoreScreen(const AppState& state) {
+    const StoreScreenState& ss = state.storeScreen;
+    DrawSubScreenHeader("F3NIX Homebrew Store", "1-Click Install via F3NIX Cloud Bridge (/Store/)");
+
+    float px = FenixTheme::MARGIN_X;
+    float py = 112.0f;
+    float pw = FenixTheme::SCREEN_W - FenixTheme::MARGIN_X * 2.0f;
+    float ph = 496.0f;
+    DrawLiquidGlassCard(px, py, pw, ph, false);
+
+    const float rowH = 44.0f;
+    int total = static_cast<int>(ss.packages.size());
+    for (int row = 0; row < 10; ++row) {
+        int idx = ss.scrollOffset + row;
+        if (idx >= total) break;
+        const FenixStore::StorePackage& pkg = ss.packages[idx];
+        float ry = py + 18.0f + row * rowH;
+        bool focused = (idx == ss.selectedIndex);
+        if (focused) {
+            DrawRect(px + 14.0f, ry, pw - 28.0f, rowH - 4.0f, 0x5538BDF8);
+        }
+        std::string line = "[" + pkg.category + "] " + pkg.name + "  ->  " + pkg.installDir;
+        g_fonts.DrawText(px + 28.0f, ry + 10.0f, line,
+                         focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY, 0.9f);
+    }
+
+    if (!ss.statusMessage.empty()) {
+        g_fonts.DrawText(px, 622.0f, ss.statusMessage, FenixTheme::COLOR_TEMP_OK);
+    }
+
+    float fy = FenixTheme::FOOTER_BAR_Y;
+    SetColorPipeline();
+    g_fonts.DrawXboxButtonGlyph(px + 14.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::A);
+    g_fonts.DrawText(px + 34.0f, fy, "Install", FenixTheme::COLOR_TEXT_PRIMARY);
+    SetColorPipeline();
+    g_fonts.DrawXboxButtonGlyph(px + 174.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::B);
+    g_fonts.DrawText(px + 194.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), FenixTheme::COLOR_TEXT_SECONDARY);
 }
 #endif
 
@@ -537,6 +580,12 @@ void Renderer::RenderFrame(const AppState& state) {
         g_device->Present(NULL, NULL, NULL, NULL);
         return;
     }
+    if (state.activeScreen == Screen::Store) {
+        RenderStoreScreen(state);
+        g_device->EndScene();
+        g_device->Present(NULL, NULL, NULL, NULL);
+        return;
+    }
 
     if (!state.filteredIndices.empty()) {
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
@@ -567,6 +616,13 @@ void Renderer::RenderFrame(const AppState& state) {
 
         DrawLiquidGlassCard(curX, FenixTheme::TOP_ROW_Y, size, size, focused, coverTex);
         curX += size + FenixTheme::TILE_GAP;
+    }
+
+    if (!state.filteredIndices.empty()) {
+        const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
+        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y, active.title, FenixTheme::COLOR_TEXT_PRIMARY, 1.35f);
+        std::string playStr = state.playtime.FormatPlaytime(active.titleId.empty() ? active.title : active.titleId);
+        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y + 38.0f, playStr, FenixTheme::COLOR_TEXT_SECONDARY, 0.9f);
     }
 
     DrawLiquidGlassCard(FenixTheme::HERO_X, FenixTheme::HERO_CTA_Y, 168.0f, 48.0f, true);

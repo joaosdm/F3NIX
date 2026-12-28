@@ -84,6 +84,11 @@
     <ClCompile Include="src\stream_play.cpp" />
     <ClCompile Include="src\ui_renderer.cpp" />
     <ClCompile Include="src\updater.cpp" />
+    <ClCompile Include="src\playtime.cpp" />
+    <ClCompile Include="src\cloud_saves.cpp" />
+    <ClCompile Include="src\cover_scraper.cpp" />
+    <ClCompile Include="src\store.cpp" />
+    <ClCompile Include="src\system_link.cpp" />
     <ClCompile Include="src\user_profile.cpp" />
     <ClCompile Include="src\web_api.cpp" />
   </ItemGroup>

@@ -5,9 +5,12 @@
 #include "emulator_hub.h"
 #include "file_manager.h"
 #include "launch_ini.h"
+#include "playtime.h"
 #include "scanner.h"
 #include "smc.h"
+#include "store.h"
 #include "stream_play.h"
+#include "system_link.h"
 #include "updater.h"
 #include "user_profile.h"
 #include <string>
@@ -22,8 +25,18 @@ struct Screen {
         CloudBrowser,
         StreamPlay,
         Settings,
-        EmulatorHub
+        EmulatorHub,
+        Store
     };
+};
+
+struct StoreScreenState {
+    std::vector<FenixStore::StorePackage> packages;
+    int selectedIndex;
+    int scrollOffset;
+    std::string statusMessage;
+
+    StoreScreenState() : selectedIndex(0), scrollOffset(0) {}
 };
 
 struct EmulatorHubState {
@@ -115,7 +128,10 @@ struct AppState {
     StreamPlayState streamPlay;
     SettingsScreenState settingsScreen;
     EmulatorHubState emulatorHub;
+    StoreScreenState storeScreen;
     UpdateModalState updateModal;
+    FenixPlaytime::Tracker playtime;
+    FenixSystemLink::Status systemLink;
 
     AppState()
         : activeScreen(Screen::Home), focusQuickStrip(false), quickStripIndex(0),

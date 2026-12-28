@@ -33,6 +33,12 @@ All notable changes to this project will be documented in this file.
   - Silent background update check on boot via HTTP (`GET /api/update/check`) backed by **GitHub Releases** (`joaosdm/F3NIX`) or local `.f3nix_update/`.
   - Liquid Glass confirmation modal (`[A] Update Now` | `[B] Later`) with live download progress bar.
   - Atomic install: downloads to `F3NIX.xex.new`, validates `XEX2` magic header & exact byte size, backs up `F3NIX.xex` -> `F3NIX.xex.bak`, swaps atomically, and relaunches F3NIX automatically.
+- **5 Next-Gen Ecosystem Modules (`src/playtime.*`, `src/cloud_saves.*`, `src/cover_scraper.*`, `src/store.*`, `src/system_link.*`):**
+  - **Playtime Tracker:** records launches & play hours in `Hdd1:\F3NIX\Cache\playtime.db` and displays PS5-style playtime under the Hero title.
+  - **Cloud Saves Sync:** backs up `Hdd1:\Content\<Profile>\` saves to `/Saves/` via F3NIX Cloud Bridge (`Settings` -> Backup Profile Saves).
+  - **Cover Art Scraper:** downloads missing boxart for games by `TitleID` into `Hdd1:\F3NIX\Assets\Covers\` (`Settings` -> Fetch Missing Covers).
+  - **F3NIX Homebrew Store:** interactive 1-click installer screen (`Screen::Store`) for 10 popular Xbox 360 emulators & utilities via Cloud Bridge `/Store/`.
+  - **System Link / XLink Kai:** detects LAN IP & Dashlaunch `pingpatch`, with 1-click `pingpatch=true` toggle in `Settings` for free online System Link multiplayer.
 
 ### Added (Native Font Renderer & Interactive Sub-Screens)
 - **Zero-Dependency Native 5x7 GPU Font Renderer (`src/font_renderer.cpp`):**

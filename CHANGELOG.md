@@ -28,6 +28,7 @@ All notable changes to this project will be documented in this file.
 - **Async Cloud Downloads + Progress Bar (`src/main.cpp`, `src/ui_renderer.cpp`):** background `CreateThread` download in F3NIX Cloud Browser with live Liquid Glass progress bar and percentage readout.
 - **Native Xbox 360 Virtual Keyboard (`XShowKeyboardUI` in `src/main.cpp`):** press `X` in Stream Play to edit and save the PC Host IP directly from the controller.
 - **Optional PNG Font Atlas Support (`src/font_renderer.h`, `src/font_renderer.cpp`):** loads `Hdd1:\F3NIX\Assets\font_atlas.png` when present, with automatic fallback to the zero-dependency 5×7 GPU bitmap font.
+- **Dev-Only Network Screen Capture (`src/dev_capture.h`, `src/dev_capture.cpp`, `src/ui_renderer.cpp`, `src/web_api.cpp`):** opt-in compile-time `#ifdef F3NIX_DEV_CAPTURE` MJPEG live stream (`GET /dev/stream`, ~15 FPS) and JPEG snapshot (`GET /dev/frame.jpg`) on port `9999` for recording/demos — disabled by default for end users and trivially removable.
 
 ### Added (Native Font Renderer & Interactive Sub-Screens)
 - **Zero-Dependency Native 5x7 GPU Font Renderer (`src/font_renderer.cpp`):**

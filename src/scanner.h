@@ -30,6 +30,7 @@ struct GameEntry {
     std::string coverPath;
     std::string bgPath;
     std::string titleId;
+    std::string synopsis;
     GameType::Value type;
     std::vector<uint8_t> embeddedIconPng;
 

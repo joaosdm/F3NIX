@@ -12,25 +12,52 @@ Usage:
 """
 
 import argparse
+import datetime
+import hmac
 import json
 import os
+import re
+import shutil
+import threading
+import time
 import urllib.parse
 import urllib.request
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT_DIR = Path(".").resolve()
 AUTH_TOKEN = ""
 GITHUB_REPO = "joaosdm/F3NIX"
+PUBLIC_READONLY = False
+PUBLIC_DOWNLOAD_DIRS = ("store", "covers")
+
+_AUTH_LOCK = threading.Lock()
+_AUTH_FAILURES: dict[str, list[float]] = {}
+_AUTH_BANS: dict[str, float] = {}
+MAX_AUTH_FAILURES = 10
+AUTH_WINDOW_SECONDS = 600
+AUTH_BAN_SECONDS = 900
+
+
+def _file_crc32_hex(path: Path) -> str:
+    crc = 0
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(65536)
+            if not chunk:
+                break
+            crc = zlib.crc32(chunk, crc)
+    return f"{crc & 0xFFFFFFFF:08X}"
 
 
 def fetch_latest_release_info() -> dict | None:
-    """Returns {'version': str, 'size': int, 'notes': str, 'local_file': Path|None, 'download_url': str}."""
+    """Returns {'version': str, 'size': int, 'crc32': str, 'notes': str, 'local_file': Path|None, 'download_url': str}."""
     local_dir = ROOT_DIR / ".f3nix_update"
     local_manifest = local_dir / "update.txt"
     local_xex = local_dir / "F3NIX.xex"
     if local_manifest.is_file() and local_xex.is_file():
-        info = {"version": "", "size": local_xex.stat().st_size, "notes": "", "local_file": local_xex, "download_url": ""}
+        info = {"version": "", "size": local_xex.stat().st_size, "crc32": "", "notes": "", "local_file": local_xex, "download_url": ""}
         for line in local_manifest.read_text(encoding="utf-8", errors="ignore").splitlines():
             if "=" in line:
                 k, v = line.split("=", 1)
@@ -39,6 +66,10 @@ def fetch_latest_release_info() -> dict | None:
                     info["version"] = v.lstrip("vV")
                 elif k == "notes":
                     info["notes"] = v
+                elif k == "crc32":
+                    info["crc32"] = v.upper()
+        if not info["crc32"]:
+            info["crc32"] = _file_crc32_hex(local_xex)
         if info["version"]:
             return info
 
@@ -67,6 +98,133 @@ def fetch_latest_release_info() -> dict | None:
     return None
 
 
+def fetch_cover_from_xboxunity(title_id: str, dest: Path) -> bool:
+    """Downloads an Xbox 360 cover from XboxUnity and caches it at dest."""
+    tid = title_id.upper()
+    try:
+        info_url = f"https://xboxunity.net/Resources/Lib/CoverInfo.php?titleid={tid}"
+        req = urllib.request.Request(info_url, headers={"User-Agent": "F3NIX-CoverCache/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        covers = data.get("Covers") or []
+        if not covers:
+            return False
+        chosen = next((c for c in covers if str(c.get("Official", "0")) == "1"), covers[0])
+        cover_id = str(chosen.get("CoverID", "")).strip()
+        if not cover_id:
+            return False
+
+        img_url = f"https://assets.xboxunity.net/web/Covers/{tid}/{cover_id}/Cover.jpg"
+        img_req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-CoverCache/1.0"})
+        with urllib.request.urlopen(img_req, timeout=15) as img_resp:
+            img_bytes = img_resp.read()
+        if len(img_bytes) < 1024 or not img_bytes.startswith(b"\xff\xd8"):
+            return False
+
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(".jpg.tmp")
+        tmp.write_bytes(img_bytes)
+        os.replace(tmp, dest)
+        return True
+    except Exception:
+        return False
+
+
+DEFAULT_STORE_CATALOG = [
+    {"id": "snes360", "name": "SNES360 Enhanced", "category": "Emulator", "remotePath": "/Store/snes360.xex", "installDir": "Hdd1:\\Emuladores\\SNES360", "fileName": "default.xex"},
+    {"id": "pcsxr360", "name": "PCSXR-360 (PS1)", "category": "Emulator", "remotePath": "/Store/pcsxr360.xex", "installDir": "Hdd1:\\Emuladores\\PCSXR-360", "fileName": "default.xex"},
+    {"id": "retroarch", "name": "RetroArch 360", "category": "Emulator", "remotePath": "/Store/retroarch.xex", "installDir": "Hdd1:\\Emuladores\\RetroArch", "fileName": "default.xex"},
+    {"id": "fbanext", "name": "FBA Next (Arcade)", "category": "Emulator", "remotePath": "/Store/fbanext.xex", "installDir": "Hdd1:\\Emuladores\\FBANext", "fileName": "default.xex"},
+    {"id": "mupen64", "name": "Mupen64-360 (N64)", "category": "Emulator", "remotePath": "/Store/mupen64.xex", "installDir": "Hdd1:\\Emuladores\\Mupen64-360", "fileName": "default.xex"},
+    {"id": "genplus", "name": "Genesis Plus GX", "category": "Emulator", "remotePath": "/Store/genplus.xex", "installDir": "Hdd1:\\Emuladores\\GenesisPlusGX", "fileName": "default.xex"},
+    {"id": "fce360", "name": "FCE360 (NES)", "category": "Emulator", "remotePath": "/Store/fce360.xex", "installDir": "Hdd1:\\Emuladores\\FCE360", "fileName": "default.xex"},
+    {"id": "vba360", "name": "VBA360 / mGBA", "category": "Emulator", "remotePath": "/Store/vba360.xex", "installDir": "Hdd1:\\Emuladores\\VBA360", "fileName": "default.xex"},
+    {"id": "xexmenu", "name": "XeXMenu 1.2", "category": "Utility", "remotePath": "/Store/xexmenu.xex", "installDir": "Hdd1:\\Apps\\XeXMenu", "fileName": "default.xex"},
+    {"id": "dashlaunch", "name": "Dashlaunch Installer", "category": "Utility", "remotePath": "/Store/dashlaunch.xex", "installDir": "Hdd1:\\Apps\\Dashlaunch", "fileName": "default.xex"},
+]
+
+
+def _clean_pipe(val: str) -> str:
+    return str(val).replace("|", " ").replace("\r", " ").replace("\n", " ").strip()
+
+
+def load_store_catalog() -> list[dict]:
+    """Loads Store catalog from ROOT_DIR/Store/catalog.json (or defaults) + any extra .xex files in Store/."""
+    store_dir = ROOT_DIR / "Store"
+    catalog_file = store_dir / "catalog.json"
+    entries: list[dict] = []
+    if catalog_file.is_file():
+        try:
+            raw = json.loads(catalog_file.read_text(encoding="utf-8"))
+            if isinstance(raw, list):
+                entries = [e for e in raw if isinstance(e, dict) and e.get("id") and e.get("remotePath")]
+        except Exception:
+            entries = []
+    if not entries:
+        entries = list(DEFAULT_STORE_CATALOG)
+
+    known_remotes = {str(e.get("remotePath", "")).lower() for e in entries}
+    if store_dir.is_dir():
+        for item in sorted(store_dir.iterdir(), key=lambda p: p.name.lower()):
+            if item.is_file() and item.suffix.lower() == ".xex":
+                rpath = f"/Store/{item.name}"
+                if rpath.lower() not in known_remotes:
+                    stem = item.stem
+                    entries.append({
+                        "id": stem.lower(),
+                        "name": stem,
+                        "category": "Homebrew",
+                        "remotePath": rpath,
+                        "installDir": f"Hdd1:\\Apps\\{stem}",
+                        "fileName": "default.xex",
+                    })
+                    known_remotes.add(rpath.lower())
+    return entries
+
+
+def fetch_metadata_from_xboxunity(title_id: str, dest: Path) -> str | None:
+    """Fetches Xbox 360 title metadata from XboxUnity and caches key=value text at dest."""
+    tid = title_id.upper()
+    if dest.is_file():
+        return dest.read_text(encoding="utf-8", errors="ignore")
+    try:
+        url = (
+            f"https://xboxunity.net/Resources/Lib/TitleList.php"
+            f"?page=0&count=1&search={tid}&sort=3&direction=1&category=0&filter=0"
+        )
+        req = urllib.request.Request(url, headers={"User-Agent": "F3NIX-MetaCache/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        items = data.get("Items") or []
+        chosen = next((i for i in items if str(i.get("TitleID", "")).upper() == tid), items[0] if items else None)
+        if not chosen:
+            return None
+        name = _clean_pipe(chosen.get("Name", ""))
+        title_type = _clean_pipe(chosen.get("TitleType", "360"))
+        link_enabled = "1" if str(chosen.get("LinkEnabled", "0")) == "1" else "0"
+        updates = _clean_pipe(chosen.get("Updates", "0"))
+        parts = [f"Xbox {title_type}" if title_type else "Xbox 360"]
+        if link_enabled == "1":
+            parts.append("System Link")
+        if updates and updates != "0":
+            parts.append(f"{updates} Title Updates")
+        synopsis = " - ".join(parts)
+        text = (
+            f"title={name}\n"
+            f"type={title_type}\n"
+            f"link_enabled={link_enabled}\n"
+            f"updates={updates}\n"
+            f"synopsis={synopsis}\n"
+        )
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(".txt.tmp")
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, dest)
+        return text
+    except Exception:
+        return None
+
+
 def resolve_safe(rel_path: str) -> Path | None:
     rel = urllib.parse.unquote(rel_path).lstrip("/\\")
     candidate = (ROOT_DIR / rel).resolve()
@@ -81,27 +239,112 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
     def _check_auth(self) -> bool:
         if not AUTH_TOKEN:
             return True
+        client_ip = self.client_address[0] if self.client_address else ""
+        is_local = client_ip in ("127.0.0.1", "::1")
+        now = time.monotonic()
+
+        if not is_local:
+            with _AUTH_LOCK:
+                ban_until = _AUTH_BANS.get(client_ip, 0.0)
+                if ban_until > now:
+                    self.send_response(429)
+                    self.send_header("Retry-After", str(int(ban_until - now)))
+                    self.end_headers()
+                    self.wfile.write(b"Too Many Requests\n")
+                    return False
+
         header = self.headers.get("Authorization", "")
-        if header == f"Bearer {AUTH_TOKEN}":
+        expected = f"Bearer {AUTH_TOKEN}"
+        if hmac.compare_digest(header, expected):
+            if not is_local:
+                with _AUTH_LOCK:
+                    _AUTH_FAILURES.pop(client_ip, None)
             return True
+
+        if not is_local:
+            with _AUTH_LOCK:
+                fails = [t for t in _AUTH_FAILURES.get(client_ip, []) if now - t < AUTH_WINDOW_SECONDS]
+                fails.append(now)
+                _AUTH_FAILURES[client_ip] = fails
+                if len(fails) >= MAX_AUTH_FAILURES:
+                    _AUTH_BANS[client_ip] = now + AUTH_BAN_SECONDS
+                    _AUTH_FAILURES.pop(client_ip, None)
+
         self.send_response(401)
         self.end_headers()
         self.wfile.write(b"Unauthorized\n")
         return False
 
-    def do_GET(self):
-        if not self._check_auth():
-            return
+    def _is_public_get(self, parsed_path: str, rel: str) -> bool:
+        if not PUBLIC_READONLY:
+            return False
+        if parsed_path in ("/api/health", "/api/update/check", "/api/update/download", "/api/store/catalog", "/api/metadata"):
+            return True
+        if parsed_path == "/api/download":
+            target = resolve_safe(rel)
+            if not target:
+                return False
+            try:
+                parts = target.relative_to(ROOT_DIR).parts
+                return len(parts) >= 2 and parts[0].lower() in PUBLIC_DOWNLOAD_DIRS and not any(p.startswith(".") for p in parts)
+            except ValueError:
+                return False
+        return False
 
+    def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         params = urllib.parse.parse_qs(parsed.query)
         rel = params.get("path", [""])[0]
+
+        if not self._is_public_get(parsed.path, rel):
+            if not self._check_auth():
+                return
 
         if parsed.path == "/api/health":
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
             self.wfile.write(b"F3NIX Cloud Bridge OK\n")
+            return
+
+        if parsed.path == "/api/metadata":
+            tid = params.get("titleid", [""])[0].strip()
+            if not re.fullmatch(r"[0-9A-Fa-f]{8}", tid):
+                self.send_response(400)
+                self.end_headers()
+                return
+            dest = (ROOT_DIR / "Metadata" / f"{tid.upper()}.txt").resolve()
+            text = fetch_metadata_from_xboxunity(tid, dest)
+            if not text:
+                self.send_response(404)
+                self.end_headers()
+                return
+            body = text.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if parsed.path == "/api/store/catalog":
+            entries = load_store_catalog()
+            lines = []
+            for e in entries:
+                lines.append("|".join([
+                    _clean_pipe(e.get("id", "")),
+                    _clean_pipe(e.get("name", "")),
+                    _clean_pipe(e.get("category", "Homebrew")),
+                    _clean_pipe(e.get("remotePath", "")),
+                    _clean_pipe(e.get("installDir", "")),
+                    _clean_pipe(e.get("fileName", "default.xex")),
+                ]))
+            body = ("\n".join(lines) + ("\n" if lines else "")).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
 
         if parsed.path == "/api/update/check":
@@ -113,6 +356,7 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
             body = (
                 f"version={info['version']}\n"
                 f"size={info['size']}\n"
+                f"crc32={info.get('crc32', '')}\n"
                 f"notes={info['notes']}\n"
             ).encode("utf-8")
             self.send_response(200)
@@ -185,6 +429,15 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/download":
             target = resolve_safe(rel)
+            if target and not target.is_file():
+                try:
+                    rel_parts = target.relative_to(ROOT_DIR).parts
+                    if len(rel_parts) == 2 and rel_parts[0].lower() == "covers":
+                        m = re.fullmatch(r"([0-9A-Fa-f]{8})\.jpg", rel_parts[1])
+                        if m:
+                            fetch_cover_from_xboxunity(m.group(1), target)
+                except ValueError:
+                    pass
             if not target or not target.is_file():
                 self.send_response(404)
                 self.end_headers()
@@ -223,14 +476,33 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
 
             length = int(self.headers.get("Content-Length", "0"))
             target.parent.mkdir(parents=True, exist_ok=True)
+
+            # Save versioning: keep up to 5 previous snapshots for files under /Saves/
+            try:
+                rel_parts = target.relative_to(ROOT_DIR).parts
+                if len(rel_parts) >= 2 and rel_parts[0].lower() == "saves" and target.is_file():
+                    sub_rel = Path(*rel_parts[1:])
+                    hist_dir = (ROOT_DIR / "Saves" / ".history" / sub_rel.parent).resolve()
+                    hist_dir.mkdir(parents=True, exist_ok=True)
+                    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
+                    hist_file = hist_dir / f"{target.name}.{ts}.bak"
+                    shutil.copy2(target, hist_file)
+                    old_snaps = sorted(hist_dir.glob(f"{target.name}.*.bak"))
+                    for old in old_snaps[:-5]:
+                        old.unlink(missing_ok=True)
+            except Exception:
+                pass
+
+            tmp_target = target.with_name(target.name + ".tmp")
             remaining = length
-            with target.open("wb") as f:
+            with tmp_target.open("wb") as f:
                 while remaining > 0:
                     chunk = self.rfile.read(min(65536, remaining))
                     if not chunk:
                         break
                     f.write(chunk)
                     remaining -= len(chunk)
+            os.replace(tmp_target, target)
 
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
@@ -243,7 +515,7 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
-    global ROOT_DIR, AUTH_TOKEN, GITHUB_REPO
+    global ROOT_DIR, AUTH_TOKEN, GITHUB_REPO, PUBLIC_READONLY
 
     parser = argparse.ArgumentParser(description="F3NIX Cloud Bridge Server (rclone/gclone/Google Drive + OTA Updates)")
     parser.add_argument("--root", required=True, help="Root directory to serve (e.g. rclone mount or Google Drive folder)")
@@ -251,8 +523,15 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8080, help="HTTP port (default: 8080)")
     parser.add_argument("--token", default=os.environ.get("FENIX_CLOUD_TOKEN", ""), help="Bearer auth token (recommended)")
     parser.add_argument("--github-repo", default="joaosdm/F3NIX", help="GitHub repo for OTA updates (default: joaosdm/F3NIX)")
+    parser.add_argument(
+        "--public-readonly",
+        action="store_true",
+        default=os.environ.get("FENIX_PUBLIC_READONLY", "").lower() in ("1", "true", "yes"),
+        help="Allow unauthenticated read-only access to OTA, Store, Covers, and Metadata (private routes still require token)",
+    )
     args = parser.parse_args()
     GITHUB_REPO = args.github_repo
+    PUBLIC_READONLY = args.public_readonly
 
     ROOT_DIR = Path(args.root).resolve()
     if not ROOT_DIR.is_dir():

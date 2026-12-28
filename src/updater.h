@@ -12,6 +12,7 @@ struct UpdateInfo {
     bool available;
     std::string version;
     uint64_t sizeBytes;
+    std::string crc32;
     std::string notes;
 
     UpdateInfo() : available(false), sizeBytes(0) {}

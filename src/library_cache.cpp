@@ -23,6 +23,7 @@ std::vector<FenixScanner::GameEntry> LoadLibrary(const std::string& path) {
         size_t p4 = (p3 != std::string::npos) ? s.find('|', p3 + 1) : std::string::npos;
         size_t p5 = (p4 != std::string::npos) ? s.find('|', p4 + 1) : std::string::npos;
         if (p5 == std::string::npos) continue;
+        size_t p6 = s.find('|', p5 + 1);
 
         FenixScanner::GameEntry e;
         e.type      = static_cast<FenixScanner::GameType::Value>(std::atoi(s.substr(0, p1).c_str()));
@@ -30,7 +31,12 @@ std::vector<FenixScanner::GameEntry> LoadLibrary(const std::string& path) {
         e.title     = s.substr(p2 + 1, p3 - p2 - 1);
         e.execPath  = s.substr(p3 + 1, p4 - p3 - 1);
         e.coverPath = s.substr(p4 + 1, p5 - p4 - 1);
-        e.bgPath    = s.substr(p5 + 1);
+        if (p6 == std::string::npos) {
+            e.bgPath = s.substr(p5 + 1);
+        } else {
+            e.bgPath   = s.substr(p5 + 1, p6 - p5 - 1);
+            e.synopsis = s.substr(p6 + 1);
+        }
         games.push_back(e);
     }
 
@@ -46,13 +52,14 @@ bool SaveLibrary(const std::vector<FenixScanner::GameEntry>& games, const std::s
     std::fprintf(f, "# F3NIX Instant Boot Library Cache\n");
     for (size_t i = 0; i < games.size(); ++i) {
         const FenixScanner::GameEntry& g = games[i];
-        std::fprintf(f, "%d|%s|%s|%s|%s|%s\n",
+        std::fprintf(f, "%d|%s|%s|%s|%s|%s|%s\n",
                      static_cast<int>(g.type),
                      g.titleId.c_str(),
                      g.title.c_str(),
                      g.execPath.c_str(),
                      g.coverPath.c_str(),
-                     g.bgPath.c_str());
+                     g.bgPath.c_str(),
+                     g.synopsis.c_str());
     }
     std::fclose(f);
 

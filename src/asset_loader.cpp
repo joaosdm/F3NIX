@@ -12,21 +12,39 @@ void TextureCache::Init(IDirect3DDevice9* device) {
 }
 
 void TextureCache::Clear() {
-    for (std::map<std::string, IDirect3DTexture9*>::iterator it = m_cache.begin(); it != m_cache.end(); ++it) {
-        if (it->second) it->second->Release();
+    for (std::map<std::string, CacheEntry>::iterator it = m_cache.begin(); it != m_cache.end(); ++it) {
+        if (it->second.tex) it->second.tex->Release();
     }
     m_cache.clear();
+    m_failedPaths.clear();
+}
+
+void TextureCache::EvictLruIfNeeded() {
+    static const std::size_t MAX_TEXTURES = 64;
+    if (m_cache.size() < MAX_TEXTURES) return;
+
+    std::map<std::string, CacheEntry>::iterator oldest = m_cache.begin();
+    for (std::map<std::string, CacheEntry>::iterator it = m_cache.begin(); it != m_cache.end(); ++it) {
+        if (it->second.lastUsed < oldest->second.lastUsed) {
+            oldest = it;
+        }
+    }
+    if (oldest != m_cache.end()) {
+        if (oldest->second.tex) oldest->second.tex->Release();
+        m_cache.erase(oldest);
+    }
 }
 
 IDirect3DTexture9* TextureCache::GetOrLoadFromMemory(const std::string& key, const std::vector<uint8_t>& data) {
     if (!m_device || key.empty() || data.empty()) return NULL;
 
-    std::map<std::string, IDirect3DTexture9*>::iterator it = m_cache.find(key);
-    if (it != m_cache.end()) return it->second;
-
-    if (m_cache.size() >= 48) {
-        Clear();
+    std::map<std::string, CacheEntry>::iterator it = m_cache.find(key);
+    if (it != m_cache.end()) {
+        it->second.lastUsed = ++m_tick;
+        return it->second.tex;
     }
+
+    EvictLruIfNeeded();
 
     IDirect3DTexture9* tex = NULL;
     HRESULT hr = D3DXCreateTextureFromFileInMemory(
@@ -36,7 +54,10 @@ IDirect3DTexture9* TextureCache::GetOrLoadFromMemory(const std::string& key, con
         &tex
     );
     if (SUCCEEDED(hr) && tex) {
-        m_cache[key] = tex;
+        CacheEntry entry;
+        entry.tex = tex;
+        entry.lastUsed = ++m_tick;
+        m_cache[key] = entry;
         return tex;
     }
     return NULL;
@@ -45,19 +66,27 @@ IDirect3DTexture9* TextureCache::GetOrLoadFromMemory(const std::string& key, con
 IDirect3DTexture9* TextureCache::GetOrLoadFromFile(const std::string& filePath) {
     if (!m_device || filePath.empty()) return NULL;
 
-    std::map<std::string, IDirect3DTexture9*>::iterator it = m_cache.find(filePath);
-    if (it != m_cache.end()) return it->second;
-
-    if (m_cache.size() >= 48) {
-        Clear();
+    std::map<std::string, CacheEntry>::iterator it = m_cache.find(filePath);
+    if (it != m_cache.end()) {
+        it->second.lastUsed = ++m_tick;
+        return it->second.tex;
     }
+    if (m_failedPaths.find(filePath) != m_failedPaths.end()) {
+        return NULL;
+    }
+
+    EvictLruIfNeeded();
 
     IDirect3DTexture9* tex = NULL;
     HRESULT hr = D3DXCreateTextureFromFileA(m_device, filePath.c_str(), &tex);
     if (SUCCEEDED(hr) && tex) {
-        m_cache[filePath] = tex;
+        CacheEntry entry;
+        entry.tex = tex;
+        entry.lastUsed = ++m_tick;
+        m_cache[filePath] = entry;
         return tex;
     }
+    m_failedPaths.insert(filePath);
     return NULL;
 }
 #endif

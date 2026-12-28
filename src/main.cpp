@@ -3,6 +3,7 @@
 #include "cloud_saves.h"
 #include "config.h"
 #include "cover_scraper.h"
+#include "download_queue.h"
 #include "emulator_hub.h"
 #include "f3nix_compat.h"
 #include "file_manager.h"
@@ -545,7 +546,7 @@ int main() {
                         F3NIX_SNPRINTF(buf, sizeof(buf), "Cover Scraper: %d covers downloaded", count);
                         st.statusMessage = buf;
                     } else if (st.selectedIndex == 9) {
-                        state.storeScreen.packages = FenixStore::GetCatalog();
+                        state.storeScreen.packages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
                         state.storeScreen.selectedIndex = 0;
                         state.storeScreen.scrollOffset = 0;
                         state.storeScreen.statusMessage.clear();
@@ -569,10 +570,13 @@ int main() {
                 } else if (pressed & XINPUT_GAMEPAD_A) {
                     if (!ss.packages.empty()) {
                         const FenixStore::StorePackage& pkg = ss.packages[ss.selectedIndex];
-                        if (FenixStore::InstallPackage(BuildCloudConfig(state.settings), pkg)) {
-                            ss.statusMessage = "Installed: " + pkg.name;
+                        FenixCloud::CloudConfig cfg = BuildCloudConfig(state.settings);
+                        if (cfg.enabled && !cfg.host.empty()) {
+                            std::string localDst = pkg.installDir + "\\" + pkg.fileName;
+                            FenixDownloadQueue::Enqueue(cfg, pkg.remotePath, localDst, pkg.name);
+                            ss.statusMessage = FenixDownloadQueue::GetStatusText();
                         } else {
-                            ss.statusMessage = "Install failed (check Cloud Bridge /Store/)";
+                            ss.statusMessage = "Cloud Bridge disabled (configure fenix.ini)";
                         }
                     }
                 }
@@ -719,6 +723,9 @@ int main() {
                             const FenixScanner::GameEntry& g = state.games[idx];
                             state.playtime.RecordLaunch(g.titleId.empty() ? g.title : g.titleId);
                             state.playtime.Save();
+                            if (state.settings.cloudEnabled && !g.titleId.empty()) {
+                                FenixCloudSaves::BackupTitleSaves(BuildCloudConfig(state.settings), g.titleId);
+                            }
                             FenixLauncher::LaunchXex(g.execPath);
                         }
                     }

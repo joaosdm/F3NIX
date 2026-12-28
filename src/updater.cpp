@@ -12,8 +12,32 @@
 namespace FenixUpdater {
 
 #ifdef _XBOX
+static bool ResolveHostAddress(const std::string& host, in_addr& outAddr) {
+    unsigned long ip = inet_addr(host.c_str());
+    if (ip != INADDR_NONE) {
+        outAddr.s_addr = ip;
+        return true;
+    }
+    XNDNS* pDns = NULL;
+    if (XNetDnsLookup(host.c_str(), NULL, &pDns) != 0 || !pDns) {
+        return false;
+    }
+    for (int i = 0; i < 60 && pDns->iStatus == WSAEINPROGRESS; ++i) {
+        Sleep(50);
+    }
+    bool ok = (pDns->iStatus == 0 && pDns->cina > 0);
+    if (ok) {
+        outAddr = pDns->aina[0];
+    }
+    XNetDnsRelease(pDns);
+    return ok;
+}
+
 static SOCKET ConnectHost(const FenixCloud::CloudConfig& cfg) {
     if (cfg.host.empty() || cfg.port <= 0) return INVALID_SOCKET;
+    in_addr resolved;
+    if (!ResolveHostAddress(cfg.host, resolved)) return INVALID_SOCKET;
+
     SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == INVALID_SOCKET) return INVALID_SOCKET;
 
@@ -21,10 +45,9 @@ static SOCKET ConnectHost(const FenixCloud::CloudConfig& cfg) {
     ZeroMemory(&addr, sizeof(addr));
     addr.sin_family = AF_INET;
     addr.sin_port = htons(static_cast<u_short>(cfg.port));
-    addr.sin_addr.s_addr = inet_addr(cfg.host.c_str());
+    addr.sin_addr = resolved;
 
-    if (addr.sin_addr.s_addr == INADDR_NONE ||
-        connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR) {
+    if (connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR) {
         closesocket(s);
         return INVALID_SOCKET;
     }
@@ -66,17 +89,54 @@ static bool ReadHttpHeader(SOCKET s, int& statusCode, uint64_t& contentLength, s
     return true;
 }
 
-static bool VerifyXex2Magic(const std::string& path, uint64_t expectedSize) {
+static uint32_t ComputeFileCrc32(FILE* f) {
+    uint32_t crc = 0xFFFFFFFFu;
+    unsigned char buf[16384];
+    std::fseek(f, 0, SEEK_SET);
+    std::size_t n;
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
+        for (std::size_t i = 0; i < n; ++i) {
+            crc ^= static_cast<uint32_t>(buf[i]);
+            for (int b = 0; b < 8; ++b) {
+                crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
+            }
+        }
+    }
+    return ~crc;
+}
+
+static bool VerifyXex2Magic(const std::string& path, uint64_t expectedSize, const std::string& expectedCrc32) {
     FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) return false;
     char magic[4] = {0, 0, 0, 0};
     std::size_t r = std::fread(magic, 1, 4, f);
     std::fseek(f, 0, SEEK_END);
     long fileSize = std::ftell(f);
-    std::fclose(f);
 
-    if (r != 4 || std::memcmp(magic, "XEX2", 4) != 0) return false;
-    if (expectedSize > 0 && static_cast<uint64_t>(fileSize) != expectedSize) return false;
+    if (r != 4 || std::memcmp(magic, "XEX2", 4) != 0) {
+        std::fclose(f);
+        return false;
+    }
+    if (expectedSize > 0 && static_cast<uint64_t>(fileSize) != expectedSize) {
+        std::fclose(f);
+        return false;
+    }
+    if (!expectedCrc32.empty()) {
+        uint32_t actualCrc = ComputeFileCrc32(f);
+        char hexBuf[16];
+        F3NIX_SNPRINTF(hexBuf, sizeof(hexBuf), "%08X", static_cast<unsigned int>(actualCrc));
+        std::string expectedUpper = expectedCrc32;
+        for (std::size_t i = 0; i < expectedUpper.size(); ++i) {
+            if (expectedUpper[i] >= 'a' && expectedUpper[i] <= 'f') {
+                expectedUpper[i] = static_cast<char>(expectedUpper[i] - 'a' + 'A');
+            }
+        }
+        if (expectedUpper != hexBuf) {
+            std::fclose(f);
+            return false;
+        }
+    }
+    std::fclose(f);
     return true;
 }
 #endif
@@ -120,6 +180,7 @@ bool CheckForUpdate(const FenixCloud::CloudConfig& cfg, UpdateInfo& outInfo) {
         std::string val = line.substr(eq + 1);
         if (key == "version") outInfo.version = val;
         else if (key == "size") outInfo.sizeBytes = F3NIX_STRTOULL(val.c_str(), NULL, 10);
+        else if (key == "crc32") outInfo.crc32 = val;
         else if (key == "notes") outInfo.notes = val;
     }
 
@@ -181,7 +242,7 @@ bool DownloadAndInstall(const FenixCloud::CloudConfig& cfg, const UpdateInfo& in
     std::fclose(out);
     closesocket(s);
 
-    if (!VerifyXex2Magic(xexNew, info.sizeBytes)) {
+    if (!VerifyXex2Magic(xexNew, info.sizeBytes, info.crc32)) {
         DeleteFileA(xexNew.c_str());
         return false;
     }

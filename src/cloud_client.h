@@ -29,6 +29,7 @@ class Client {
 public:
     explicit Client(const CloudConfig& cfg);
     bool Ping() const;
+    bool FetchText(const std::string& endpoint, std::string& outBody) const;
     std::vector<RemoteEntry> ListFolder(const std::string& remotePath) const;
     bool DownloadFile(const std::string& remotePath, const std::string& localPath, ProgressCallback cb = 0) const;
     bool UploadFile(const std::string& localPath, const std::string& remotePath) const;

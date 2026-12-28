@@ -14,8 +14,31 @@ namespace FenixCloud {
 Client::Client(const CloudConfig& cfg) : m_cfg(cfg) {}
 
 #ifdef _XBOX
+static bool ResolveBridgeAddr(const std::string& host, in_addr& outAddr) {
+    unsigned long ip = inet_addr(host.c_str());
+    if (ip != INADDR_NONE) {
+        outAddr.s_addr = ip;
+        return true;
+    }
+    XNDNS* pDns = NULL;
+    if (XNetDnsLookup(host.c_str(), NULL, &pDns) != 0 || !pDns) {
+        return false;
+    }
+    for (int i = 0; i < 60 && pDns->iStatus == WSAEINPROGRESS; ++i) {
+        Sleep(50);
+    }
+    bool ok = (pDns->iStatus == 0 && pDns->cina > 0);
+    if (ok) {
+        outAddr = pDns->aina[0];
+    }
+    XNetDnsRelease(pDns);
+    return ok;
+}
+
 static SOCKET ConnectToBridge(const CloudConfig& cfg) {
     if (!cfg.enabled || cfg.host.empty()) return INVALID_SOCKET;
+    in_addr resolved;
+    if (!ResolveBridgeAddr(cfg.host, resolved)) return INVALID_SOCKET;
 
     SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == INVALID_SOCKET) return INVALID_SOCKET;
@@ -24,7 +47,7 @@ static SOCKET ConnectToBridge(const CloudConfig& cfg) {
     ZeroMemory(&addr, sizeof(addr));
     addr.sin_family = AF_INET;
     addr.sin_port = htons(static_cast<u_short>(cfg.port));
-    addr.sin_addr.s_addr = inet_addr(cfg.host.c_str());
+    addr.sin_addr = resolved;
 
     if (connect(s, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR) {
         closesocket(s);
@@ -80,6 +103,38 @@ bool Client::Ping() const {
     return ok;
 #else
     return m_cfg.enabled && !m_cfg.host.empty();
+#endif
+}
+
+bool Client::FetchText(const std::string& endpoint, std::string& outBody) const {
+    outBody.clear();
+#ifdef _XBOX
+    SOCKET s = ConnectToBridge(m_cfg);
+    if (s == INVALID_SOCKET) return false;
+
+    std::string req = "GET " + endpoint + " HTTP/1.1\r\nHost: " + m_cfg.host + "\r\n" +
+                      BuildAuthHeader(m_cfg) + "Connection: close\r\n\r\n";
+    send(s, req.c_str(), static_cast<int>(req.size()), 0);
+
+    std::string headers;
+    std::vector<char> leftover;
+    if (!ReadHttpHeaders(s, headers, leftover)) {
+        closesocket(s);
+        return false;
+    }
+
+    outBody.assign(leftover.begin(), leftover.end());
+    char buf[4096];
+    int n;
+    while ((n = recv(s, buf, sizeof(buf), 0)) > 0) {
+        outBody.append(buf, static_cast<size_t>(n));
+        if (outBody.size() > 262144) break;
+    }
+    closesocket(s);
+    return true;
+#else
+    (void)endpoint;
+    return false;
 #endif
 }
 

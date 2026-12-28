@@ -2,6 +2,7 @@
 
 #include "f3nix_compat.h"
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -15,7 +16,7 @@ class TextureCache {
 public:
     TextureCache()
 #ifdef _XBOX
-        : m_device(NULL)
+        : m_device(NULL), m_tick(0)
 #endif
     {}
 
@@ -30,8 +31,18 @@ public:
 
 private:
 #ifdef _XBOX
+    struct CacheEntry {
+        IDirect3DTexture9* tex;
+        unsigned int lastUsed;
+        CacheEntry() : tex(NULL), lastUsed(0) {}
+    };
+
+    void EvictLruIfNeeded();
+
     IDirect3DDevice9* m_device;
-    std::map<std::string, IDirect3DTexture9*> m_cache;
+    unsigned int m_tick;
+    std::map<std::string, CacheEntry> m_cache;
+    std::set<std::string> m_failedPaths;
 #endif
 };
 

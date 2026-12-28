@@ -27,7 +27,7 @@ struct Settings {
         : fanSpeedPercent(0), lastCategory(0), showTempsInHud(true), language("en"),
           ftpEnabled(true), ftpPort(21), ftpUser("fenix"), ftpPassword("fenix"),
           webApiEnabled(true), webApiPort(9999),
-          cloudEnabled(false), cloudPort(8080) {}
+          cloudEnabled(true), cloudHost("api.f3nix.cloud"), cloudPort(80) {}
 };
 
 Settings Load(const std::string& path = "Hdd1:\\F3NIX\\fenix.ini");

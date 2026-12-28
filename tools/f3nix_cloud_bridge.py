@@ -35,9 +35,28 @@ PUBLIC_DOWNLOAD_DIRS = ("store", "covers")
 _AUTH_LOCK = threading.Lock()
 _AUTH_FAILURES: dict[str, list[float]] = {}
 _AUTH_BANS: dict[str, float] = {}
+_RATE_HITS: dict[str, list[float]] = {}
+_UPSTREAM_HITS: dict[str, list[float]] = {}
 MAX_AUTH_FAILURES = 10
 AUTH_WINDOW_SECONDS = 600
 AUTH_BAN_SECONDS = 900
+MAX_REQ_PER_MIN = 90
+MAX_UPSTREAM_PER_MIN = 20
+MAX_CACHED_COVERS = 5000
+
+
+def _allow_rate(bucket: dict[str, list[float]], client_ip: str, limit: int, window: float = 60.0) -> bool:
+    if client_ip in ("127.0.0.1", "::1", ""):
+        return True
+    now = time.monotonic()
+    with _AUTH_LOCK:
+        hits = [t for t in bucket.get(client_ip, []) if now - t < window]
+        if len(hits) >= limit:
+            bucket[client_ip] = hits
+            return False
+        hits.append(now)
+        bucket[client_ip] = hits
+        return True
 
 
 def _file_crc32_hex(path: Path) -> str:
@@ -102,6 +121,9 @@ def fetch_cover_from_xboxunity(title_id: str, dest: Path) -> bool:
     """Downloads an Xbox 360 cover from XboxUnity and caches it at dest."""
     tid = title_id.upper()
     try:
+        covers_dir = dest.parent
+        if covers_dir.is_dir() and sum(1 for _ in covers_dir.glob("*.jpg")) >= MAX_CACHED_COVERS:
+            return False
         info_url = f"https://xboxunity.net/Resources/Lib/CoverInfo.php?titleid={tid}"
         req = urllib.request.Request(info_url, headers={"User-Agent": "F3NIX-CoverCache/1.0"})
         with urllib.request.urlopen(req, timeout=8) as resp:
@@ -236,10 +258,26 @@ def resolve_safe(rel_path: str) -> Path | None:
 
 
 class CloudBridgeHandler(BaseHTTPRequestHandler):
+    def _client_ip(self) -> str:
+        xff = self.headers.get("X-Forwarded-For", "").strip()
+        if xff:
+            return xff.split(",")[0].strip()
+        return self.client_address[0] if self.client_address else ""
+
+    def _check_rate_limit(self) -> bool:
+        ip = self._client_ip()
+        if not _allow_rate(_RATE_HITS, ip, MAX_REQ_PER_MIN, 60.0):
+            self.send_response(429)
+            self.send_header("Retry-After", "60")
+            self.end_headers()
+            self.wfile.write(b"Rate limit exceeded\n")
+            return False
+        return True
+
     def _check_auth(self) -> bool:
         if not AUTH_TOKEN:
             return True
-        client_ip = self.client_address[0] if self.client_address else ""
+        client_ip = self._client_ip()
         is_local = client_ip in ("127.0.0.1", "::1")
         now = time.monotonic()
 
@@ -292,6 +330,9 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self):
+        if not self._check_rate_limit():
+            return
+
         parsed = urllib.parse.urlparse(self.path)
         params = urllib.parse.parse_qs(parsed.query)
         rel = params.get("path", [""])[0]
@@ -314,6 +355,11 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             dest = (ROOT_DIR / "Metadata" / f"{tid.upper()}.txt").resolve()
+            if not dest.is_file() and not _allow_rate(_UPSTREAM_HITS, self._client_ip(), MAX_UPSTREAM_PER_MIN, 60.0):
+                self.send_response(429)
+                self.send_header("Retry-After", "60")
+                self.end_headers()
+                return
             text = fetch_metadata_from_xboxunity(tid, dest)
             if not text:
                 self.send_response(404)
@@ -434,7 +480,7 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
                     rel_parts = target.relative_to(ROOT_DIR).parts
                     if len(rel_parts) == 2 and rel_parts[0].lower() == "covers":
                         m = re.fullmatch(r"([0-9A-Fa-f]{8})\.jpg", rel_parts[1])
-                        if m:
+                        if m and _allow_rate(_UPSTREAM_HITS, self._client_ip(), MAX_UPSTREAM_PER_MIN, 60.0):
                             fetch_cover_from_xboxunity(m.group(1), target)
                 except ValueError:
                     pass
@@ -460,6 +506,8 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if not self._check_rate_limit():
+            return
         if not self._check_auth():
             return
 

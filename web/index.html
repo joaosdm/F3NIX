@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F3NIX</title>
+  <meta name="description" content="F3NIX é a alternativa moderna ao Aurora para Xbox 360 desbloqueado: dashboard completa, jogos de nova geração, nuvem e loja 1-clique." />
+  <meta property="og:title" content="F3NIX" />
+  <meta property="og:description" content="Nova geração, jogos na nuvem e interface moderna no seu Xbox 360." />
+  <meta property="og:image" content="https://f3nix.cloud/assets/preview_f3nix_orbita.png" />
+  <meta property="og:url" content="https://f3nix.cloud/" />
+  <meta name="theme-color" content="#060911" />
+
+  <link rel="icon" type="image/png" href="assets/f3nix_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="assets/f3nix_wordmark.png" alt="F3NIX" />
+      </a>
+
+      <ul class="nav-links">
+        <li><a href="#nextgen" data-i18n="nav_nextgen">Nova Geração</a></li>
+        <li><a href="#experience" data-i18n="nav_exp">Experiência</a></li>
+        <li><a href="#start" data-i18n="nav_start">Como Começar</a></li>
+        <li><a href="#faq" data-i18n="nav_faq">Dúvidas</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Idioma">
+          <button class="lang-btn active" data-lang="pt" type="button">PT</button>
+          <button class="lang-btn" data-lang="en" type="button">EN</button>
+        </div>
+        <a class="btn btn-outline btn-sm" href="https://github.com/joaosdm/F3NIX" target="_blank" rel="noopener noreferrer">
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Full-Bleed Cinematic Hero -->
+    <section id="hero" class="hero">
+      <div class="hero-backdrop" aria-hidden="true">
+        <video class="hero-media-video" autoplay muted loop playsinline preload="metadata" poster="assets/preview_f3nix_orbita.png">
+          <source src="assets/hero_bg.mp4" type="video/mp4" />
+        </video>
+        <img id="hero-media-img" class="hero-media-img" src="assets/preview_f3nix_orbita.png" alt="" />
+        <div class="hero-scrim"></div>
+      </div>
+
+      <div class="container">
+        <div class="hero-content">
+          <div class="hero-kicker" id="hero-kicker" data-i18n="hero_kicker">A ALTERNATIVA MODERNA AO AURORA • XBOX 360</div>
+          <h1 id="hero-title">
+            <span data-i18n="h1_a">O Novo Sistema</span><br />
+            <span class="text-accent" data-i18n="h1_b">do seu Xbox 360.</span>
+          </h1>
+          <p class="hero-lead" id="hero-lead" data-i18n="hero_lead">
+            Muito mais que um menu: o F3NIX é uma alternativa completa ao Aurora para Xbox 360 desbloqueado — unindo dashboard moderna, jogos na nuvem, loja de emuladores e acesso a títulos de nova geração (GeForce NOW, Steam, Epic e xCloud).
+          </p>
+          <div class="hero-actions">
+            <a href="#start" class="btn btn-primary" data-i18n="cta_start">Começar Agora</a>
+            <a href="#nextgen" class="btn btn-outline" data-i18n="cta_explore">Explorar Jogos &amp; Recursos</a>
+          </div>
+        </div>
+
+        <!-- PlayStation-style Hero Thumbnail Rail -->
+        <div class="hero-rail-wrap">
+          <div class="hero-rail" role="tablist">
+            <button class="rail-card active" data-slide="video" type="button">
+              <img src="assets/preview_f3nix_orbita.png" alt="Nova Geração no 360" />
+              <span class="rail-label" data-i18n="rail_1">Nova Geração</span>
+            </button>
+            <button class="rail-card" data-slide="dashboard" type="button">
+              <img src="assets/preview_fenix_layout.png" alt="Menu Liquid Glass" />
+              <span class="rail-label" data-i18n="rail_2">Menu Moderno</span>
+            </button>
+            <button class="rail-card" data-slide="stream" type="button">
+              <img src="assets/preview_f3nix_stream_play.png" alt="Stream Play 60 FPS" />
+              <span class="rail-label" data-i18n="rail_3">GeForce &amp; Steam</span>
+            </button>
+            <button class="rail-card" data-slide="cloud" type="button">
+              <img src="assets/preview_f3nix_cloud.png" alt="F3NIX Cloud" />
+              <span class="rail-label" data-i18n="rail_4">Jogos na Nuvem</span>
+            </button>
+            <button class="rail-card" data-slide="store" type="button">
+              <img src="assets/preview_f3nix_store.png" alt="Loja de Emuladores" />
+              <span class="rail-label" data-i18n="rail_5">Loja 1-Clique</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Platform Strip -->
+    <div class="platform-strip">
+      <div class="container">
+        <div class="platform-list">
+          <span><strong>GeForce NOW</strong></span>
+          <span><strong>Steam</strong></span>
+          <span><strong>Epic Games</strong></span>
+          <span><strong>Xbox Cloud (Orbita)</strong></span>
+          <span><strong>Google Drive Cloud</strong></span>
+          <span><strong>RetroArch • PS1 • SNES • N64</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Xbox-Style Asymmetric Visual Mosaic -->
+    <section id="nextgen" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="ng_eyebrow">Veja o que seu 360 pode fazer</span>
+          <h2 data-i18n="ng_title">Jogos atuais, biblioteca de PC e nuvem em um só lugar.</h2>
+          <p data-i18n="ng_sub">Esqueça menus antigos e complicados. Escolha o jogo, aperte A e divirta-se na tela grande.</p>
+        </div>
+
+        <div class="mosaic">
+          <!-- Big Hero Tile 1 -->
+          <article class="tile col-7">
+            <img class="tile-bg" src="assets/epic_gamepass.jpg" alt="Epic Games e Game Pass no Xbox 360" loading="lazy" />
+            <div class="tile-overlay"></div>
+            <div class="tile-content">
+              <span class="tile-tag">60 FPS • Nova Geração</span>
+              <h3 data-i18n="m1_t">Epic Games, Game Pass &amp; Orbita (xCloud)</h3>
+              <p data-i18n="m1_d">Jogue Forza Horizon, Call of Duty, EA FC, Assassin's Creed e Fortnite direto no seu Xbox 360 com integração em 1 clique.</p>
+            </div>
+          </article>
+
+          <!-- Side Tile 2 -->
+          <article class="tile col-5">
+            <img class="tile-bg" src="assets/geforce_now.png" alt="NVIDIA GeForce NOW no Xbox 360" loading="lazy" />
+            <div class="tile-overlay"></div>
+            <div class="tile-content">
+              <span class="tile-tag cyan">Cloud Gaming</span>
+              <h3 data-i18n="m2_t">NVIDIA GeForce NOW</h3>
+              <p data-i18n="m2_d">Gráficos de PC gamer no máximo rodando liso na sua TV usando o controle do Xbox 360.</p>
+            </div>
+          </article>
+
+          <!-- Tile 3 -->
+          <article class="tile col-4">
+            <img class="tile-bg" src="assets/steam.jpg" alt="Steam no Xbox 360" loading="lazy" />
+            <div class="tile-overlay"></div>
+            <div class="tile-content">
+              <span class="tile-tag cyan">PC na Sala</span>
+              <h3 data-i18n="m3_t">Sua Biblioteca da Steam</h3>
+              <p data-i18n="m3_d">Traga seus jogos da Steam para o sofá sem precisar comprar outro console.</p>
+            </div>
+          </article>
+
+          <!-- Tile 4 -->
+          <article class="tile col-4">
+            <img class="tile-bg" src="assets/preview_f3nix_cloud.png" alt="F3NIX Cloud" loading="lazy" />
+            <div class="tile-overlay"></div>
+            <div class="tile-content">
+              <span class="tile-tag">Nuvem Integrada</span>
+              <h3 data-i18n="m4_t">F3NIX Cloud &amp; Saves</h3>
+              <p data-i18n="m4_d">Baixe jogos e ROMs direto da sua nuvem para o HD do 360 e mantenha seus saves protegidos.</p>
+            </div>
+          </article>
+
+          <!-- Tile 5 -->
+          <article class="tile col-4">
+            <img class="tile-bg" src="assets/preview_f3nix_store.png" alt="Loja F3NIX — Emuladores, Mods e Traduções" loading="lazy" />
+            <div class="tile-overlay"></div>
+            <div class="tile-content">
+              <span class="tile-tag green">1-Clique no Console</span>
+              <h3 data-i18n="m5_t">Loja de Emuladores, Mods &amp; Traduções</h3>
+              <p data-i18n="m5_d">Instale emuladores, traduções PT-BR e mods diretamente nos seus jogos pelo controle, com backup automático dos arquivos originais.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PlayStation-Style Experience Spotlight -->
+    <section id="experience" class="section" style="background: linear-gradient(180deg, rgba(11,16,29,0) 0%, rgba(11,16,29,0.75) 50%, rgba(11,16,29,0) 100%);">
+      <div class="container">
+        <div class="spotlight">
+          <div class="spotlight-frame">
+            <img src="assets/preview_fenix_layout.png" alt="Interface F3NIX Liquid Glass" loading="lazy" />
+          </div>
+
+          <div>
+            <span class="eyebrow" data-i18n="sp_eyebrow">Alternativa Completa ao Aurora</span>
+            <h2 style="font-family: var(--font-display); font-size: clamp(1.9rem, 3vw, 2.6rem); line-height: 1.12; margin: 0 0 1rem;" data-i18n="sp_title">
+              Um sistema completo de desbloqueio. Não apenas um launcher.
+            </h2>
+            <p style="color: var(--text-soft); margin: 0;" data-i18n="sp_sub">
+              O F3NIX substitui o Aurora como a dashboard principal do seu Xbox 360 — gerenciando seus jogos, saves, emuladores, rede, temperatura e atualizações em um só lugar, com visual de nova geração.
+            </p>
+
+            <div class="spotlight-list">
+              <div class="spot-item">
+                <div class="spot-dot">01</div>
+                <div>
+                  <strong data-i18n="sp1_t">Capas em Tela Cheia, Zero Poluição</strong>
+                  <span data-i18n="sp1_d">Seus jogos aparecem organizados com arte bonita, sem códigos estranhos nem pastas confusas.</span>
+                </div>
+              </div>
+              <div class="spot-item">
+                <div class="spot-dot">02</div>
+                <div>
+                  <strong data-i18n="sp2_t">Apague Jogos e Atualize pelo Controle</strong>
+                  <span data-i18n="sp2_d">Libere espaço no HD direto pelo menu e receba novidades do F3NIX automaticamente.</span>
+                </div>
+              </div>
+              <div class="spot-item">
+                <div class="spot-dot">03</div>
+                <div>
+                  <strong data-i18n="sp3_t">Console Sempre Frio e Protegido</strong>
+                  <span data-i18n="sp3_d">Veja a temperatura na tela, ajuste o cooler e mantenha o Xbox 360 seguro em rede local.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Simple 3-Step Start -->
+    <section id="start" class="section">
+      <div class="container">
+        <div class="section-head center">
+          <span class="eyebrow" data-i18n="st_eyebrow">Comece em Minutos</span>
+          <h2 data-i18n="st_title">3 passos simples para transformar seu Xbox 360</h2>
+          <p data-i18n="st_sub">Compatível com ABadAvatar + XeUnshackle, RGH e JTAG. Gratuito e 100% open-source.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num">01</div>
+            <h3 data-i18n="st1_t">Baixe o F3NIX</h3>
+            <p data-i18n="st1_d">Pegue a versão mais recente gratuitamente no nosso GitHub oficial, com instalador para Windows e Linux.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">02</div>
+            <h3 data-i18n="st2_t">Coloque no Pendrive ou Rede</h3>
+            <p data-i18n="st2_d">Use o instalador Plug &amp; Play no USB ou envie direto para o seu Xbox 360 pelo Wi-Fi / cabo de rede.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">03</div>
+            <h3 data-i18n="st3_t">Ligue e Jogue</h3>
+            <p data-i18n="st3_d">Abra o F3NIX no console: seus jogos, emuladores, nuvem e streaming já ficam prontos na tela inicial.</p>
+          </div>
+        </div>
+
+        <details class="dev-drawer">
+          <summary data-i18n="dev_summary">Ver comandos de instalação avançada (USB / FTP / launch.ini) ▾</summary>
+          <pre><code># 1) Instalador USB Plug &amp; Play (Windows &amp; Linux)
+python3 tools/f3nix_installer.py --target /media/usb
+
+# 2) Envio direto para o Xbox 360 via rede (FTP)
+FENIX_XBOX_IP=192.168.1.100 FENIX_FTP_USER=fenix FENIX_FTP_PASS=sua_senha python3 tools/deploy_ftp.py
+
+# 3) Opcional: definir como menu padrão no Hdd1:\launch.ini
+Default = Hdd:\Fenix\Fenix.xex</code></pre>
+        </details>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section">
+      <div class="container">
+        <div class="section-head center">
+          <span class="eyebrow">FAQ</span>
+          <h2 data-i18n="faq_title">Dúvidas Frequentes</h2>
+        </div>
+
+        <div class="faq-grid">
+          <details class="faq-item" open>
+            <summary data-i18n="q1_t">Quais Xbox 360 são compatíveis?</summary>
+            <p data-i18n="q1_a">Funciona em consoles com ABadAvatar + XeUnshackle, RGH e JTAG, rodando em 720p a 60 FPS.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q2_t">Dá mesmo para jogar games novos no 360?</summary>
+            <p data-i18n="q2_a">Sim! Com o Stream Play (GeForce NOW, Steam, Epic) e a integração em 1 clique com o Orbita (xCloud), você joga títulos atuais a 60 FPS na sua TV.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q3_t">Preciso de PC ligado o tempo todo?</summary>
+            <p data-i18n="q3_a">Não! Jogos do 360, emuladores, loja 1-clique e menu funcionam 100% direto no console. Só o streaming de PC usa seu computador na rede.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q4_t">É seguro e gratuito?</summary>
+            <p data-i18n="q4_a">Sim, 100% gratuito e open-source (licença MIT). Recomendamos sempre uso offline/LAN local e manter o liveblock ativado no launch.ini.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-top">
+        <div style="display:flex;align-items:center;gap:0.75rem;">
+          <img src="assets/f3nix_wordmark.png" alt="F3NIX" style="height:22px;" />
+          <span>• f3nix.cloud</span>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/joaosdm/F3NIX" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/joaosdm/F3NIX/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="#nextgen" data-i18n="nav_nextgen">Nova Geração</a>
+          <a href="#start" data-i18n="nav_start">Como Começar</a>
+        </div>
+      </div>
+      <p class="footer-note" data-i18n="footer_note">
+        F3NIX é um projeto comunitário open-source (MIT) sem afiliação com Microsoft, Xbox, Sony, NVIDIA, Valve ou Orbita. Marcas citadas pertencem aos seus respectivos proprietários. Use sempre em rede local/offline e respeite as diretrizes de segurança do console.
+      </p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

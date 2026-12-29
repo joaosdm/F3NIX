@@ -121,28 +121,95 @@ def draw_xbox_button(base: Image.Image, cx: int, cy: int, r: int, letter: str, f
     base.alpha_composite(layer)
 
 
-def main():
-    # Fundo atmosférico profundo (simulando wallpaper de jogo à direita)
-    img = Image.new("RGBA", (W, H), (7, 10, 18, 255))
-    bg = ImageDraw.Draw(img)
-    for y in range(H):
-        t = y / H
-        bg.line([(0, y), (W, y)], fill=(int(14 + 22 * (1 - t)), int(18 + 20 * (1 - t)), int(34 + 44 * (1 - t)), 255))
+def draw_cover_card(base: Image.Image, box, radius: int, cover_path: Path, focused: bool = False):
+    x0, y0, x1, y1 = box
+    cw, ch = x1 - x0, y1 - y0
+    elev = 14 if focused else 6
 
-    # Ponto focal iluminado à direita (como a arte do jogo no PS5)
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse([560, 40, 1260, 620], fill=(82, 130, 235, 115))
-    gd.ellipse([760, 150, 1180, 520], fill=(245, 115, 58, 95))
-    glow = glow.filter(ImageFilter.GaussianBlur(85))
-    img.alpha_composite(glow)
+    shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        [x0 + 1, y0 + elev, x1 - 1, y1 + elev],
+        radius=radius,
+        fill=(0, 0, 0, 165 if focused else 105),
+    )
+    shadow = shadow.filter(ImageFilter.GaussianBlur(14 if focused else 7))
+    base.alpha_composite(shadow)
+
+    # Full XboxUnity covers are back+spine+front wraps (~2.1:1); front box art is on the right ~47%
+    raw = Image.open(cover_path).convert("RGBA")
+    rw, rh = raw.size
+    if rw > rh * 1.4:
+        raw = raw.crop((int(rw * 0.53), 0, rw, rh))
+    # Center-crop to square/target aspect
+    rw, rh = raw.size
+    target_ratio = cw / ch
+    if rw / rh > target_ratio:
+        nw = int(rh * target_ratio)
+        left = (rw - nw) // 2
+        raw = raw.crop((left, 0, left + nw, rh))
+    else:
+        nh = int(rw / target_ratio)
+        raw = raw.crop((0, 0, rw, nh))
+    art = raw.resize((cw, ch), Image.Resampling.LANCZOS)
+
+    mask = Image.new("L", (cw, ch), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, cw - 1, ch - 1], radius=radius, fill=255)
+    card_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    card_layer.paste(art, (x0, y0), mask)
+
+    ImageDraw.Draw(card_layer).rounded_rectangle(
+        [x0, y0, x1 - 1, y1 - 1],
+        radius=radius,
+        outline=(255, 255, 255, 45),
+        width=1,
+    )
+    base.alpha_composite(card_layer)
+
+    if focused:
+        ring = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gap = 4
+        ImageDraw.Draw(ring).rounded_rectangle(
+            [x0 - gap, y0 - gap, x1 + gap - 1, y1 + gap - 1],
+            radius=radius + gap,
+            outline=(255, 255, 255, 240),
+            width=2,
+        )
+        base.alpha_composite(ring)
+
+
+def main():
+    cover_dir = ROOT / "tools" / ".cover_cache"
+    cover_files = sorted(cover_dir.glob("*.jpg")) if cover_dir.exists() else []
+    halo_cover = cover_dir / "4D53085B.jpg"
+    if halo_cover.exists() and halo_cover in cover_files:
+        cover_files.remove(halo_cover)
+        cover_files.insert(0, halo_cover)
+
+    # Fundo atmosférico com a arte real do jogo em destaque (estilo PS5 / Xbox Series X)
+    img = Image.new("RGBA", (W, H), (7, 10, 18, 255))
+    if cover_files:
+        hero_art = Image.open(cover_files[0]).convert("RGBA")
+        rw, rh = hero_art.size
+        if rw > rh * 1.4:
+            hero_art = hero_art.crop((int(rw * 0.53), 0, rw, rh))
+        scale_h = int(W * (hero_art.height / hero_art.width))
+        hero_bg = hero_art.resize((W, max(H, scale_h)), Image.Resampling.LANCZOS)
+        hero_bg = hero_bg.crop((0, 0, W, H)).filter(ImageFilter.GaussianBlur(2))
+        img.alpha_composite(hero_bg)
+    else:
+        bg = ImageDraw.Draw(img)
+        for y in range(H):
+            t = y / H
+            bg.line([(0, y), (W, y)], fill=(int(14 + 22 * (1 - t)), int(18 + 20 * (1 - t)), int(34 + 44 * (1 - t)), 255))
 
     # Vinheta direcional esquerda -> direita + inferior (ancora o Hero com leitura perfeita)
     x_vig = np.linspace(1.0, 0.0, W, dtype=np.float32)[None, :, None]
-    vig_l = np.zeros((H, W, 4), dtype=np.uint8)
-    vig_l[:, :, 0:3] = [6, 8, 14]
-    vig_l[:, :, 3] = np.clip((x_vig[:, :, 0] ** 1.8) * 195, 0, 255).astype(np.uint8)
-    img.alpha_composite(Image.fromarray(vig_l, "RGBA"))
+    y_vig = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None, None]
+    vig = np.zeros((H, W, 4), dtype=np.uint8)
+    vig[:, :, 0:3] = [6, 9, 17]
+    alpha = np.clip((x_vig[:, :, 0] ** 1.35) * 235 + (y_vig[:, :, 0] ** 2.2) * 190, 55, 245)
+    vig[:, :, 3] = alpha.astype(np.uint8)
+    img.alpha_composite(Image.fromarray(vig, "RGBA"))
 
     # 1. Minimalist PS5-inspired top bar: F3NIX wordmark + Games & Emulators + live thermals & clock
     f_tab_b = load_font(22, bold=True)
@@ -151,12 +218,12 @@ def main():
     f_temp = load_font(15, bold=False)
     wm_w = paste_wordmark(img, 56, 26, 26)
     draw_text_soft(img, (56 + wm_w + 34, 26), "Games", f_tab_b)
-    draw_text_soft(img, (56 + wm_w + 134, 26), "Emulators", f_tab, fill=(220, 228, 240, 145))
+    draw_text_soft(img, (56 + wm_w + 134, 26), "Emulators", f_tab, fill=(220, 228, 240, 165))
 
-    draw_text_soft(img, (935, 32), "CPU 68°C  •  GPU 61°C", f_temp, fill=(215, 225, 240, 165))
-    draw_text_soft(img, (1152, 27), "18:42", f_clock, fill=(245, 248, 255, 230))
+    draw_text_soft(img, (935, 32), "CPU 68°C  •  GPU 61°C", f_temp, fill=(215, 225, 240, 185))
+    draw_text_soft(img, (1152, 27), "18:42", f_clock, fill=(245, 248, 255, 240))
 
-    # 2. Fileira Superior de Ícones 1:1 (apenas Jogos)
+    # 2. Fileira Superior de Ícones 1:1 com CAPAS REAIS dos jogos
     top_games = [
         ("HALO", (55, 130, 220)),
         ("FORZA", (200, 65, 80)),
@@ -177,10 +244,13 @@ def main():
         size = 120 if focused else 84
         y = 84
         rad = 20 if focused else 15
-        draw_liquid_glass_card(img, [cur_x, y, cur_x + size, y + size], radius=rad, tint_rgb=col, focused=focused)
-        draw_text_soft(img, (cur_x + 12, y + size - 26), label, f_tile, fill=(245, 248, 255, 235))
+        if i < len(cover_files):
+            draw_cover_card(img, [cur_x, y, cur_x + size, y + size], radius=rad, cover_path=cover_files[i], focused=focused)
+        else:
+            draw_liquid_glass_card(img, [cur_x, y, cur_x + size, y + size], radius=rad, tint_rgb=col, focused=focused)
+            draw_text_soft(img, (cur_x + 12, y + size - 26), label, f_tile, fill=(245, 248, 255, 235))
         if focused:
-            draw_text_soft(img, (cur_x + size + 18, y + size - 24), "Halo: Reach", f_sub, fill=(235, 242, 255, 185))
+            draw_text_soft(img, (cur_x + size + 18, y + size - 24), "Halo: Reach", f_sub, fill=(235, 242, 255, 210))
         cur_x += size + 16
 
     # 3. Hero limpo à esquerda (sem Title ID ou caminho)

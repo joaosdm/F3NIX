@@ -1,0 +1,788 @@
+/* ==========================================================================
+   F3NIX — AAA Console Flagship Stylesheet
+   Inspired by PlayStation.com × Xbox.com | F3NIX Liquid Glass Palette
+   ========================================================================== */
+
+:root {
+  --bg-base: #060911;
+  --bg-surface: #0b101d;
+  --bg-card: #0f1626;
+  --glass-bg: rgba(15, 23, 42, 0.58);
+  --glass-border: rgba(148, 163, 184, 0.18);
+  --glass-border-hi: rgba(255, 255, 255, 0.38);
+
+  --fenix: #ff6b2b;
+  --fenix-hi: #ff9a44;
+  --cyan: #38bdf8;
+  --green: #4ade80;
+
+  --text: #f8fafc;
+  --text-soft: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--bg-base);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-base);
+  color: var(--text);
+  overflow-x: hidden;
+  line-height: 1.55;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.container {
+  width: min(1280px, calc(100% - 3rem));
+  margin: 0 auto;
+}
+
+/* ==========================================================================
+   Navbar — Sleek, Minimal Console Bar
+   ========================================================================== */
+.navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: rgba(6, 9, 17, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 68px;
+  gap: 1.5rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand img {
+  height: 28px;
+  width: auto;
+  filter: drop-shadow(0 0 12px rgba(255, 107, 43, 0.4));
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-links a {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-soft);
+  transition: color 0.2s ease;
+}
+
+.nav-links a:hover {
+  color: var(--text);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lang-toggle {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+}
+
+.lang-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.28rem 0.6rem;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lang-btn.active {
+  background: linear-gradient(135deg, var(--fenix), var(--fenix-hi));
+  color: #060911;
+}
+
+/* Buttons — PlayStation / Xbox Pill Style */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.7rem;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--fenix), var(--fenix-hi));
+  color: #060911;
+  box-shadow: 0 10px 30px rgba(255, 107, 43, 0.38);
+}
+
+.btn-primary:hover {
+  box-shadow: 0 14px 36px rgba(255, 107, 43, 0.55);
+}
+
+.btn-outline {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: var(--text);
+  backdrop-filter: blur(10px);
+}
+
+.btn-outline:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: #ffffff;
+}
+
+.btn-sm {
+  padding: 0.48rem 1.05rem;
+  font-size: 0.84rem;
+}
+
+/* ==========================================================================
+   Full-Bleed Cinematic Hero (PlayStation.com × Xbox.com style)
+   ========================================================================== */
+.hero {
+  position: relative;
+  min-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 7.5rem 0 2.5rem;
+  overflow: hidden;
+}
+
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #04070e;
+}
+
+.hero-media-video,
+.hero-media-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.45s ease, transform 0.8s ease;
+}
+
+.hero-media-video {
+  opacity: 0.58;
+}
+
+.hero-media-img {
+  opacity: 0;
+}
+
+.hero.mode-image .hero-media-video {
+  opacity: 0;
+}
+
+.hero.mode-image .hero-media-img {
+  opacity: 0.72;
+}
+
+.hero-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, rgba(6, 9, 17, 0.94) 0%, rgba(6, 9, 17, 0.72) 45%, rgba(6, 9, 17, 0.2) 100%),
+    linear-gradient(180deg, rgba(6, 9, 17, 0.55) 0%, rgba(6, 9, 17, 0.08) 42%, #060911 100%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 680px;
+  margin-bottom: 3rem;
+}
+
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: 1rem;
+}
+
+.hero-kicker::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fenix);
+  box-shadow: 0 0 12px var(--fenix);
+}
+
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 5.4vw, 4.4rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  margin: 0 0 1.2rem;
+}
+
+.text-accent {
+  background: linear-gradient(135deg, var(--fenix) 0%, var(--fenix-hi) 50%, var(--cyan) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-lead {
+  font-size: clamp(1.05rem, 1.45vw, 1.22rem);
+  color: var(--text-soft);
+  margin: 0 0 2rem;
+  max-width: 600px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+}
+
+/* PlayStation-style Hero Thumbnail Switcher */
+.hero-rail-wrap {
+  position: relative;
+  z-index: 2;
+}
+
+.hero-rail {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.9rem;
+}
+
+.rail-card {
+  position: relative;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  background: #0b1120;
+  cursor: pointer;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.rail-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.72;
+  transition: opacity 0.25s ease, transform 0.35s ease;
+}
+
+.rail-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.rail-card:hover img {
+  opacity: 1;
+  transform: scale(1.05);
+}
+
+.rail-card.active {
+  border-color: var(--fenix);
+  box-shadow: 0 0 0 3px rgba(255, 107, 43, 0.28), 0 12px 28px rgba(0, 0, 0, 0.6);
+  transform: translateY(-4px);
+}
+
+.rail-card.active img {
+  opacity: 1;
+}
+
+.rail-label {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0.55rem 0.7rem;
+  background: linear-gradient(180deg, transparent, rgba(6, 9, 17, 0.92));
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-media-video { display: none; }
+  .hero-media-img { opacity: 0.65; }
+}
+
+/* ==========================================================================
+   Platform Marquee / Strip
+   ========================================================================== */
+.platform-strip {
+  padding: 1.75rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(11, 16, 29, 0.65);
+}
+
+.platform-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem 2.2rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+
+.platform-list span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.platform-list strong {
+  color: var(--text);
+}
+
+/* ==========================================================================
+   Section Base
+   ========================================================================== */
+.section {
+  padding: 5.5rem 0;
+}
+
+.section-head {
+  max-width: 720px;
+  margin-bottom: 3rem;
+}
+
+.section-head.center {
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+}
+
+.eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fenix-hi);
+  margin-bottom: 0.65rem;
+}
+
+.section-head h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  margin: 0 0 0.85rem;
+}
+
+.section-head p {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--text-soft);
+}
+
+/* ==========================================================================
+   Xbox-Style Asymmetric Visual Mosaic (Full-Bleed Image Tiles)
+   ========================================================================== */
+.mosaic {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 1.15rem;
+}
+
+.tile {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  min-height: 320px;
+  background: var(--bg-card);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.tile:hover {
+  transform: translateY(-4px);
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 36px rgba(56, 189, 248, 0.15);
+}
+
+.tile-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.55s ease;
+}
+
+.tile:hover .tile-bg {
+  transform: scale(1.05);
+}
+
+.tile-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 9, 17, 0.1) 0%, rgba(6, 9, 17, 0.45) 45%, rgba(6, 9, 17, 0.94) 100%);
+}
+
+.tile-content {
+  position: relative;
+  z-index: 2;
+  padding: 1.75rem;
+}
+
+.tile-tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.28rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 107, 43, 0.22);
+  border: 1px solid rgba(255, 107, 43, 0.5);
+  color: #ffd4bd;
+  margin-bottom: 0.75rem;
+}
+
+.tile-tag.cyan {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #bae6fd;
+}
+
+.tile-tag.green {
+  background: rgba(74, 222, 128, 0.18);
+  border-color: rgba(74, 222, 128, 0.48);
+  color: #bbf7d0;
+}
+
+.tile h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2vw, 1.75rem);
+  line-height: 1.15;
+  margin: 0 0 0.5rem;
+}
+
+.tile p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.95rem;
+  max-width: 520px;
+}
+
+.col-7 { grid-column: span 7; min-height: 410px; }
+.col-5 { grid-column: span 5; min-height: 410px; }
+.col-4 { grid-column: span 4; min-height: 340px; }
+.col-6 { grid-column: span 6; min-height: 360px; }
+
+/* ==========================================================================
+   PlayStation-Style Spotlight (Dashboard & Experience)
+   ========================================================================== */
+.spotlight {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 3rem;
+  align-items: center;
+}
+
+.spotlight-frame {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65), 0 0 60px rgba(255, 107, 43, 0.14);
+}
+
+.spotlight-list {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+
+.spot-item {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.spot-dot {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 107, 43, 0.14);
+  border: 1px solid rgba(255, 107, 43, 0.35);
+  color: var(--fenix-hi);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.spot-item strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  margin-bottom: 0.2rem;
+}
+
+.spot-item span {
+  font-size: 0.92rem;
+  color: var(--text-soft);
+}
+
+/* ==========================================================================
+   3-Step Simple Onboarding + Optional Dev Commands
+   ========================================================================== */
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+}
+
+.step-card {
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  background: linear-gradient(160deg, rgba(20, 30, 50, 0.72), rgba(10, 15, 28, 0.88));
+  border: 1px solid var(--glass-border);
+}
+
+.step-num {
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(135deg, var(--fenix), var(--cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-bottom: 1rem;
+}
+
+.step-card h3 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  margin: 0 0 0.55rem;
+}
+
+.step-card p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.94rem;
+}
+
+.dev-drawer {
+  margin-top: 2rem;
+  border-radius: var(--radius-md);
+  background: rgba(11, 16, 29, 0.8);
+  border: 1px solid var(--glass-border);
+  overflow: hidden;
+}
+
+.dev-drawer summary {
+  cursor: pointer;
+  padding: 1.1rem 1.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--cyan);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dev-drawer summary::-webkit-details-marker { display: none; }
+
+.dev-drawer pre {
+  margin: 0;
+  padding: 1.25rem 1.4rem;
+  background: #04070e;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--text-soft);
+  overflow-x: auto;
+}
+
+/* ==========================================================================
+   FAQ Accordion
+   ========================================================================== */
+.faq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.faq-item {
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--glass-border);
+  overflow: hidden;
+}
+
+.faq-item summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 1.25rem 1.4rem;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.02rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.faq-item summary::-webkit-details-marker { display: none; }
+
+.faq-item summary::after {
+  content: '+';
+  color: var(--fenix-hi);
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+}
+
+.faq-item[open] summary::after { content: '−'; }
+
+.faq-item p {
+  margin: 0;
+  padding: 0 1.4rem 1.3rem;
+  color: var(--text-soft);
+  font-size: 0.93rem;
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+.footer {
+  margin-top: 2rem;
+  padding: 3rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #04060c;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.footer-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.footer-links a:hover {
+  color: var(--text);
+}
+
+.footer-note {
+  font-size: 0.8rem;
+  color: #64748b;
+  max-width: 920px;
+  margin: 0;
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .col-7, .col-5, .col-4, .col-6 { grid-column: span 6; }
+  .spotlight { grid-template-columns: 1fr; }
+  .hero-rail { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 768px) {
+  .nav-links { display: none; }
+  .col-7, .col-5, .col-4, .col-6 { grid-column: span 12; min-height: 290px; }
+  .steps-grid, .faq-grid { grid-template-columns: 1fr; }
+  .hero-rail { grid-template-columns: repeat(2, 1fr); }
+  .hero { min-height: 85vh; padding-top: 6rem; }
+}

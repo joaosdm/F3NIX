@@ -113,65 +113,64 @@ def build_store_preview():
     f_badge = load_font(12, bold=True)
     f_btn = load_font(15, bold=True)
 
-    # Top Navigation Bar (PS5 rhythm)
+    # Top Navigation Bar (PS5 rhythm — matches src/store.cpp LB/RB categories)
     paste_wordmark(img, 56, 26, 28)
-    tabs = [("Featured", True), ("Emulators", False), ("Utilities", False), ("Installed", False)]
-    tx = 220
+    tabs = [("All", False), ("Emulators", False), ("Utilities", False), ("Mods", True), ("Translations", False)]
+    tx = 216
     for label, active in tabs:
+        tw = max(72, len(label) * 11 + 26)
         if active:
-            draw_glass(img, (tx - 16, 22, tx + 98, 56), radius=17, tint=(56, 78, 114), a_top=210, a_bot=230)
+            draw_glass(img, (tx - 12, 22, tx + tw - 12, 56), radius=17, tint=(255, 107, 43), a_top=205, a_bot=230)
             draw_text(img, (tx, 29), label, f_tab, (255, 255, 255, 255))
         else:
             draw_text(img, (tx, 29), label, f_tab, (160, 178, 204, 255))
-        tx += 132
+        tx += tw + 18
 
-    draw_text(img, (1010, 30), "OTA v0.1.0-alpha  •  Online", f_card_s, (74, 222, 128, 255))
+    draw_text(img, (985, 30), "api.f3nix.cloud  •  Online", f_card_s, (74, 222, 128, 255))
 
-    # Featured Hero Banner (PS5 Store style)
+    # Featured Hero Banner (Mods & Translations 1-Click Auto-Installer)
     draw_glass(img, (56, 84, 1224, 344), radius=24, tint=(38, 54, 88), a_top=175, a_bot=230, focused=True)
-    # Ambient artwork accent on right side of Hero
     orb = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     od = ImageDraw.Draw(orb)
-    od.ellipse([780, 96, 1180, 336], fill=(255, 107, 43, 65))
-    od.ellipse([900, 130, 1190, 330], fill=(56, 189, 248, 70))
+    od.ellipse([780, 96, 1180, 336], fill=(255, 107, 43, 75))
+    od.ellipse([900, 130, 1190, 330], fill=(56, 189, 248, 80))
     orb = orb.filter(ImageFilter.GaussianBlur(32))
     img.alpha_composite(orb)
 
     # Hero Badge
-    ImageDraw.Draw(img).rounded_rectangle([96, 118, 250, 144], radius=12, fill=(255, 107, 43, 230))
-    draw_text(img, (112, 124), "FEATURED EMULATOR", f_badge)
-    draw_text(img, (96, 158), "PCSXR-360  •  PlayStation 1", f_hero_t)
-    draw_text(img, (96, 208), "Play classic PS1 titles at 720p with native Xbox 360 controller support & save states.", f_hero_s, (203, 213, 225, 255))
+    ImageDraw.Draw(img).rounded_rectangle([96, 118, 308, 144], radius=12, fill=(255, 107, 43, 235))
+    draw_text(img, (112, 124), "MOD & TRADUÇÃO PT-BR", f_badge)
+    draw_text(img, (96, 158), "Fallout: New Vegas  •  PT-BR + HD Pack", f_hero_t)
+    draw_text(img, (96, 208), "Auto-detects your installed game by TitleID and creates an automatic .f3nix.bak backup.", f_hero_s, (203, 213, 225, 255))
 
     # Hero CTA Pill
-    draw_glass(img, (96, 258, 286, 308), radius=25, tint=(240, 246, 255), a_top=245, a_bot=235)
+    draw_glass(img, (96, 258, 304, 308), radius=25, tint=(240, 246, 255), a_top=245, a_bot=235)
     draw_xbox_btn(img, 126, 283, 13, "A", (34, 197, 94))
-    draw_text(img, (150, 273), "Install Now", f_btn, (15, 23, 42, 255))
-    draw_text(img, (312, 275), "Free  •  4.2 MB  •  1-Click Setup", f_card_s, (186, 204, 226, 255))
+    draw_text(img, (150, 273), "Apply to Game", f_btn, (15, 23, 42, 255))
+    draw_text(img, (326, 275), "1-Click  •  Auto Backup (.bak)  •  No PC Needed", f_card_s, (186, 204, 226, 255))
 
     # Emblem icon on right of Hero
     draw_glass(img, (960, 128, 1170, 300), radius=22, tint=(20, 32, 56), a_top=190, a_bot=235)
-    draw_text(img, (1016, 178), "PS1", load_font(48, bold=True), (56, 189, 248, 255))
-    draw_text(img, (1012, 242), "PCSXR-360", f_card_s, (203, 213, 225, 255))
+    draw_text(img, (1002, 174), "MOD", load_font(44, bold=True), (255, 154, 68, 255))
+    draw_text(img, (996, 236), "PT-BR  •  1-Click", f_card_s, (56, 189, 248, 255))
 
     # Section title
-    draw_text(img, (56, 372), "Popular Homebrew & Emulators", load_font(20, bold=True))
+    draw_text(img, (56, 372), "Mods, Translations & Emulators", load_font(20, bold=True))
 
-    # 4-Column Visual Card Grid (Zero raw paths!)
+    # 4-Column Visual Card Grid
     cards = [
-        ("SNES", "SNES360 Enhanced", "Super Nintendo", "1-Click Install", (139, 92, 246)),
-        ("RA", "RetroArch 360", "Multi-System Core", "1-Click Install", (56, 189, 248)),
-        ("ARC", "FBA Next 360", "Arcade / Neo Geo", "1-Click Install", (245, 158, 11)),
-        ("N64", "Mupen64-360", "Nintendo 64", "Installed", (34, 197, 94)),
+        ("PT-BR", "Red Dead Redemption", "Tradução PT-BR • Auto .bak", "1-Click Apply", (255, 107, 43)),
+        ("MOD", "GTA V Visuals Pack", "Mod Gráfico • TitleID Auto", "1-Click Apply", (139, 92, 246)),
+        ("RA", "RetroArch 360", "SNES • PS1 • N64 • Arcade", "1-Click Install", (56, 189, 248)),
+        ("PS1", "PCSXR-360", "PlayStation 1 Emulator", "Installed", (34, 197, 94)),
     ]
     cw, ch, gap = 274, 202, 24
     for i, (abbr, title, sub, status, accent) in enumerate(cards):
         cx = 56 + i * (cw + gap)
         cy = 414
         draw_glass(img, (cx, cy, cx + cw, cy + ch), radius=20, tint=(26, 38, 62), a_top=165, a_bot=220)
-        # Icon square
-        ImageDraw.Draw(img).rounded_rectangle([cx + 22, cy + 22, cx + 86, cy + 86], radius=16, fill=(accent[0], accent[1], accent[2], 215))
-        draw_text(img, (cx + 32, cy + 43), abbr, load_font(20, bold=True), (255, 255, 255, 255))
+        ImageDraw.Draw(img).rounded_rectangle([cx + 22, cy + 22, cx + 98, cy + 82], radius=16, fill=(accent[0], accent[1], accent[2], 220))
+        draw_text(img, (cx + 32, cy + 40), abbr, load_font(19, bold=True), (255, 255, 255, 255))
         draw_text(img, (cx + 22, cy + 104), title, f_card_t)
         draw_text(img, (cx + 22, cy + 130), sub, f_card_s, (160, 178, 204, 255))
         st_col = (74, 222, 128, 255) if status == "Installed" else (56, 189, 248, 255)
@@ -179,11 +178,12 @@ def build_store_preview():
 
     # Clean Footer
     draw_xbox_btn(img, 74, 668, 12, "A", (34, 197, 94))
-    draw_text(img, (96, 659), "Install", f_card_s)
-    draw_xbox_btn(img, 196, 668, 12, "Y", (234, 179, 8))
-    draw_text(img, (218, 659), "Refresh", f_card_s, (186, 204, 226, 255))
-    draw_xbox_btn(img, 326, 668, 12, "B", (239, 68, 68))
-    draw_text(img, (348, 659), "Back", f_card_s, (186, 204, 226, 255))
+    draw_text(img, (96, 659), "Install / Apply", f_card_s)
+    draw_xbox_btn(img, 236, 668, 12, "Y", (234, 179, 8))
+    draw_text(img, (258, 659), "Refresh", f_card_s, (186, 204, 226, 255))
+    draw_xbox_btn(img, 366, 668, 12, "B", (239, 68, 68))
+    draw_text(img, (388, 659), "Back", f_card_s, (186, 204, 226, 255))
+    draw_text(img, (960, 659), "LB / RB  Switch Category", f_card_s, (160, 178, 204, 255))
 
     out = ROOT / "preview_f3nix_store.png"
     img.convert("RGB").save(out, "PNG", optimize=True)

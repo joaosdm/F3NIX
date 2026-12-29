@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [0.2.0-alpha] - 2026-12-28
 
+### Added (Official Website — `https://f3nix.cloud/`)
+- **Flagship Homepage (`web/index.html`, `web/styles.css`, `web/app.js`, `web/assets/`):**
+  - Created and published the official `https://f3nix.cloud/` homepage inspired by **PlayStation.com** and **Xbox.com**, keeping F3NIX's Liquid Glass 3D palette (`#060911`, `#FF6B2B`, `#38BDF8`).
+  - Full-bleed cinematic Hero with lightweight looping background video (`web/assets/hero_bg.mp4`, 655 KB, H.264 `yuv420p` + `faststart`, `prefers-reduced-motion` support) and interactive 5-card thumbnail rail (*Next-Gen*, *Modern Menu*, *GeForce & Steam*, *Cloud Games*, *1-Click Store*).
+  - Asymmetric visual mosaic showcasing **Epic Games / Game Pass / Orbita (xCloud)**, **NVIDIA GeForce NOW**, **Steam**, **F3NIX Cloud & Saves**, and **1-Click Emulator Store** using real platform visuals.
+  - Accessible, gamer-friendly copy in **PT-BR** and **EN** (live language switcher), 3-step onboarding with expandable advanced install commands, and FAQ accordion.
+  - Deployed static assets over HTTPS/HTTP2 via Caddy on `f3nix.cloud` with zero credentials or sensitive files exposed.
+
 ### Added (Cloud Ecosystem, Store Mods/Translations & Performance)
 - **Public Cloud Endpoint Default (`src/config.h`):** F3NIX now defaults to `api.f3nix.cloud:80` for unauthenticated read-only public services (OTA updates, Store catalog, XboxUnity covers, and game metadata) with zero embedded credentials; private routes (Cloud Saves & personal libraries) remain protected by per-user Bearer token in local `fenix.ini`.
 - **Dynamic F3NIX Store + Mods & Translations (`src/store.*`, `src/ui_renderer.*`, `src/main.cpp`, `tools/f3nix_cloud_bridge.py`):**

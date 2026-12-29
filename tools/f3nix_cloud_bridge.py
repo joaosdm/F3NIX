@@ -30,7 +30,7 @@ ROOT_DIR = Path(".").resolve()
 AUTH_TOKEN = ""
 GITHUB_REPO = "joaosdm/F3NIX"
 PUBLIC_READONLY = False
-PUBLIC_DOWNLOAD_DIRS = ("store", "covers")
+PUBLIC_DOWNLOAD_DIRS = ("store", "covers", "titleupdates")
 
 _AUTH_LOCK = threading.Lock()
 _AUTH_FAILURES: dict[str, list[float]] = {}
@@ -344,7 +344,7 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
     def _is_public_get(self, parsed_path: str, rel: str) -> bool:
         if not PUBLIC_READONLY:
             return False
-        if parsed_path in ("/api/health", "/api/update/check", "/api/update/download", "/api/store/catalog", "/api/metadata"):
+        if parsed_path in ("/api/health", "/api/update/check", "/api/update/download", "/api/store/catalog", "/api/metadata", "/api/tu/list", "/api/rooms", "/api/library"):
             return True
         if parsed_path == "/api/store/files":
             target = resolve_safe(rel)
@@ -367,12 +367,13 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self):
-        if not self._check_rate_limit():
-            return
-
         parsed = urllib.parse.urlparse(self.path)
         params = urllib.parse.parse_qs(parsed.query)
         rel = params.get("path", [""])[0]
+
+        is_cached_cover = (parsed.path == "/api/download" and rel.lower().startswith("/covers/"))
+        if not is_cached_cover and not self._check_rate_limit():
+            return
 
         if not self._is_public_get(parsed.path, rel):
             if not self._check_auth():
@@ -383,6 +384,73 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
             self.wfile.write(b"F3NIX Cloud Bridge OK\n")
+            return
+
+        if parsed.path == "/api/tu/list":
+            tid = params.get("titleid", [""])[0].strip().upper()
+            if not re.fullmatch(r"[0-9A-F]{8}", tid):
+                self.send_response(400)
+                self.end_headers()
+                return
+            tu_dir = (ROOT_DIR / "TitleUpdates" / tid).resolve()
+            lines = []
+            if tu_dir.is_dir():
+                for p in sorted(tu_dir.iterdir(), key=lambda x: x.name.lower()):
+                    if p.is_file() and not p.name.startswith("."):
+                        lines.append(f"F|{p.name}|{p.stat().st_size}|/TitleUpdates/{tid}/{p.name}\n")
+            body = "".join(lines).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if parsed.path == "/api/rooms":
+            rooms_file = (ROOT_DIR / "SystemLink" / "rooms.txt").resolve()
+            body = rooms_file.read_bytes() if rooms_file.is_file() else b""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if parsed.path == "/api/library":
+            covers_dir = (ROOT_DIR / "Covers").resolve()
+            meta_dir = (ROOT_DIR / "Metadata").resolve()
+            items = []
+            seen = set()
+            if covers_dir.is_dir():
+                for p in sorted(covers_dir.glob("*.jpg"), key=lambda x: x.name.upper()):
+                    tid = p.stem.upper()
+                    if not re.fullmatch(r"[0-9A-F]{8}", tid):
+                        continue
+                    seen.add(tid)
+                    title = tid
+                    synopsis = ""
+                    mf = meta_dir / f"{tid}.txt"
+                    if mf.is_file():
+                        for line in mf.read_text(encoding="utf-8", errors="ignore").splitlines():
+                            if line.startswith("title="):
+                                title = line[6:].strip() or tid
+                            elif line.startswith("synopsis="):
+                                synopsis = line[9:].strip()
+                    items.append({
+                        "titleid": tid,
+                        "title": title,
+                        "synopsis": synopsis,
+                        "cover": f"/api/download?path=/Covers/{tid}.jpg",
+                    })
+            items.sort(key=lambda x: x["title"].lower())
+            body = json.dumps({"count": len(items), "items": items}, ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "public, max-age=300")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
 
         if parsed.path == "/api/metadata":

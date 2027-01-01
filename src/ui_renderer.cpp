@@ -366,7 +366,7 @@ static void DrawActionPill(float x, float y, float w, float h, FenixFont::XboxBu
     g_fonts.DrawText(x + 48.0f, y + (h - 22.0f) * 0.5f, label, FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
 }
 
-static void DrawGameTile(float x, float y, float w, float h, bool focused, IDirect3DTexture9* coverTex, bool cropFrontBoxArt) {
+static void DrawGameTile(float x, float y, float w, float h, bool focused, IDirect3DTexture9* coverTex, bool allowWrapDetect) {
     float rad = FenixTheme::RADIUS_MD;
     if (focused) {
         // Soft drop shadow + subtle ambient blue glow
@@ -377,11 +377,42 @@ static void DrawGameTile(float x, float y, float w, float h, bool focused, IDire
     }
     D3DCOLOR tint = focused ? 0xFFFFFFFF : 0xB8FFFFFF;
     if (coverTex) {
-        if (cropFrontBoxArt) {
-            DrawRoundedTexturedRect(x, y, w, h, rad, coverTex, 0.545f, 0.145f, 0.985f, 0.97f, tint);
-        } else {
-            DrawRoundedTexturedRect(x, y, w, h, rad, coverTex, 0.0f, 0.0f, 1.0f, 1.0f, tint);
+        float u0 = 0.0f, v0 = 0.0f, u1 = 1.0f, v1 = 1.0f;
+        D3DSURFACE_DESC desc;
+        if (SUCCEEDED(coverTex->GetLevelDesc(0, &desc)) && desc.Width > 0 && desc.Height > 0) {
+            float texW = static_cast<float>(desc.Width);
+            float texH = static_cast<float>(desc.Height);
+            float texAspect = texW / texH;
+            float dstAspect = w / h;
+
+            // Only apply XboxUnity full-DVD-wrap front-cover crop when the texture is ACTUALLY
+            // a wide landscape DVD wrap (aspect >= 1.28 on a near-square game tile)!
+            // Never apply DVD-wrap crop to portrait Steam/Wikipedia/AI front covers!
+            if (allowWrapDetect && dstAspect < 1.2f && texAspect >= 1.28f) {
+                u0 = 0.545f; u1 = 0.985f;
+                v0 = 0.145f; v1 = 0.970f;
+                texW *= (u1 - u0);
+                texH *= (v1 - v0);
+                texAspect = texW / texH;
+            }
+
+            // Aspect-preserving center-crop ("object-fit: cover") so covers NEVER stretch or distort!
+            if (texAspect > dstAspect * 1.02f) {
+                float keepFrac = dstAspect / texAspect;
+                float uSpan = (u1 - u0);
+                float trim = uSpan * (1.0f - keepFrac) * 0.5f;
+                u0 += trim;
+                u1 -= trim;
+            } else if (texAspect < dstAspect * 0.98f) {
+                float keepFrac = texAspect / dstAspect;
+                float vSpan = (v1 - v0);
+                // Slight upper bias (0.35 top / 0.65 bottom) so faces & game titles stay framed!
+                float totalTrim = vSpan * (1.0f - keepFrac);
+                v0 += totalTrim * 0.35f;
+                v1 -= totalTrim * 0.65f;
+            }
         }
+        DrawRoundedTexturedRect(x, y, w, h, rad, coverTex, u0, v0, u1, v1, tint);
     } else {
         DrawRoundedRect(x, y, w, h, rad, focused ? FenixTheme::COLOR_SURFACE_FOCUS : FenixTheme::COLOR_SURFACE);
         DrawRoundedRing(x, y, w, h, rad, 1.0f, FenixTheme::COLOR_BORDER_SUBTLE);
@@ -1718,7 +1749,25 @@ void Renderer::RenderFrame(const AppState& state) {
             if (g_activeBackdropIsWrap) {
                 DrawTexturedRectUV(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, g_activeBackdropTex, 0.55f, 0.16f, 0.98f, 0.88f);
             } else {
-                DrawTexturedRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, g_activeBackdropTex);
+                // Aspect-preserving full-screen 16:9 "object-fit: cover" (never stretches 1920x620 Steam heroes!)
+                float bu0 = 0.0f, bv0 = 0.0f, bu1 = 1.0f, bv1 = 1.0f;
+                D3DSURFACE_DESC bdesc;
+                if (SUCCEEDED(g_activeBackdropTex->GetLevelDesc(0, &bdesc)) && bdesc.Width > 0 && bdesc.Height > 0) {
+                    float bAspect = static_cast<float>(bdesc.Width) / static_cast<float>(bdesc.Height);
+                    float sAspect = FenixTheme::SCREEN_W / FenixTheme::SCREEN_H;
+                    if (bAspect > sAspect * 1.02f) {
+                        float keep = sAspect / bAspect;
+                        float trim = (1.0f - keep) * 0.5f;
+                        bu0 = trim;
+                        bu1 = 1.0f - trim;
+                    } else if (bAspect < sAspect * 0.98f) {
+                        float keep = bAspect / sAspect;
+                        float trim = (1.0f - keep);
+                        bv0 = trim * 0.35f;
+                        bv1 = 1.0f - trim * 0.65f;
+                    }
+                }
+                DrawTexturedRectUV(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, g_activeBackdropTex, bu0, bv0, bu1, bv1);
             }
             // 3-stop horizontal cinematic scrim:
             // Left: ~84% dark | Center: ~41% dark | Right: ~15% dark

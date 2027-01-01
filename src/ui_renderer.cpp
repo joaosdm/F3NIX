@@ -478,29 +478,39 @@ static std::string ResolveArtId(const FenixScanner::GameEntry& g) {
     return std::string(buf);
 }
 
-static std::string ResolveEmulatorArtPath(const std::string& idOrName) {
+static std::string ResolveEmulatorArtPath(const std::string& idOrName, bool isBg = false) {
     std::string low = idOrName;
     for (std::size_t i = 0; i < low.size(); ++i) {
         if (low[i] >= 'A' && low[i] <= 'Z') low[i] = static_cast<char>(low[i] - 'A' + 'a');
     }
-    if (low.find("snes") != std::string::npos) return "game:\\Assets\\emulators\\emu_snes360.jpg";
-    if (low.find("pcsx") != std::string::npos || low.find("ps1") != std::string::npos || low.find("psx") != std::string::npos) return "game:\\Assets\\emulators\\emu_pcsxr.jpg";
-    if (low.find("retroarch") != std::string::npos) return "game:\\Assets\\emulators\\emu_retroarch.jpg";
-    if (low.find("fba") != std::string::npos || low.find("arcade") != std::string::npos) return "game:\\Assets\\emulators\\emu_fbanext.jpg";
-    if (low.find("genesis") != std::string::npos || low.find("mega") != std::string::npos) return "game:\\Assets\\emulators\\emu_genesis.jpg";
-    if (low.find("fce") != std::string::npos || low.find("nes") != std::string::npos) return "game:\\Assets\\emulators\\emu_fce360.jpg";
-    if (low.find("vba") != std::string::npos || low.find("gba") != std::string::npos) return "game:\\Assets\\emulators\\emu_vba360.jpg";
-    if (low.find("mupen") != std::string::npos || low.find("n64") != std::string::npos) return "game:\\Assets\\emulators\\emu_mupen64.jpg";
-    if (low.find("ppsspp") != std::string::npos || low.find("psp") != std::string::npos) return "game:\\Assets\\emulators\\emu_ppsspp.jpg";
-    if (low.find("scumm") != std::string::npos) return "game:\\Assets\\emulators\\emu_scummvm.jpg";
-    if (low.find("dosbox") != std::string::npos || low.find("dos") != std::string::npos) return "game:\\Assets\\emulators\\emu_dosbox.jpg";
+    const char* pfx = isBg ? "game:\\Assets\\emulators\\bg_" : "game:\\Assets\\emulators\\emu_";
+    if (low.find("orbita") != std::string::npos) return std::string(pfx) + "orbita.jpg";
+    if (low.find("snes") != std::string::npos) return std::string(pfx) + "snes360.jpg";
+    if (low.find("pcsx") != std::string::npos || low.find("ps1") != std::string::npos || low.find("psx") != std::string::npos) return std::string(pfx) + "pcsxr.jpg";
+    if (low.find("retroarch") != std::string::npos) return std::string(pfx) + "retroarch.jpg";
+    if (low.find("fba") != std::string::npos || low.find("arcade") != std::string::npos) return std::string(pfx) + "fbanext.jpg";
+    if (low.find("genesis") != std::string::npos || low.find("mega") != std::string::npos) return std::string(pfx) + "genesis.jpg";
+    if (low.find("fce") != std::string::npos || low.find("nes") != std::string::npos) return std::string(pfx) + "fce360.jpg";
+    if (low.find("vba") != std::string::npos || low.find("gba") != std::string::npos) return std::string(pfx) + "vba360.jpg";
+    if (low.find("mupen") != std::string::npos || low.find("n64") != std::string::npos) return std::string(pfx) + "mupen64.jpg";
+    if (low.find("ppsspp") != std::string::npos || low.find("psp") != std::string::npos) return std::string(pfx) + "ppsspp.jpg";
+    if (low.find("scumm") != std::string::npos) return std::string(pfx) + "scummvm.jpg";
+    if (low.find("dosbox") != std::string::npos || low.find("dos") != std::string::npos) return std::string(pfx) + "dosbox.jpg";
     return "";
 }
 
 static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, bool preferBg, bool* outIsWrapCover = NULL) {
     if (outIsWrapCover) *outIsWrapCover = false;
     std::string artId = ResolveArtId(g);
+    bool isEmuOrApp = (g.type == FenixScanner::GameType::Emulator || g.type == FenixScanner::GameType::Homebrew);
     if (preferBg) {
+        if (isEmuOrApp) {
+            std::string emuBg = ResolveEmulatorArtPath(g.title, true);
+            if (!emuBg.empty()) {
+                IDirect3DTexture9* t = TryLoadCachedFile(emuBg);
+                if (t) return t;
+            }
+        }
         if (!g.bgPath.empty() && g.bgPath.find("Covers\\") == std::string::npos) {
             IDirect3DTexture9* t = TryLoadCachedFile(g.bgPath);
             if (t) return t;
@@ -510,6 +520,13 @@ static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, b
             if (t) return t;
         }
         return NULL;
+    }
+    if (isEmuOrApp) {
+        std::string emuArt = ResolveEmulatorArtPath(g.title, false);
+        if (!emuArt.empty()) {
+            IDirect3DTexture9* t = TryLoadCachedFile(emuArt);
+            if (t) return t;
+        }
     }
     if (!g.coverPath.empty()) {
         IDirect3DTexture9* t = TryLoadCachedFile(g.coverPath);
@@ -523,13 +540,6 @@ static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, b
         if (t) {
             if (outIsWrapCover && !g.titleId.empty()) *outIsWrapCover = true;
             return t;
-        }
-    }
-    if (g.type == FenixScanner::GameType::Emulator) {
-        std::string emuArt = ResolveEmulatorArtPath(g.title);
-        if (!emuArt.empty()) {
-            IDirect3DTexture9* t = TryLoadCachedFile(emuArt);
-            if (t) return t;
         }
     }
     if (!preferBg && !g.embeddedIconPng.empty()) {

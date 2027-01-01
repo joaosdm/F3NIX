@@ -244,6 +244,7 @@ static DWORD WINAPI FenixTVPlayerThreadProc(LPVOID param) {
     }
     FenixUI::FenixTVState* tv = task->tv;
     FenixCloud::Client client(task->cfg);
+    // Stream live JPEG frames from VPS /api/tv/frame into double-buffered Cache/tv_frame.jpg
     FenixFileManager::CreateFolder("game:\\Cache");
     static const char* const kQuals[3] = { "360p", "480p", "720p" };
 

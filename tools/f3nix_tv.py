@@ -540,8 +540,8 @@ def get_live_jpeg_frame(channel_id: str, quality: str = "480p") -> bytes | None:
             )
             _FRAME_WORKERS[key] = {"proc": proc, "path": frame_path, "last_access": time.time()}
 
-    # Wait briefly on cold start for first frame (up to 4s)
-    deadline = time.time() + 4.0
+    # Wait briefly on cold start for first frame (up to 9s)
+    deadline = time.time() + 9.0
     while time.time() < deadline:
         if frame_path.is_file():
             try:

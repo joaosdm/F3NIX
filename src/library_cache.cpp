@@ -12,10 +12,22 @@ std::vector<FenixScanner::GameEntry> LoadLibrary(const std::string& path) {
     if (!f) return games;
 
     char line[1024];
+    bool versionOk = false;
+    bool firstLine = true;
     while (std::fgets(line, sizeof(line), f)) {
         std::string s(line);
         while (!s.empty() && (f3nix_str_back(s) == '\n' || f3nix_str_back(s) == '\r')) f3nix_str_pop_back(s);
-        if (s.empty() || s[0] == '#') continue;
+        if (firstLine) {
+            firstLine = false;
+            if (s == "# F3NIX Instant Boot Library Cache v3") {
+                versionOk = true;
+                continue;
+            }
+            // Older cache format (pre-.xbe / pre-ROM): force one clean rescan on boot
+            std::fclose(f);
+            return games;
+        }
+        if (!versionOk || s.empty() || s[0] == '#') continue;
 
         size_t p1 = s.find('|');
         size_t p2 = (p1 != std::string::npos) ? s.find('|', p1 + 1) : std::string::npos;
@@ -60,7 +72,7 @@ bool SaveLibrary(const std::vector<FenixScanner::GameEntry>& games, const std::s
     FILE* f = std::fopen(tmpPath.c_str(), "w");
     if (!f) return false;
 
-    std::fprintf(f, "# F3NIX Instant Boot Library Cache v2\n");
+    std::fprintf(f, "# F3NIX Instant Boot Library Cache v3\n");
     for (size_t i = 0; i < games.size(); ++i) {
         const FenixScanner::GameEntry& g = games[i];
         std::fprintf(f, "%d|%s|%s|%s|%s|%s|%s|%d|%s\n",

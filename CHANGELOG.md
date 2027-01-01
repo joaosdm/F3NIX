@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added (Modern Xbox 360 Redesign, Personal Cloud QR Onboarding & Global HD Artwork Pipeline)
+- **Modern Xbox 360 Visual Identity & Shared Design Tokens (`src/theme_nextgen.h`, `src/ui_renderer.cpp`, `web/styles.css`):**
+  - Unified native console and web design tokens (`#0A0C10` obsidian base, `#12161F` matte surfaces, `#FF6B2B` brand orange primary action, `#38BDF8` sky blue focus/navigation, `#22C55E` healthy state, `#EF4444` delete/risk only) with smooth 10-frame screen fade transitions.
+  - Redesigned **Home** with a 3-stop lateral dark scrim over dynamic HD wallpapers, expressive `1.26×` lifted focus tile, compact press-only `[A] Jogar` / `[X] Opções` prompts, conditional **Continuar Jogando** badge (only for played titles), and dynamic **Apps e serviços** pills with crisp 1:1 vector icons (`assets/icons/app_*.png`).
+  - Redesigned **File Manager** into a 3-column TV interface: friendly drives (`HD Interno`, `USB 0`, `Compatibilidade`) with live free-space meter (`LB/RB` to switch), color-coded type badges + file sizes, contextual right-hand inspector, and safe 2-step `BACK` delete confirmation.
+  - Reorganized **Settings** into 5 focused categories (**Geral**, **Saúde do Console**, **Biblioteca**, **Rede e Cloud**, **Segurança e Sobre**) with **Normal Mode vs. Advanced Mode** (`advanced_mode` in `fenix.ini`) and async background service progress modals (zero UI freeze when updating covers, rescanning library, or backing up cloud saves).
+- **F3NIX Cloud Welcome + QR Code Pairing & Keyboard Freeze Fix (`src/main.cpp`, `src/ui_renderer.cpp`, `assets/icons/cloud_qr.png`):**
+  - Replaced default cloud listing with a clean first-time **Welcome + Scannable QR Code** onboarding screen (`cloud_paired=0` default) allowing any user to pair their own PC, NAS, or VPS via phone or manual controller setup.
+  - Fixed `XShowKeyboardUI` console freeze by pumping `renderer.RenderFrame(state)` inside the overlapped wait loop.
+- **Global Vibrant HD Artwork & Emulator Art (`tools/f3nix_cloud_bridge.py`, `src/ui_renderer.cpp`, `src/scanner.cpp`, `assets/emulators/`):**
+  - Generated studio-grade HD covers (`640×360`) and `1280×720` wallpapers for all **11 Emulators + Orbita** (`assets/emulators/emu_*.jpg` & `bg_*.jpg`).
+  - Added aspect-ratio-preserving `object-fit: cover` (`GetLevelDesc`) for all game covers and wallpapers, accurate DVD-wrap front-art cropping (`>= 500px`), and exact MediaID distinction for **GTA IV: Episodes from Liberty City (`06759F9C`)** vs **GTA IV (`545407F2`)**, **Red Dead Redemption (`5454082B`)**, and **Max Payne 3 (`5454086B`)**.
+  - Upgraded `f3nix_cloud_bridge.py` globally: banned washed-out `page_bg_generated_v6b.jpg`, added Steam 1080p screenshot + **Wallhaven 16:9 HD** wallpaper fallback, Wikipedia `pilicense=any` cover fallback, and abbreviated Xbox 360 title expansion.
+
 ### Added (PS5-UX Visual Engine, AI Artwork Curator & Complete USB Release)
 - **PS5-UX Liquid Glass D3D9 Engine (`src/ui_renderer.cpp`, `src/font_renderer.cpp`, `src/asset_loader.cpp`):**
   - Added HLSL `ps_2_0` SDF rounded-corner shaders (`ps_rounded_color`, `ps_rounded_tex`, `ps_rounded_ring`) for anti-aliased rounded game tiles (`132×132` focused / `96×96` idle), pill buttons, and focus rings.

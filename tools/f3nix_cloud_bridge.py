@@ -200,6 +200,17 @@ def _steam_find_appid(title: str) -> str:
     clean = re.sub(r"\b(PTBR|PT-BR|DUBLADO|LEGENDADO)\b", "", clean, flags=re.IGNORECASE)
     clean = re.sub(r"\bFortniteS\d+\b", "Fortnite", clean, flags=re.IGNORECASE)
     clean = re.sub(r"\bGTA\b", "Grand Theft Auto", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bCOD\b", "Call of Duty", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bCrysis(\d)\b", r"Crysis \1", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bMGSVGZ\b", "Metal Gear Solid V Ground Zeroes", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bOF\s+Dragon\s+Rising\b", "Operation Flashpoint Dragon Rising", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bSR\s+Gat\s+out\s+of\s+Hell\b", "Saints Row Gat out of Hell", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bDBZ\b", "Dragon Ball Z", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bNFS\b", "Need for Speed", clean, flags=re.IGNORECASE)
+    if clean.lower() == "pro skater 5":
+        clean = "Tony Hawk's Pro Skater 5"
+    if clean.lower() in ("modern warfare 2", "modern warfare 3"):
+        clean = "Call of Duty " + clean
     if "bomba patch" in clean.lower():
         clean = "Pro Evolution Soccer 2013"
     clean = " ".join(clean.split()).strip()
@@ -247,67 +258,108 @@ def _steam_find_appid(title: str) -> str:
     return best_id if best_score >= 0.58 else ""
 
 
+def _fetch_wikipedia_cover(title: str, dest: Path) -> bool:
+    """Fallback cover fetcher via Wikipedia pageimages (pilicense=any) for console-exclusive titles."""
+    try:
+        q = urllib.parse.quote(title)
+        url = f"https://en.wikipedia.org/w/api.php?action=query&titles={q}&prop=pageimages&pilicense=any&format=json&pithumbsize=800&redirects=1"
+        req = urllib.request.Request(url, headers={"User-Agent": "F3NIX-ArtCache/2.0 (https://f3nix.cloud)"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        for _, page in ((data.get("query") or {}).get("pages") or {}).items():
+            src = (page.get("thumbnail") or {}).get("source", "")
+            if src:
+                img_req = urllib.request.Request(src, headers={"User-Agent": "F3NIX-ArtCache/2.0 (https://f3nix.cloud)"})
+                with urllib.request.urlopen(img_req, timeout=10) as img_resp:
+                    if _save_jpeg(dest, img_resp.read(), min_bytes=4096):
+                        return True
+    except Exception:
+        pass
+    return False
+
+
 def fetch_steam_cover(title_id: str, dest: Path, title_hint: str = "") -> bool:
-    """Fetches a clean HD cover via Steam (for Cuphead, indie ports, or titles missing on XboxUnity)."""
+    """Fetches a clean HD cover via Steam (with Wikipedia fallback for console exclusives)."""
     try:
         title = _resolve_title_for_id(title_id, title_hint)
         if not title:
             return False
         appid = _steam_find_appid(title)
-        if not appid:
-            return False
-        candidates = [
-            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900_2x.jpg",
-            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900.jpg",
-        ]
-        for img_url in candidates:
-            try:
-                req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-ArtCache/1.0"})
-                with urllib.request.urlopen(req, timeout=12) as resp:
-                    if _save_jpeg(dest, resp.read(), min_bytes=4096):
-                        return True
-            except Exception:
-                continue
-        return False
+        if appid:
+            candidates = [
+                f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900_2x.jpg",
+                f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900.jpg",
+            ]
+            for img_url in candidates:
+                try:
+                    req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-ArtCache/1.0"})
+                    with urllib.request.urlopen(req, timeout=12) as resp:
+                        if _save_jpeg(dest, resp.read(), min_bytes=4096):
+                            return True
+                except Exception:
+                    continue
+        return _fetch_wikipedia_cover(title, dest)
     except Exception:
         return False
 
 
+def _fetch_wallhaven_backdrop(title: str, dest: Path) -> bool:
+    """Fallback vibrant 16:9 HD wallpaper fetcher via Wallhaven public API for console-exclusive/delisted games."""
+    try:
+        q = urllib.parse.quote(title)
+        url = f"https://wallhaven.cc/api/v1/search?q={q}&atleast=1280x720&ratios=16x9&sorting=favorites&purity=100&categories=110"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 F3NIX-BackdropCache/2.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            items = (json.loads(resp.read().decode("utf-8", errors="ignore")).get("data") or [])
+        for item in items[:3]:
+            img_url = item.get("path", "")
+            if not img_url or not img_url.lower().endswith((".jpg", ".jpeg")):
+                continue
+            try:
+                img_req = urllib.request.Request(img_url, headers={"User-Agent": "Mozilla/5.0 F3NIX-BackdropCache/2.0"})
+                with urllib.request.urlopen(img_req, timeout=12) as img_resp:
+                    if _save_jpeg(dest, img_resp.read(), min_bytes=25000):
+                        return True
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return False
+
+
 def fetch_backdrop_for_title(title_id: str, dest: Path, title_hint: str = "") -> bool:
-    """Fetches ONLY clean 16:9 HD hero artwork (never HUD screenshots or text-heavy headers)."""
+    """Fetches ONLY vibrant 16:9 HD artwork (Steam 1080p screenshots / library_hero + Wallhaven fallback; never foggy page_bg_generated_v6b)."""
     try:
         title = _resolve_title_for_id(title_id, title_hint)
         if not title:
             return False
 
         appid = _steam_find_appid(title)
-        if not appid:
-            return False
-
-        candidates = [
-            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_hero.jpg",
-            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/page_bg_generated_v6b.jpg",
-        ]
-        try:
-            det_url = f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english"
-            det_req = urllib.request.Request(det_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
-            with urllib.request.urlopen(det_req, timeout=8) as det_resp:
-                det_data = json.loads(det_resp.read().decode("utf-8", errors="ignore"))
-            app_obj = (det_data.get(appid) or {}).get("data") or {}
-            if app_obj.get("background_raw"):
-                candidates.insert(1, str(app_obj["background_raw"]))
-        except Exception:
-            pass
-
-        for img_url in candidates:
+        if appid:
+            candidates = []
             try:
-                img_req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
-                with urllib.request.urlopen(img_req, timeout=12) as img_resp:
-                    if _save_jpeg(dest, img_resp.read(), min_bytes=12000):
-                        return True
+                det_url = f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english"
+                det_req = urllib.request.Request(det_url, headers={"User-Agent": "F3NIX-BackdropCache/2.0"})
+                with urllib.request.urlopen(det_req, timeout=8) as det_resp:
+                    det_data = json.loads(det_resp.read().decode("utf-8", errors="ignore"))
+                app_obj = (det_data.get(appid) or {}).get("data") or {}
+                for sc in (app_obj.get("screenshots") or [])[:3]:
+                    if sc.get("path_full"):
+                        candidates.append(str(sc["path_full"]))
             except Exception:
-                continue
-        return False
+                pass
+            candidates.append(f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_hero.jpg")
+
+            for img_url in candidates:
+                try:
+                    img_req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-BackdropCache/2.0"})
+                    with urllib.request.urlopen(img_req, timeout=12) as img_resp:
+                        if _save_jpeg(dest, img_resp.read(), min_bytes=25000):
+                            return True
+                except Exception:
+                    continue
+
+        return _fetch_wallhaven_backdrop(title, dest)
     except Exception:
         return False
 

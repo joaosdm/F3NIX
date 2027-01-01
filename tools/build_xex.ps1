@@ -46,7 +46,7 @@ $ExePath  = Join-Path $BuildDir "F3NIX.exe"
     "/LIBPATH:$Jul12Dir\lib\xbox" `
     "/LIBPATH:$XedkDir\lib\xbox" `
     @ObjPaths `
-    d3d9.lib d3dx9.lib xapilib.lib xaudio2.lib xnet.lib xboxkrnl.lib libcMT.lib libcpMT.lib
+    d3d9.lib d3dx9.lib xapilib.lib xonline.lib xnet.lib xboxkrnl.lib libcMT.lib libcpMT.lib
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "=== Building F3NIX.xex ==="

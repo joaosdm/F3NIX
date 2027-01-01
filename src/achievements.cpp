@@ -1,6 +1,5 @@
 #include "achievements.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -8,7 +7,7 @@
 
 #ifdef _XBOX
 #include <xtl.h>
-#include <xaudio2.h>
+#include <xonline.h>
 #endif
 
 namespace FenixAchievements {
@@ -181,70 +180,31 @@ int GetFenixBonusGamerscore() {
 }
 
 #ifdef _XBOX
-static IXAudio2* g_xaudio = NULL;
-static IXAudio2MasteringVoice* g_masterVoice = NULL;
-static IXAudio2SourceVoice* g_chimeVoice = NULL;
-static std::vector<short> g_chimePcm;
+extern "C" {
+    DWORD __stdcall XexGetModuleHandle(LPCSTR moduleName, PHANDLE hand);
+    DWORD __stdcall XexGetProcedureAddress(HANDLE hand, DWORD dwOrdinal, PVOID* pvAddress);
+}
 
-// Synthesizes a crisp classic 2-note Xbox-style achievement chime (44.1 kHz, 16-bit mono)
-static void PlayAchievementChimeSound() {
-    if (!g_xaudio) {
-        if (FAILED(XAudio2Create(&g_xaudio, 0, XAUDIO2_DEFAULT_PROCESSOR)) || !g_xaudio) return;
-        if (FAILED(g_xaudio->CreateMasteringVoice(&g_masterVoice))) {
-            g_xaudio->Release();
-            g_xaudio = NULL;
-            return;
-        }
+typedef VOID (__cdecl *XNotifyQueueUI_t)(DWORD dwType, DWORD dwUserIndex, ULONGLONG qwAreas, LPCWSTR displayText, PVOID contextData);
+
+// Triggers the authentic native Xbox 360 system achievement bloop sound via xam.xex ordinal 656
+static void PlayAchievementChimeSound(const std::string& title, int gamerscore) {
+    HANDLE hXam = NULL;
+    if (XexGetModuleHandle("xam.xex", &hXam) != 0 || !hXam) return;
+    PVOID proc = NULL;
+    if (XexGetProcedureAddress(hXam, 656, &proc) != 0 || !proc) return;
+
+    char utf8[128];
+    F3NIX_SNPRINTF(utf8, sizeof(utf8), "%dG - %s", gamerscore, title.c_str());
+    wchar_t wbuf[128];
+    std::size_t i = 0;
+    for (; utf8[i] != '\0' && i < 127; ++i) {
+        wbuf[i] = static_cast<wchar_t>(static_cast<unsigned char>(utf8[i]));
     }
-    if (g_chimePcm.empty()) {
-        const int sr = 44100;
-        const int totalSamples = (sr * 52) / 100; // 0.52s
-        g_chimePcm.resize(totalSamples, 0);
-        const double twoPi = 6.283185307179586;
-        for (int i = 0; i < totalSamples; ++i) {
-            double t = static_cast<double>(i) / static_cast<double>(sr);
-            double s = 0.0;
-            // Note 1: warm pop-bell (G5 = 784 Hz) from 0.00s..0.22s
-            if (t < 0.24) {
-                double env1 = (t < 0.01) ? (t / 0.01) : std::exp(-t * 14.0);
-                s += (0.65 * std::sin(twoPi * 783.99 * t) + 0.25 * std::sin(twoPi * 1567.98 * t)) * env1;
-            }
-            // Note 2: bright classic chime (C6 = 1046.5 Hz + harmonic E6) from 0.11s..0.52s
-            if (t >= 0.11) {
-                double t2 = t - 0.11;
-                double env2 = (t2 < 0.008) ? (t2 / 0.008) : std::exp(-t2 * 7.5);
-                s += (0.75 * std::sin(twoPi * 1046.50 * t2) + 0.30 * std::sin(twoPi * 1318.51 * t2) +
-                      0.15 * std::sin(twoPi * 2093.00 * t2)) * env2;
-            }
-            if (s > 1.0) s = 1.0;
-            if (s < -1.0) s = -1.0;
-            g_chimePcm[i] = static_cast<short>(s * 21000.0);
-        }
-    }
-    if (!g_chimeVoice) {
-        WAVEFORMATEX wfx;
-        ZeroMemory(&wfx, sizeof(wfx));
-        wfx.wFormatTag = WAVE_FORMAT_PCM;
-        wfx.nChannels = 1;
-        wfx.nSamplesPerSec = 44100;
-        wfx.wBitsPerSample = 16;
-        wfx.nBlockAlign = 2;
-        wfx.nAvgBytesPerSec = 88200;
-        if (FAILED(g_xaudio->CreateSourceVoice(&g_chimeVoice, &wfx))) {
-            g_chimeVoice = NULL;
-            return;
-        }
-    }
-    g_chimeVoice->Stop(0);
-    g_chimeVoice->FlushSourceBuffers();
-    XAUDIO2_BUFFER buf;
-    ZeroMemory(&buf, sizeof(buf));
-    buf.AudioBytes = static_cast<UINT32>(g_chimePcm.size() * sizeof(short));
-    buf.pAudioData = reinterpret_cast<const BYTE*>(&g_chimePcm[0]);
-    buf.Flags = XAUDIO2_END_OF_STREAM;
-    if (SUCCEEDED(g_chimeVoice->SubmitSourceBuffer(&buf))) {
-        g_chimeVoice->Start(0);
-    }
+    wbuf[i] = 0;
+
+    XNotifyQueueUI_t fnNotify = reinterpret_cast<XNotifyQueueUI_t>(proc);
+    fnNotify(14, 0, 2, wbuf, NULL); // 14 = XNOTIFYUI_TYPE_ACHIEVEMENTUNLOCKED (plays native bloop!)
 }
 #endif
 
@@ -263,7 +223,7 @@ bool UnlockFenixAchievement(const std::string& id, ToastPopup& outPopup) {
             outPopup.totalFrames = 270; // ~4.5s at 60fps
             outPopup.framesRemaining = 270;
 #ifdef _XBOX
-            PlayAchievementChimeSound();
+            PlayAchievementChimeSound(all[i].title, all[i].gamerscore);
 #endif
             return true;
         }

@@ -773,27 +773,110 @@ static void RenderFileManagerScreen(const AppState& state) {
 
 static void RenderCloudBrowserScreen(const AppState& state) {
     const CloudBrowserState& cb = state.cloudBrowser;
-    std::string sub = state.settings.advancedMode
-        ? (state.settings.cloudHost + "  >  " + cb.currentPath)
-        : (std::string(FenixI18n::Tr(FenixI18n::Key::CloudPersonalDrive)) + "  >  " + cb.currentPath);
+    std::string sub = cb.setupMode
+        ? "Conecte seu PC, NAS ou servidor privado ao Xbox 360"
+        : (state.settings.advancedMode
+            ? (state.settings.cloudHost + "  >  " + cb.currentPath)
+            : (std::string(FenixI18n::Tr(FenixI18n::Key::CloudPersonalDrive)) + "  >  " + cb.currentPath));
     DrawScreenHeader(FenixI18n::Tr(FenixI18n::Key::ScreenCloudBrowser), sub,
                      cb.online ? FenixI18n::Tr(FenixI18n::Key::SetOnline) : FenixI18n::Tr(FenixI18n::Key::SetOffline),
                      cb.online ? FenixTheme::COLOR_SUCCESS : FenixTheme::COLOR_WARNING);
 
     float px = FenixTheme::MARGIN_X;
     float py = 102.0f;
-    float leftW = 760.0f;
-    float rightX = px + leftW + 18.0f;
+    float leftW = 736.0f;
+    float rightX = px + leftW + 20.0f;
     float rightW = FenixTheme::SCREEN_W - rightX - px;
     float panelH = 516.0f;
+
+    if (cb.setupMode) {
+        // Left Pane: Connect Your Own Cloud Form (interactive via Xbox Virtual Keyboard)
+        DrawPanel(px, py, leftW, panelH, false, FenixTheme::RADIUS_MD);
+        g_fonts.DrawText(px + 24.0f, py + 20.0f, "Conectar Sua Propria Nuvem",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE);
+        DrawRect(px + 24.0f, py + 54.0f, leftW - 48.0f, 1.0f, FenixTheme::COLOR_DIVIDER);
+
+        char portBuf[16];
+        F3NIX_SNPRINTF(portBuf, sizeof(portBuf), "%d", state.settings.cloudPort);
+        std::string hostVal = state.settings.cloudHost.empty() ? "(Nao configurado)" : state.settings.cloudHost;
+        std::string tokenVal = state.settings.cloudToken.empty() ? "(Opcional / Sem senha)" : "************";
+
+        const char* fieldTitles[5] = {
+            "Endereco do Servidor (IP ou Dominio)",
+            "Porta de Conexao",
+            "Chave / Token de Acesso",
+            "Conectar e Testar Agora",
+            "Desconectar Nuvem"
+        };
+        std::string fieldVals[5] = {
+            hostVal,
+            std::string(portBuf),
+            tokenVal,
+            "Salvar e Abrir",
+            state.settings.cloudEnabled ? "Desativar" : "Desativada"
+        };
+
+        for (int i = 0; i < 5; ++i) {
+            float ry = py + 72.0f + i * 74.0f;
+            bool focused = (i == cb.setupCursor);
+            D3DCOLOR bg = FenixTheme::COLOR_SURFACE_ALT;
+            if (focused) {
+                if (i == 3) bg = FenixTheme::COLOR_ACCENT_FENIX;
+                else if (i == 4) bg = FenixTheme::COLOR_DANGER;
+                else bg = FenixTheme::COLOR_SURFACE_FOCUS;
+            }
+            DrawRoundedRect(px + 24.0f, ry, leftW - 48.0f, 62.0f, FenixTheme::RADIUS_SM, bg);
+            if (focused && i < 3) {
+                DrawFocusBarLeft(px + 24.0f, ry + 10.0f, 42.0f);
+            }
+            g_fonts.DrawText(px + 42.0f, ry + 10.0f, fieldTitles[i],
+                             FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+            g_fonts.DrawText(px + 42.0f, ry + 36.0f, TruncateText(fieldVals[i], 46),
+                             (focused && i >= 3) ? 0xEEFFFFFF : (i < 3 ? FenixTheme::COLOR_FOCUS : FenixTheme::COLOR_TEXT_SECONDARY),
+                             FenixTheme::FONT_SM);
+        }
+
+        if (!cb.statusMessage.empty()) {
+            g_fonts.DrawText(px + 24.0f, py + panelH - 38.0f, TruncateText(cb.statusMessage, 64),
+                             cb.online ? FenixTheme::COLOR_SUCCESS : FenixTheme::COLOR_WARNING, FenixTheme::FONT_SM);
+        }
+
+        // Right Pane: Simple 3-Step Guide to Connect Any Personal Cloud
+        DrawPanel(rightX, py, rightW, panelH, false, FenixTheme::RADIUS_MD);
+        g_fonts.DrawText(rightX + 22.0f, py + 20.0f, "Como conectar",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE);
+        DrawRect(rightX + 22.0f, py + 54.0f, rightW - 44.0f, 1.0f, FenixTheme::COLOR_DIVIDER);
+
+        DrawBadge(rightX + 22.0f, py + 72.0f, 76.0f, 24.0f, "PASSO 1", 0xFF1E293B);
+        g_fonts.DrawText(rightX + 22.0f, py + 104.0f, "Use seu PC, NAS ou VPS", FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(rightX + 22.0f, py + 130.0f, "Rode o F3NIX Bridge ou servidor HTTP", FenixTheme::COLOR_TEXT_SECONDARY, 0.78f);
+
+        DrawBadge(rightX + 22.0f, py + 174.0f, 76.0f, 24.0f, "PASSO 2", 0xFF1E293B);
+        g_fonts.DrawText(rightX + 22.0f, py + 206.0f, "Informe IP/Dominio e Token", FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(rightX + 22.0f, py + 232.0f, "Pressione A para abrir o teclado", FenixTheme::COLOR_TEXT_SECONDARY, 0.78f);
+
+        DrawBadge(rightX + 22.0f, py + 276.0f, 76.0f, 24.0f, "PASSO 3", 0xFF1E293B);
+        g_fonts.DrawText(rightX + 22.0f, py + 308.0f, "Seus jogos e saves na nuvem", FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(rightX + 22.0f, py + 334.0f, "Baixe jogos e sincronize backups", FenixTheme::COLOR_TEXT_SECONDARY, 0.78f);
+
+        float fy = FenixTheme::FOOTER_BAR_Y;
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(px + 14.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::A);
+        g_fonts.DrawText(px + 34.0f, fy, "Editar / Conectar", FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(px + 234.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::B);
+        g_fonts.DrawText(px + 254.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+        return;
+    }
 
     // Left Pane: Cloud File List
     DrawPanel(px, py, leftW, panelH, false, FenixTheme::RADIUS_MD);
     if (!cb.online) {
         DrawEmptyState(px, py, leftW, panelH, FenixI18n::Tr(FenixI18n::Key::CloudOffline),
-                       "Pressione Y para tentar reconectar.");
+                       "Pressione X para conectar sua propria nuvem.");
     } else if (cb.entries.empty()) {
-        DrawEmptyState(px, py, leftW, panelH, FenixI18n::Tr(FenixI18n::Key::CloudEmpty), "");
+        DrawEmptyState(px, py, leftW, panelH, FenixI18n::Tr(FenixI18n::Key::CloudEmpty),
+                       "Pressione X para trocar de servidor ou Y para atualizar.");
     } else {
         const float rowH = 46.0f;
         int total = static_cast<int>(cb.entries.size());
@@ -809,7 +892,7 @@ static void RenderCloudBrowserScreen(const AppState& state) {
             }
             DrawBadge(px + 26.0f, ry + 9.0f, 54.0f, 24.0f, e.isDirectory ? "DIR" : "ARQ",
                       e.isDirectory ? 0xFF0284C7 : 0xFF334155, 0xFFFFFFFF);
-            g_fonts.DrawText(px + 94.0f, ry + 10.0f, TruncateText(e.name, 42),
+            g_fonts.DrawText(px + 94.0f, ry + 10.0f, TruncateText(e.name, 40),
                              focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY,
                              FenixTheme::FONT_BODY);
         }
@@ -839,16 +922,19 @@ static void RenderCloudBrowserScreen(const AppState& state) {
                              FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
         }
 
-        DrawActionPill(rightX + 20.0f, py + panelH - 76.0f, rightW - 40.0f, 46.0f,
+        DrawActionPill(rightX + 20.0f, py + panelH - 134.0f, rightW - 40.0f, 44.0f,
                        FenixFont::XboxButton::A,
                        sel.isDirectory ? FenixI18n::Tr(FenixI18n::Key::FmOpen)
                                        : FenixI18n::Tr(FenixI18n::Key::CloudDownload),
                        true, true);
     }
 
+    DrawActionPill(rightX + 20.0f, py + panelH - 76.0f, rightW - 40.0f, 44.0f,
+                   FenixFont::XboxButton::X, "Configurar Nuvem", false, false);
+
     if (cb.downloading) {
         float barX = rightX + 20.0f;
-        float barY = py + 290.0f;
+        float barY = py + 266.0f;
         float barW = rightW - 40.0f;
         g_fonts.DrawText(barX, barY - 28.0f, TruncateText(cb.downloadName, 26), FenixTheme::COLOR_FOCUS, FenixTheme::FONT_SM);
         DrawProgressBar(barX, barY, barW, 14.0f, cb.downloadProgress, FenixTheme::COLOR_ACCENT_FENIX);
@@ -856,7 +942,7 @@ static void RenderCloudBrowserScreen(const AppState& state) {
         F3NIX_SNPRINTF(progBuf, sizeof(progBuf), "%d%%", static_cast<int>(cb.downloadProgress * 100.0f));
         g_fonts.DrawText(barX, barY + 22.0f, progBuf, FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SM);
     } else if (!cb.statusMessage.empty()) {
-        g_fonts.DrawText(rightX + 20.0f, py + 300.0f, TruncateText(cb.statusMessage, 32),
+        g_fonts.DrawText(rightX + 20.0f, py + 276.0f, TruncateText(cb.statusMessage, 32),
                          cb.online ? FenixTheme::COLOR_SUCCESS : FenixTheme::COLOR_WARNING, FenixTheme::FONT_SM);
     }
 
@@ -865,11 +951,14 @@ static void RenderCloudBrowserScreen(const AppState& state) {
     g_fonts.DrawXboxButtonGlyph(px + 14.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::A);
     g_fonts.DrawText(px + 34.0f, fy, FenixI18n::Tr(FenixI18n::Key::FmOpen), FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(px + 164.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::Y);
-    g_fonts.DrawText(px + 184.0f, fy, FenixI18n::Tr(FenixI18n::Key::CloudRefresh), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+    g_fonts.DrawXboxButtonGlyph(px + 160.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::X);
+    g_fonts.DrawText(px + 180.0f, fy, "Conectar Nuvem", FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY);
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(px + 334.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::B);
-    g_fonts.DrawText(px + 354.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+    g_fonts.DrawXboxButtonGlyph(px + 360.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::Y);
+    g_fonts.DrawText(px + 380.0f, fy, FenixI18n::Tr(FenixI18n::Key::CloudRefresh), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+    SetColorPipeline();
+    g_fonts.DrawXboxButtonGlyph(px + 510.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::B);
+    g_fonts.DrawText(px + 530.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
 }
 
 // ============================================================================

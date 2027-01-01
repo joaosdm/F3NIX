@@ -93,6 +93,8 @@ struct CloudBrowserState {
     int selectedIndex;
     int scrollOffset;
     bool online;
+    bool setupMode;
+    int setupCursor; // 0=Host, 1=Port, 2=Token, 3=Connect, 4=Disconnect
     bool downloading;
     float downloadProgress;
     std::string downloadName;
@@ -100,7 +102,8 @@ struct CloudBrowserState {
 
     CloudBrowserState()
         : currentPath("/"), selectedIndex(0), scrollOffset(0),
-          online(false), downloading(false), downloadProgress(0.0f) {}
+          online(false), setupMode(false), setupCursor(0),
+          downloading(false), downloadProgress(0.0f) {}
 };
 
 struct StreamPlayState {

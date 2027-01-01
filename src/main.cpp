@@ -718,13 +718,76 @@ int main() {
                 }
             } else if (state.activeScreen == FenixUI::Screen::CloudBrowser) {
                 FenixUI::CloudBrowserState& cb = state.cloudBrowser;
-                if (pressed & XINPUT_GAMEPAD_B) {
+                if (cb.setupMode) {
+                    if (pressed & XINPUT_GAMEPAD_B) {
+                        if (cb.online) {
+                            cb.setupMode = false;
+                        } else {
+                            state.activeScreen = FenixUI::Screen::Home;
+                        }
+                    } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                        cb.setupCursor = (cb.setupCursor + 1) % 5;
+                    } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                        cb.setupCursor = (cb.setupCursor + 4) % 5;
+                    } else if (pressed & XINPUT_GAMEPAD_A) {
+                        if (cb.setupCursor == 0) {
+                            std::string val;
+                            if (PromptVirtualKeyboard(L"F3NIX Cloud", L"Digite o IP ou dominio da sua nuvem:",
+                                                      state.settings.cloudHost, val)) {
+                                state.settings.cloudHost = val;
+                                FenixConfig::Save(state.settings);
+                                cb.statusMessage = "Servidor atualizado: " + val;
+                            }
+                        } else if (cb.setupCursor == 1) {
+                            char pbuf[16];
+                            F3NIX_SNPRINTF(pbuf, sizeof(pbuf), "%d", state.settings.cloudPort);
+                            std::string val;
+                            if (PromptVirtualKeyboard(L"F3NIX Cloud", L"Digite a porta (ex: 80 ou 8080):",
+                                                      std::string(pbuf), val)) {
+                                int p = std::atoi(val.c_str());
+                                if (p > 0 && p <= 65535) {
+                                    state.settings.cloudPort = p;
+                                    FenixConfig::Save(state.settings);
+                                    cb.statusMessage = "Porta atualizada: " + val;
+                                }
+                            }
+                        } else if (cb.setupCursor == 2) {
+                            std::string val;
+                            if (PromptVirtualKeyboard(L"F3NIX Cloud", L"Digite sua chave / token de acesso:",
+                                                      state.settings.cloudToken, val)) {
+                                state.settings.cloudToken = val;
+                                FenixConfig::Save(state.settings);
+                                cb.statusMessage = "Token salvo com seguranca.";
+                            }
+                        } else if (cb.setupCursor == 3) {
+                            state.settings.cloudEnabled = true;
+                            FenixConfig::Save(state.settings);
+                            cb.currentPath = "/";
+                            RefreshCloudBrowser(cb, state.settings);
+                            if (cb.online) {
+                                cb.setupMode = false;
+                            } else {
+                                cb.statusMessage = "Nao foi possivel conectar. Verifique servidor/porta/token.";
+                            }
+                        } else if (cb.setupCursor == 4) {
+                            state.settings.cloudEnabled = false;
+                            FenixConfig::Save(state.settings);
+                            cb.online = false;
+                            cb.entries.clear();
+                            cb.statusMessage = "Nuvem desconectada.";
+                        }
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_B) {
                     if (cb.currentPath == "/" || cb.currentPath.empty()) {
                         state.activeScreen = FenixUI::Screen::Home;
                     } else {
                         cb.currentPath = ParentRemotePath(cb.currentPath);
                         RefreshCloudBrowser(cb, state.settings);
                     }
+                } else if (pressed & XINPUT_GAMEPAD_X) {
+                    cb.setupMode = true;
+                    cb.setupCursor = 0;
+                    cb.statusMessage.clear();
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
                     if (!cb.entries.empty() && cb.selectedIndex + 1 < static_cast<int>(cb.entries.size())) {
                         cb.selectedIndex++;
@@ -1126,6 +1189,8 @@ int main() {
                         } else if (state.quickStripIndex == 2) {
                             state.cloudBrowser.currentPath = "/";
                             RefreshCloudBrowser(state.cloudBrowser, state.settings);
+                            state.cloudBrowser.setupMode = (!state.cloudBrowser.online || state.settings.cloudHost.empty());
+                            state.cloudBrowser.setupCursor = 0;
                             state.activeScreen = FenixUI::Screen::CloudBrowser;
                         } else if (state.quickStripIndex == 3) {
                             state.fileManager.activeDriveIndex = 0;

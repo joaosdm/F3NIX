@@ -3,8 +3,50 @@
 #include "f3nix_compat.h"
 
 #include <algorithm>
+#include <cstdio>
 
 namespace FenixScanner {
+
+static uint32_t ReadBE32(const unsigned char* p) {
+    return (static_cast<uint32_t>(p[0]) << 24) |
+           (static_cast<uint32_t>(p[1]) << 16) |
+           (static_cast<uint32_t>(p[2]) << 8)  |
+           static_cast<uint32_t>(p[3]);
+}
+
+// Reads the 8-hex-char TitleID from an Xbox 360 XEX2 header (Execution Info 0x00040006)
+static std::string ReadXexTitleId(const std::string& xexPath) {
+    FILE* f = std::fopen(xexPath.c_str(), "rb");
+    if (!f) return "";
+    unsigned char hdr[24];
+    if (std::fread(hdr, 1, 24, f) != 24 ||
+        hdr[0] != 'X' || hdr[1] != 'E' || hdr[2] != 'X' || hdr[3] != '2') {
+        std::fclose(f);
+        return "";
+    }
+    uint32_t optCount = ReadBE32(hdr + 20);
+    if (optCount > 128) optCount = 128;
+    std::string result;
+    for (uint32_t i = 0; i < optCount; ++i) {
+        unsigned char entry[8];
+        if (std::fread(entry, 1, 8, f) != 8) break;
+        uint32_t key = ReadBE32(entry);
+        uint32_t val = ReadBE32(entry + 4);
+        if (key == 0x00040006) {
+            if (std::fseek(f, static_cast<long>(val + 12), SEEK_SET) == 0) {
+                unsigned char tid[4];
+                if (std::fread(tid, 1, 4, f) == 4) {
+                    char buf[16];
+                    std::sprintf(buf, "%02X%02X%02X%02X", tid[0], tid[1], tid[2], tid[3]);
+                    result = buf;
+                }
+            }
+            break;
+        }
+    }
+    std::fclose(f);
+    return result;
+}
 
 static bool CompareGamesByTitle(const GameEntry& a, const GameEntry& b) {
     return a.title < b.title;
@@ -27,6 +69,7 @@ void ScanXexDirectory(const std::string& rootPath, GameType::Value type, std::ve
                 GameEntry entry;
                 entry.title = fd.cFileName;
                 entry.execPath = xexPath;
+                entry.titleId = ReadXexTitleId(xexPath);
                 entry.type = type;
                 out.push_back(entry);
             }
@@ -35,7 +78,7 @@ void ScanXexDirectory(const std::string& rootPath, GameType::Value type, std::ve
 
     FindClose(hFind);
 #else
-    (void)rootPath; (void)type; (void)out;
+    (void)rootPath; (void)type; (void)out; (void)ReadXexTitleId;
 #endif
 }
 

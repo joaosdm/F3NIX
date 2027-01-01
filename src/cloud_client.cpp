@@ -14,25 +14,111 @@ namespace FenixCloud {
 Client::Client(const CloudConfig& cfg) : m_cfg(cfg) {}
 
 #ifdef _XBOX
+static bool UdpDnsQuery(const std::string& host, const char* dnsServerIp, in_addr& outAddr) {
+    SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s == INVALID_SOCKET) return false;
+
+    DWORD timeoutMs = 2500;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
+
+    // Build minimal DNS A-record query packet
+    unsigned char pkt[512];
+    ZeroMemory(pkt, sizeof(pkt));
+    pkt[0] = 0xF3; pkt[1] = 0x39; // Transaction ID
+    pkt[2] = 0x01; pkt[3] = 0x00; // Standard query, recursion desired
+    pkt[4] = 0x00; pkt[5] = 0x01; // QDCOUNT = 1
+
+    size_t pos = 12;
+    size_t start = 0;
+    while (start < host.size() && pos < 480) {
+        size_t dot = host.find('.', start);
+        if (dot == std::string::npos) dot = host.size();
+        size_t len = dot - start;
+        if (len == 0 || len > 63 || pos + 1 + len >= 480) { closesocket(s); return false; }
+        pkt[pos++] = static_cast<unsigned char>(len);
+        std::memcpy(pkt + pos, host.data() + start, len);
+        pos += len;
+        start = (dot < host.size()) ? (dot + 1) : host.size();
+    }
+    pkt[pos++] = 0x00; // End of QNAME
+    pkt[pos++] = 0x00; pkt[pos++] = 0x01; // QTYPE = A
+    pkt[pos++] = 0x00; pkt[pos++] = 0x01; // QCLASS = IN
+
+    sockaddr_in dst;
+    ZeroMemory(&dst, sizeof(dst));
+    dst.sin_family = AF_INET;
+    dst.sin_port = htons(53);
+    dst.sin_addr.s_addr = inet_addr(dnsServerIp);
+
+    if (sendto(s, reinterpret_cast<const char*>(pkt), static_cast<int>(pos), 0,
+               reinterpret_cast<sockaddr*>(&dst), sizeof(dst)) <= 0) {
+        closesocket(s);
+        return false;
+    }
+
+    unsigned char resp[512];
+    int rlen = recv(s, reinterpret_cast<char*>(resp), sizeof(resp), 0);
+    closesocket(s);
+    if (rlen < 16 || resp[0] != 0xF3 || resp[1] != 0x39) return false;
+
+    int ancount = (resp[6] << 8) | resp[7];
+    if (ancount <= 0) return false;
+
+    // Skip question section
+    size_t off = pos;
+    for (int i = 0; i < ancount && off + 12 <= static_cast<size_t>(rlen); ++i) {
+        // Name (either pointer 0xC0xx or labels)
+        if ((resp[off] & 0xC0) == 0xC0) {
+            off += 2;
+        } else {
+            while (off < static_cast<size_t>(rlen) && resp[off] != 0) off += 1 + resp[off];
+            off++;
+        }
+        if (off + 10 > static_cast<size_t>(rlen)) break;
+        int rtype = (resp[off] << 8) | resp[off + 1];
+        int rdlen = (resp[off + 8] << 8) | resp[off + 9];
+        off += 10;
+        if (rtype == 1 && rdlen == 4 && off + 4 <= static_cast<size_t>(rlen)) {
+            std::memcpy(&outAddr.s_addr, resp + off, 4);
+            return true;
+        }
+        off += static_cast<size_t>(rdlen);
+    }
+    return false;
+}
+
 static bool ResolveBridgeAddr(const std::string& host, in_addr& outAddr) {
     unsigned long ip = inet_addr(host.c_str());
     if (ip != INADDR_NONE) {
         outAddr.s_addr = ip;
         return true;
     }
+
+    // Wait briefly if Xbox 360 DHCP is still initializing
+    XNADDR xnaddr;
+    for (int w = 0; w < 20; ++w) {
+        DWORD st = XNetGetTitleXnAddr(&xnaddr);
+        if (st != XNET_GET_XNADDR_PENDING) break;
+        Sleep(150);
+    }
+
     XNDNS* pDns = NULL;
-    if (XNetDnsLookup(host.c_str(), NULL, &pDns) != 0 || !pDns) {
-        return false;
+    if (XNetDnsLookup(host.c_str(), NULL, &pDns) == 0 && pDns) {
+        for (int i = 0; i < 40 && pDns->iStatus == WSAEINPROGRESS; ++i) {
+            Sleep(50);
+        }
+        bool ok = (pDns->iStatus == 0 && pDns->cina > 0);
+        if (ok) {
+            outAddr = pDns->aina[0];
+        }
+        XNetDnsRelease(pDns);
+        if (ok) return true;
     }
-    for (int i = 0; i < 60 && pDns->iStatus == WSAEINPROGRESS; ++i) {
-        Sleep(50);
-    }
-    bool ok = (pDns->iStatus == 0 && pDns->cina > 0);
-    if (ok) {
-        outAddr = pDns->aina[0];
-    }
-    XNetDnsRelease(pDns);
-    return ok;
+
+    // Fallback: direct UDP DNS query (bypasses liveblock / XNetDnsLookup failures)
+    if (UdpDnsQuery(host, "1.1.1.1", outAddr)) return true;
+    if (UdpDnsQuery(host, "8.8.8.8", outAddr)) return true;
+    return false;
 }
 
 static SOCKET ConnectToBridge(const CloudConfig& cfg) {

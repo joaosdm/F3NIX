@@ -117,20 +117,26 @@ static void DrawRectGradient(float x, float y, float w, float h, D3DCOLOR topCol
     g_device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(Vertex2D));
 }
 
-static void DrawTexturedRect(float x, float y, float w, float h, IDirect3DTexture9* tex) {
+static void DrawTexturedRectUV(float x, float y, float w, float h, IDirect3DTexture9* tex, float u0, float v0, float u1, float v1) {
     if (!tex) return;
     TexturedVertex2D verts[4] = {
-        { x,     y,     0xFFFFFFFF, 0.0f, 0.0f },
-        { x + w, y,     0xFFFFFFFF, 1.0f, 0.0f },
-        { x,     y + h, 0xFFFFFFFF, 0.0f, 1.0f },
-        { x + w, y + h, 0xFFFFFFFF, 1.0f, 1.0f },
+        { x,     y,     0xFFFFFFFF, u0, v0 },
+        { x + w, y,     0xFFFFFFFF, u1, v0 },
+        { x,     y + h, 0xFFFFFFFF, u0, v1 },
+        { x + w, y + h, 0xFFFFFFFF, u1, v1 },
     };
     g_device->SetTexture(0, tex);
+    g_device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+    g_device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
     g_device->SetVertexDeclaration(g_vdeclTex);
     g_device->SetVertexShader(g_vsTex);
     g_device->SetPixelShader(g_psTex);
     g_device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TexturedVertex2D));
     SetColorPipeline();
+}
+
+static void DrawTexturedRect(float x, float y, float w, float h, IDirect3DTexture9* tex) {
+    DrawTexturedRectUV(x, y, w, h, tex, 0.0f, 0.0f, 1.0f, 1.0f);
 }
 
 static void DrawRect(float x, float y, float w, float h, D3DCOLOR color) {
@@ -151,11 +157,16 @@ static void DrawFocusRing(float x, float y, float w, float h) {
     DrawRect(x + w + gap - t, y - gap, t, h + gap * 2.0f, c);
 }
 
-static void DrawLiquidGlassCard(float x, float y, float w, float h, bool focused, IDirect3DTexture9* coverTex = NULL) {
+static void DrawLiquidGlassCard(float x, float y, float w, float h, bool focused, IDirect3DTexture9* coverTex = NULL, bool cropFrontBoxArt = false) {
     DrawDropShadow(x, y, w, h, focused ? 12.0f : 6.0f);
 
     if (coverTex) {
-        DrawTexturedRect(x, y, w, h, coverTex);
+        if (cropFrontBoxArt) {
+            // XboxUnity Cover.jpg is a full DVD wrap (back + spine + front); crop right 47% for crisp front art
+            DrawTexturedRectUV(x, y, w, h, coverTex, 0.53f, 0.0f, 1.0f, 1.0f);
+        } else {
+            DrawTexturedRect(x, y, w, h, coverTex);
+        }
         DrawRectGradient(x, y + h * 0.55f, w, h * 0.45f, 0x00000000, 0xAA000000);
     } else {
         DrawRectGradient(x, y, w, h, FenixTheme::COLOR_GLASS_CARD_TOP, FenixTheme::COLOR_GLASS_CARD_BOT);
@@ -166,21 +177,31 @@ static void DrawLiquidGlassCard(float x, float y, float w, float h, bool focused
     }
 }
 
-static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, bool preferBg) {
+static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, bool preferBg, bool* outIsWrapCover = NULL) {
+    if (outIsWrapCover) *outIsWrapCover = false;
     if (preferBg && !g.bgPath.empty()) {
         IDirect3DTexture9* t = g_textures.GetOrLoadFromFile(g.bgPath);
-        if (t) return t;
+        if (t) {
+            if (outIsWrapCover && g.bgPath.find("Covers\\") != std::string::npos) *outIsWrapCover = true;
+            return t;
+        }
     }
     if (!g.coverPath.empty()) {
         IDirect3DTexture9* t = g_textures.GetOrLoadFromFile(g.coverPath);
-        if (t) return t;
+        if (t) {
+            if (outIsWrapCover && g.coverPath.find("Covers\\") != std::string::npos) *outIsWrapCover = true;
+            return t;
+        }
     }
     if (!g.titleId.empty()) {
         std::string cachedCover = "game:\\Assets\\Covers\\" + g.titleId + ".jpg";
         DWORD attr = GetFileAttributesA(cachedCover.c_str());
         if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
             IDirect3DTexture9* t = g_textures.GetOrLoadFromFile(cachedCover);
-            if (t) return t;
+            if (t) {
+                if (outIsWrapCover) *outIsWrapCover = true;
+                return t;
+            }
         }
     }
     if (!g.embeddedIconPng.empty()) {
@@ -803,9 +824,10 @@ void Renderer::RenderFrame(const AppState& state) {
         float size = focused ? FenixTheme::TILE_FOCUS_SIZE : FenixTheme::TILE_IDLE_SIZE;
         const FenixScanner::GameEntry& g = state.games[state.filteredIndices[i]];
 
-        IDirect3DTexture9* coverTex = ResolveGameArtwork(g, false);
+        bool isWrapCover = false;
+        IDirect3DTexture9* coverTex = ResolveGameArtwork(g, false, &isWrapCover);
 
-        DrawLiquidGlassCard(curX, FenixTheme::TOP_ROW_Y, size, size, focused, coverTex);
+        DrawLiquidGlassCard(curX, FenixTheme::TOP_ROW_Y, size, size, focused, coverTex, isWrapCover);
         if (!coverTex) {
             // Styled fallback tile with top accent stripe, type badge, and game title
             DrawRect(curX, FenixTheme::TOP_ROW_Y, size, 4.0f, focused ? 0xFF38BDF8 : 0x66FF6B2B);

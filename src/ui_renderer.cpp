@@ -386,9 +386,9 @@ static void DrawGameTile(float x, float y, float w, float h, bool focused, IDire
             float dstAspect = w / h;
 
             // Only apply XboxUnity full-DVD-wrap front-cover crop when the texture is ACTUALLY
-            // a high-res DVD wrap (aspect ~1.40..1.62 and width >= 900)!
-            // Never apply DVD-wrap crop to Steam capsules, portraits, or square front covers!
-            if (allowWrapDetect && dstAspect < 1.2f && texAspect >= 1.35f && texAspect <= 1.62f && desc.Width >= 900) {
+            // a DVD wrap (aspect ~1.36..1.62 and width >= 500, e.g. 850x570 or 1800x1200)!
+            // Never apply DVD-wrap crop to Steam capsules (2.14), 16:9 (1.78), portraits (0.67), or squares (1.0)!
+            if (allowWrapDetect && dstAspect < 1.2f && texAspect >= 1.36f && texAspect <= 1.62f && desc.Width >= 500) {
                 u0 = 0.545f; u1 = 0.985f;
                 v0 = 0.145f; v1 = 0.970f;
                 texW *= (u1 - u0);

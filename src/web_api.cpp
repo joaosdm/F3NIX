@@ -103,7 +103,7 @@ static void HandleHttpClient(SOCKET client) {
             target.push_back(*p++);
         }
         g_pendingNav = target;
-        SendHttp(client, "200 OK", "application/json", "{\"nav\":\"" + target + "\"}");
+        SendHttpResponse(client, "200 OK", "application/json", "{\"nav\":\"" + target + "\"}");
     } else if (std::strncmp(req, "GET / ", 6) == 0) {
         SendHttpResponse(client, "200 OK", "text/html; charset=utf-8", BuildDashboardHtml());
 #ifdef F3NIX_DEV_CAPTURE

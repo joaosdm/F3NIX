@@ -4,15 +4,6 @@
 #include <xtl.h>
 #include <cstring>
 
-extern "C" {
-    VOID __stdcall XamLoaderLaunchTitleEx(
-        LPCSTR szLaunchPath,
-        LPCSTR szMountPath,
-        LPCSTR szCmdLine,
-        DWORD dwFlags
-    );
-}
-
 static bool EndsWithIgnoreCase(const std::string& s, const char* suffix) {
     std::size_t slen = std::strlen(suffix);
     if (s.size() < slen) return false;
@@ -60,9 +51,7 @@ bool LaunchXex(const std::string& xexPath) {
 #ifdef _XBOX
     if (EndsWithIgnoreCase(xexPath, ".xbe")) {
         std::string ntExec = ToNtDevicePath(xexPath);
-        std::size_t slash = ntExec.find_last_of('\\');
-        std::string ntDir = (slash != std::string::npos) ? ntExec.substr(0, slash) : "";
-        XamLoaderLaunchTitleEx(ntExec.c_str(), ntDir.c_str(), NULL, 0);
+        XLaunchNewImage(ntExec.c_str(), 0);
         return true;
     }
     XLaunchNewImage(xexPath.c_str(), 0);

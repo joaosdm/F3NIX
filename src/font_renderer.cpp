@@ -181,6 +181,21 @@ bool FontRenderer::Init(
                 }
             }
         }
+        static const char* kBtnFiles[5] = {
+            "game:\\Assets\\icons\\btn_a.png",
+            "game:\\Assets\\icons\\btn_b.png",
+            "game:\\Assets\\icons\\btn_x.png",
+            "game:\\Assets\\icons\\btn_y.png",
+            "game:\\Assets\\icons\\btn_start.png"
+        };
+        for (int i = 0; i < 5; ++i) {
+            m_btnTex[i] = NULL;
+            D3DXCreateTextureFromFileExA(
+                m_device, kBtnFiles[i], D3DX_DEFAULT_NONPOW2, D3DX_DEFAULT_NONPOW2,
+                1, 0, D3DFMT_UNKNOWN, D3DPOOL_DEFAULT,
+                D3DX_FILTER_LINEAR, D3DX_FILTER_NONE, 0, NULL, NULL, &m_btnTex[i]
+            );
+        }
     }
     m_loaded = (m_device != NULL);
     return m_loaded;
@@ -190,6 +205,12 @@ void FontRenderer::Shutdown() {
     if (m_atlasTex) {
         m_atlasTex->Release();
         m_atlasTex = NULL;
+    }
+    for (int i = 0; i < 5; ++i) {
+        if (m_btnTex[i]) {
+            m_btnTex[i]->Release();
+            m_btnTex[i] = NULL;
+        }
     }
     m_device = NULL;
     m_loaded = false;
@@ -382,6 +403,32 @@ static uint32_t ButtonBrightColor(XboxButton::Value btn) {
 
 void FontRenderer::DrawXboxButtonGlyph(float cx, float cy, float radius, XboxButton::Value btn) {
     if (!m_device) return;
+
+    // Prefer studio-grade 4x-supersampled 3D glossy Xbox jewel PNGs when available
+    int bIdx = static_cast<int>(btn);
+    if (bIdx >= 0 && bIdx < 5 && m_btnTex[bIdx] && m_vdeclTex && m_vsTex && m_psTex) {
+        float r = radius * 1.18f;
+        AtlasGlyphVertex q[4] = {
+            { cx - r, cy - r, 0xFFFFFFFF, 0.0f, 0.0f },
+            { cx + r, cy - r, 0xFFFFFFFF, 1.0f, 0.0f },
+            { cx - r, cy + r, 0xFFFFFFFF, 0.0f, 1.0f },
+            { cx + r, cy + r, 0xFFFFFFFF, 1.0f, 1.0f }
+        };
+        m_device->SetTexture(0, m_btnTex[bIdx]);
+        m_device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        m_device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        m_device->SetVertexDeclaration(m_vdeclTex);
+        m_device->SetVertexShader(m_vsTex);
+        m_device->SetPixelShader(m_psTex);
+        m_device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, q, sizeof(AtlasGlyphVertex));
+        if (m_vdeclColor && m_vsColor && m_psColor) {
+            m_device->SetTexture(0, NULL);
+            m_device->SetVertexDeclaration(m_vdeclColor);
+            m_device->SetVertexShader(m_vsColor);
+            m_device->SetPixelShader(m_psColor);
+        }
+        return;
+    }
 
     // 1. Soft drop shadow underneath jewel
     DrawDiscFan(m_device, cx, cy + 1.8f, radius + 1.6f, radius + 1.6f, 0x88000000, 0x00000000);

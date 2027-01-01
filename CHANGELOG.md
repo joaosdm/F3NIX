@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added (PS5-UX Visual Engine, AI Artwork Curator & Complete USB Release)
+- **PS5-UX Liquid Glass D3D9 Engine (`src/ui_renderer.cpp`, `src/font_renderer.cpp`, `src/asset_loader.cpp`):**
+  - Added HLSL `ps_2_0` SDF rounded-corner shaders (`ps_rounded_color`, `ps_rounded_tex`, `ps_rounded_ring`) for anti-aliased rounded game tiles (`132×132` focused / `96×96` idle), pill buttons, and focus rings.
+  - Added proportional anti-aliased `Ubuntu Regular` PNG font atlas (`assets/font_atlas.png`) with UTF-8 sanitizer (removes `™`/`®` and normalizes Latin accents) and studio-grade 4× supersampled 3D glossy Xbox 360 jewel button PNGs (`assets/icons/btn_*.png`).
+  - Replaced Quick Access strip with 6 full-bleed 4× supersampled Liquid Glass cards (`assets/cards/card_*.jpg`) featuring 1-click **F3NIX Store**, **Emulators**, **Orbita**, **F3NIX Cloud**, **File Manager**, and **Settings**.
+  - Added `MipLevels = 1` fast texture decoding, 1 texture/frame USB load budget, 320 ms backdrop debounce, infinite wrap-around carousel scrolling, and Left Analog Stick + hold-to-repeat navigation.
+- **Game Options Modal (`[X]`) & Async Uninstall (`src/main.cpp`, `src/ui_renderer.cpp`, `src/ui_renderer.h`):**
+  - Added `[X]` Game Options modal with **Edit Game Name** (native `XShowKeyboardUI`), **Refresh Cover & Wallpaper**, **Hide Game** (`game:\hidden.txt`), **System Settings**, and **Uninstall Game**.
+  - Upgraded game uninstall to an async background worker with live progress bar and success/error confirmation popup.
+- **Xbox 360 Drive Mounting, Networking & Clean Scanner (`src/main.cpp`, `src/scanner.cpp`, `src/cloud_client.cpp`, `src/updater.cpp`):**
+  - Mounted `Hdd1:`, `HddX:`, `Usb0:`, `Usb1:`, `Usb2:`, `Flash:` at boot via `ObCreateSymbolicLink`.
+  - Added `SO_MARKINSECURE` (`0x5801`) on outbound TCP/UDP sockets and direct UDP DNS fallback (`1.1.1.1` / `8.8.8.8`) for reliable `api.f3nix.cloud` connectivity even with `liveblock = true`.
+  - Added XEX2 TitleID header parsing, system/cache package filtering (`FFFE07D1`/`FFFE07D2`/`Progress Cache`), and title cleanup (`Super_Bomba_Patch_8` → `Super Bomba Patch 8`, `FortniteS1` → `Fortnite`).
+- **VPS AI Artwork Curator & Complete USB Release CI (`tools/f3nix_ai_curator.py`, `tools/f3nix_cloud_bridge.py`, `.github/workflows/build-xex.yml`):**
+  - Added strict sequel-aware HD backdrop/cover matching on `f3nix_cloud_bridge.py` and automated **Gemini Vision + Gemini Flash Image** curation (`tools/f3nix_ai_curator.py`) scheduled on VPS.
+  - Upgraded GitHub Actions workflow to auto-publish OTA updates on `main` and package a clean public **`F3NIX-Complete-USB.zip`** release bundle (pre-installing **Orbita** & **SNES360 Enhanced** with zero personal credentials).
+
 ### Added (Automated Windows XEDK CI & First `F3NIX.xex` Binary)
 - **Native Windows Build Script (`tools/build_xex.ps1`):**
   - Compiles all 29 C++ sources (`src/*.cpp`) with XEDK 21256.3 PowerPC `cl.exe`, links `build/F3NIX.exe` via `link.exe`, and packages `build/F3NIX.xex` via `imagexex.exe` with SHA256 output.

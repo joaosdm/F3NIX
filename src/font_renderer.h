@@ -28,7 +28,11 @@ public:
           m_vdeclTex(NULL), m_vsTex(NULL), m_psTex(NULL),
           m_loaded(false)
 #endif
-    {}
+    {
+#ifdef _XBOX
+        for (int i = 0; i < 5; ++i) m_btnTex[i] = NULL;
+#endif
+    }
 
 #ifdef _XBOX
     bool Init(
@@ -54,6 +58,7 @@ private:
 #ifdef _XBOX
     IDirect3DDevice9* m_device;
     IDirect3DTexture9* m_atlasTex;
+    IDirect3DTexture9* m_btnTex[5];
     IDirect3DVertexDeclaration9* m_vdeclColor;
     IDirect3DVertexShader9* m_vsColor;
     IDirect3DPixelShader9* m_psColor;

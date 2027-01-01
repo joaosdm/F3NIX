@@ -517,7 +517,8 @@ int main() {
             state.games[i].title.find("Progress Cache") != std::string::npos ||
             state.games[i].title.find('_') != std::string::npos ||
             (state.games[i].titleId == "5454086B" && state.games[i].title.find("GTA") != std::string::npos) ||
-            (state.games[i].titleId == "5454082B" && state.games[i].title.find("GTA") != std::string::npos)) {
+            (state.games[i].titleId == "5454082B" && state.games[i].title.find("GTA") != std::string::npos) ||
+            (state.games[i].execPath.find("06759F9C") != std::string::npos && state.games[i].title == "GTA IV")) {
             needsRescan = true;
         }
     }

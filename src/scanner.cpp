@@ -153,6 +153,12 @@ static void ScanStfsSubfolder(const std::string& folder, GameType::Value type, s
                 entry.execPath = filePath;
                 entry.titleId = FenixSTFS::FormatTitleId(pkg.titleId);
                 entry.title = CleanGameTitle(rawTitle, entry.titleId);
+                // Distinguish GTA IV: Episodes from Liberty City (MediaID 06759F9C) from base GTA IV (both share TitleID 545407F2)
+                if (entry.titleId == "545407F2" && filePath.find("06759F9C") != std::string::npos) {
+                    entry.title = "GTA IV: Episodes from Liberty City";
+                    entry.coverPath = "game:\\Assets\\Covers\\545407F2_EFLC.jpg";
+                    entry.bgPath = "game:\\Assets\\Backdrops\\545407F2_EFLC.jpg";
+                }
                 entry.type = type;
                 entry.embeddedIconPng = pkg.thumbnailPng;
                 if (!IsSystemOrCacheTitle(entry.titleId, entry.title)) {

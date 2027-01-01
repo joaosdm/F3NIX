@@ -16,7 +16,28 @@ struct StorePackage {
     std::string fileName;
     std::string targetTitleId;
     std::string description;
+    uint64_t sizeBytes;
+    std::string sizeLabel;
+
+    StorePackage() : sizeBytes(0) {}
 };
+
+// Formats byte counts into human-readable labels (e.g. "112.5 MB", "7.2 MB", "850 KB")
+std::string FormatSizeBytes(uint64_t bytes);
+
+// Downloads Store hero/card artwork into game:\Assets\store\<id>.jpg if missing
+bool EnsureStoreArtwork(const FenixCloud::CloudConfig& cfg, const StorePackage& pkg);
+
+// Resolves executable launch path for single-file or folder packages
+std::string ResolvePackageLaunchXex(const StorePackage& pkg);
+
+// Installs a PT-BR translation directly into the owned game's folder with automatic backup
+// of original files (.f3nix_backup) and writes a .f3nix_ptbr_installed marker upon success.
+bool InstallTranslationPackage(const FenixCloud::CloudConfig& cfg,
+                               const StorePackage& pkg,
+                               const std::vector<FenixScanner::GameEntry>& games,
+                               FenixCloud::ProgressCallback cb,
+                               std::string& outStatus);
 
 // Returns built-in catalog of popular Xbox 360 homebrew & emulators (served via Cloud Bridge /Store/)
 std::vector<StorePackage> GetCatalog();

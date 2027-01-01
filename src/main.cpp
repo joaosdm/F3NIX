@@ -31,6 +31,58 @@
 
 static const int kVisibleListRows = 10;
 
+static bool IsNativePtBrTitleId(const std::string& tid) {
+    static const char* const kNativePtBr[] = {
+        "545408A7", // GTA V
+        "5454086B", // Max Payne 3
+        "4D5309C9", // Forza Horizon
+        "4D5308AB", // Gears of War 3
+        "4D530919", // Halo 4
+        "555308AE", // Assassin's Creed III
+        "555308C2", // Assassin's Creed IV: Black Flag
+        "555308CE", // Assassin's Creed Rogue
+        "5553088C", // Watch Dogs
+        "5553088B", // Far Cry 3
+        "555308CA", // Far Cry 4
+        "53510802", // Tomb Raider (2013)
+        NULL
+    };
+    for (int i = 0; kNativePtBr[i] != NULL; ++i) {
+        if (tid == kNativePtBr[i]) return true;
+    }
+    return false;
+}
+
+static bool HasNativeOrInstalledPortuguese(const std::vector<FenixScanner::GameEntry>& games,
+                                           const std::string& targetTid) {
+    if (targetTid.empty()) return false;
+    if (IsNativePtBrTitleId(targetTid)) return true;
+    for (std::size_t i = 0; i < games.size(); ++i) {
+        if (games[i].titleId != targetTid) continue;
+        // Check if path/title already explicitly indicates PT-BR
+        std::string upper = games[i].execPath + " " + games[i].title;
+        for (std::size_t k = 0; k < upper.size(); ++k) {
+            if (upper[k] >= 'a' && upper[k] <= 'z') upper[k] = static_cast<char>(upper[k] - 'a' + 'A');
+        }
+        if (upper.find("PTBR") != std::string::npos ||
+            upper.find("PT-BR") != std::string::npos ||
+            upper.find("PORTUGUES") != std::string::npos) {
+            return true;
+        }
+#ifdef _XBOX
+        std::size_t slash = games[i].execPath.find_last_of("\\/");
+        if (slash != std::string::npos) {
+            std::string marker = games[i].execPath.substr(0, slash) + "\\.f3nix_ptbr_installed";
+            DWORD attr = GetFileAttributesA(marker.c_str());
+            if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+                return true;
+            }
+        }
+#endif
+    }
+    return false;
+}
+
 static bool UserOwnsTitleId(const std::vector<FenixScanner::GameEntry>& games, const std::string& targetTid) {
     if (targetTid.empty()) return true;
     for (std::size_t i = 0; i < games.size(); ++i) {
@@ -41,10 +93,14 @@ static bool UserOwnsTitleId(const std::vector<FenixScanner::GameEntry>& games, c
 
 static bool IsStorePkgInstalled(const FenixStore::StorePackage& p) {
 #ifdef _XBOX
-    if (p.installDir.empty() || p.fileName.empty() || p.fileName == "*") return false;
-    std::string full = p.installDir + "\\" + p.fileName;
-    DWORD attr = GetFileAttributesA(full.c_str());
-    return (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY));
+    if (p.installDir.empty()) return false;
+    std::string xex = FenixStore::ResolvePackageLaunchXex(p);
+    if (!xex.empty()) {
+        DWORD xattr = GetFileAttributesA(xex.c_str());
+        if (xattr != INVALID_FILE_ATTRIBUTES && !(xattr & FILE_ATTRIBUTE_DIRECTORY)) return true;
+    }
+    DWORD attr = GetFileAttributesA(p.installDir.c_str());
+    return (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY));
 #else
     (void)p;
     return false;
@@ -53,10 +109,11 @@ static bool IsStorePkgInstalled(const FenixStore::StorePackage& p) {
 
 static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<FenixScanner::GameEntry>& games) {
     ss.rows.clear();
-    FenixUI::StoreRow rowHomebrew;    rowHomebrew.title    = "Jogos Homebrew Gratuitos";
+    FenixUI::StoreRow rowHomebrew;     rowHomebrew.title     = "Jogos Xbox 360 Gratuitos";
+    FenixUI::StoreRow rowRetro;        rowRetro.title        = "Jogos Retro (Emuladores)";
     FenixUI::StoreRow rowTranslations; rowTranslations.title = "Traducoes PT-BR para Seus Jogos";
-    FenixUI::StoreRow rowUtilities;   rowUtilities.title   = "Utilitarios do Console";
-    FenixUI::StoreRow rowInstalled;   rowInstalled.title   = "Apps Instalados & Atualizacoes";
+    FenixUI::StoreRow rowUtilities;    rowUtilities.title    = "Utilitarios & Streaming";
+    FenixUI::StoreRow rowInstalled;    rowInstalled.title    = "Emuladores & Apps Instalados";
 
     for (std::size_t i = 0; i < ss.allPackages.size(); ++i) {
         const FenixStore::StorePackage& p = ss.allPackages[i];
@@ -65,8 +122,11 @@ static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<Feni
             rowInstalled.items.push_back(p);
         } else if (p.category == "Homebrew") {
             rowHomebrew.items.push_back(p);
+        } else if (p.category == "EmulatorRom") {
+            rowRetro.items.push_back(p);
         } else if (p.category == "Translation") {
-            if (UserOwnsTitleId(games, p.targetTitleId)) {
+            if (UserOwnsTitleId(games, p.targetTitleId) &&
+                !HasNativeOrInstalledPortuguese(games, p.targetTitleId)) {
                 rowTranslations.items.push_back(p);
             }
         } else if (p.category == "Utility" || p.category == "Mod") {
@@ -75,6 +135,7 @@ static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<Feni
     }
 
     if (!rowHomebrew.items.empty())     ss.rows.push_back(rowHomebrew);
+    if (!rowRetro.items.empty())        ss.rows.push_back(rowRetro);
     if (!rowTranslations.items.empty()) ss.rows.push_back(rowTranslations);
     if (!rowUtilities.items.empty())    ss.rows.push_back(rowUtilities);
     if (!rowInstalled.items.empty())    ss.rows.push_back(rowInstalled);
@@ -366,10 +427,29 @@ struct StoreInstallTask {
     FenixUI::AppState* state;
 };
 
-static void StoreInstallProgressCb(float progress01, uint64_t, uint64_t) {
+static void StoreInstallProgressCb(float progress01, uint64_t doneBytes, uint64_t totalBytes) {
     if (g_activeStoreInstall) {
         g_activeStoreInstall->installProgress = progress01;
+        if (totalBytes > 0) {
+            g_activeStoreInstall->installStatusDetail =
+                "Baixando: " + FenixStore::FormatSizeBytes(doneBytes) + " / " + FenixStore::FormatSizeBytes(totalBytes);
+        }
     }
+}
+
+struct StoreArtFetchTask {
+    FenixCloud::CloudConfig cfg;
+    std::vector<FenixStore::StorePackage> pkgs;
+};
+
+static DWORD WINAPI StoreArtFetchThreadProc(LPVOID param) {
+    StoreArtFetchTask* task = static_cast<StoreArtFetchTask*>(param);
+    if (!task) return 0;
+    for (std::size_t i = 0; i < task->pkgs.size(); ++i) {
+        FenixStore::EnsureStoreArtwork(task->cfg, task->pkgs[i]);
+    }
+    delete task;
+    return 0;
 }
 
 static DWORD WINAPI StoreInstallThreadProc(LPVOID param) {
@@ -380,9 +460,15 @@ static DWORD WINAPI StoreInstallThreadProc(LPVOID param) {
     }
     FenixUI::StoreScreenState& ss = task->state->storeScreen;
     g_activeStoreInstall = &ss;
+    ss.installStatusDetail = "Conectando a F3NIX Store...";
 
     bool ok = false;
-    if (task->pkg.fileName == "*" || (!task->pkg.remotePath.empty() && f3nix_str_back(task->pkg.remotePath) == '/')) {
+    if (task->pkg.category == "Translation" && !task->pkg.targetTitleId.empty()) {
+        std::string msg;
+        ok = FenixStore::InstallTranslationPackage(task->cfg, task->pkg, task->state->games, StoreInstallProgressCb, msg);
+        ss.installProgress = 1.0f;
+        ss.installResult = msg;
+    } else if (!task->pkg.targetTitleId.empty() && task->pkg.installDir.find(':') == std::string::npos) {
         std::string msg;
         int n = FenixStore::QueueInstallPackage(task->cfg, task->pkg, task->state->games, msg);
         ok = (n > 0);
@@ -392,9 +478,17 @@ static DWORD WINAPI StoreInstallThreadProc(LPVOID param) {
         ok = FenixStore::InstallPackage(task->cfg, task->pkg, StoreInstallProgressCb);
         ss.installProgress = 1.0f;
         if (ok) {
-            ss.installResult = task->pkg.name + " instalado! Movido para Instalados e Biblioteca.";
+            FenixStore::EnsureStoreArtwork(task->cfg, task->pkg);
+            if (task->pkg.category == "Homebrew" || task->pkg.installDir.find("\\Games\\") != std::string::npos) {
+                ss.installResult = task->pkg.name + " instalado com sucesso! Ja disponivel na aba Games.";
+            } else if (task->pkg.category == "EmulatorRom" || task->pkg.category == "Emulator" ||
+                       task->pkg.installDir.find("Emuladores") != std::string::npos) {
+                ss.installResult = task->pkg.name + " instalado com sucesso! Ja disponivel na aba Emuladores.";
+            } else {
+                ss.installResult = task->pkg.name + " instalado com sucesso! Ja disponivel na sua biblioteca.";
+            }
         } else {
-            ss.installResult = "Ainda nao disponivel para download na VPS: " + task->pkg.name;
+            ss.installResult = "Falha ao baixar/instalar " + task->pkg.name + ". Verifique a conexao com a VPS.";
         }
     }
 
@@ -499,15 +593,64 @@ static void HideGameForever(const FenixScanner::GameEntry& g) {
     }
 }
 
+static std::string ExtractEmulatorGroupName(const FenixScanner::GameEntry& g) {
+    if (g.isRomEntry && !g.subtitle.empty()) {
+        std::size_t dash = g.subtitle.find("  -  ");
+        if (dash != std::string::npos) return g.subtitle.substr(0, dash);
+        return g.subtitle;
+    }
+    if (g.type == FenixScanner::GameType::Homebrew) return "Apps";
+    return g.title;
+}
+
 static void RefreshFiltered(FenixUI::AppState& state) {
     std::vector<int> raw = FenixScanner::FilterByCategory(state.games, state.activeCategory);
     state.filteredIndices.clear();
-    for (std::size_t i = 0; i < raw.size(); ++i) {
-        const FenixScanner::GameEntry& g = state.games[raw[i]];
-        if (g_hiddenGames.find(GameHideKey(g)) == g_hiddenGames.end()) {
-            state.filteredIndices.push_back(raw[i]);
+    state.emulatorGroups.clear();
+
+    if (state.activeCategory == FenixScanner::Category::AppsAndEmus) {
+        std::vector<int> visible;
+        state.emulatorGroups.push_back("Todos");
+        std::set<std::string> seenGroups;
+        for (std::size_t i = 0; i < raw.size(); ++i) {
+            const FenixScanner::GameEntry& g = state.games[raw[i]];
+            if (g_hiddenGames.find(GameHideKey(g)) != g_hiddenGames.end()) continue;
+            visible.push_back(raw[i]);
+            std::string grp = ExtractEmulatorGroupName(g);
+            if (!grp.empty() && seenGroups.find(grp) == seenGroups.end()) {
+                seenGroups.insert(grp);
+                state.emulatorGroups.push_back(grp);
+            }
+        }
+        if (state.activeEmulatorGroup < 0 ||
+            state.activeEmulatorGroup >= static_cast<int>(state.emulatorGroups.size())) {
+            state.activeEmulatorGroup = 0;
+        }
+        const std::string& activeGrp = state.emulatorGroups[state.activeEmulatorGroup];
+        bool hasRomsInSelection = false;
+        for (std::size_t i = 0; i < visible.size(); ++i) {
+            const FenixScanner::GameEntry& g = state.games[visible[i]];
+            if (state.activeEmulatorGroup == 0 || ExtractEmulatorGroupName(g) == activeGrp) {
+                if (g.isRomEntry) hasRomsInSelection = true;
+            }
+        }
+        for (std::size_t i = 0; i < visible.size(); ++i) {
+            const FenixScanner::GameEntry& g = state.games[visible[i]];
+            if (state.activeEmulatorGroup == 0 || ExtractEmulatorGroupName(g) == activeGrp) {
+                // When filtering a specific emulator that has ROMs, show its ROMs like the Games tab!
+                if (state.activeEmulatorGroup > 0 && hasRomsInSelection && !g.isRomEntry) continue;
+                state.filteredIndices.push_back(visible[i]);
+            }
+        }
+    } else {
+        for (std::size_t i = 0; i < raw.size(); ++i) {
+            const FenixScanner::GameEntry& g = state.games[raw[i]];
+            if (g_hiddenGames.find(GameHideKey(g)) == g_hiddenGames.end()) {
+                state.filteredIndices.push_back(raw[i]);
+            }
         }
     }
+
     if (state.selectedIndex >= static_cast<int>(state.filteredIndices.size())) {
         state.selectedIndex = 0;
     }
@@ -599,7 +742,9 @@ int main() {
     LoadHiddenGames();
     state.games = FenixCache::LoadLibrary();
     bool needsRescan = state.games.empty();
+    bool hasAnyCachedRom = false;
     for (std::size_t i = 0; !needsRescan && i < state.games.size(); ++i) {
+        if (state.games[i].isRomEntry) hasAnyCachedRom = true;
         if (state.games[i].titleId == "FFFE07D1" || state.games[i].titleId == "FFFE07D2" ||
             state.games[i].title.find("Progress Cache") != std::string::npos ||
             state.games[i].title.find('_') != std::string::npos ||
@@ -609,6 +754,7 @@ int main() {
             needsRescan = true;
         }
     }
+    if (!hasAnyCachedRom) needsRescan = true;
     if (needsRescan) {
         state.games = FenixScanner::ScanAllDefaultPaths();
         FenixCache::SaveLibrary(state.games);
@@ -1118,6 +1264,16 @@ int main() {
                             FenixCache::SaveLibrary(state.games);
                             RefreshFiltered(state);
                             BuildStoreRows(ss, state.games);
+                            if (state.settings.cloudEnabled && !state.settings.cloudHost.empty()) {
+                                CoverScrapeTask* scrapeTask = new CoverScrapeTask();
+                                scrapeTask->cfg = BuildCloudConfig(state.settings);
+                                scrapeTask->state = &state;
+                                scrapeTask->renderer = &renderer;
+                                scrapeTask->forceRefresh = false;
+                                HANDLE hScrape = CreateThread(NULL, 0, CoverScrapeThreadProc, scrapeTask, 0, NULL);
+                                if (hScrape) CloseHandle(hScrape);
+                                else delete scrapeTask;
+                            }
                         }
                         ss.installDone = false;
                         ss.detailOpen = false;
@@ -1131,12 +1287,14 @@ int main() {
                             if (!row.items.empty() && row.selectedCol < static_cast<int>(row.items.size())) {
                                 const FenixStore::StorePackage& pkg = row.items[row.selectedCol];
                                 if ((pressed & XINPUT_GAMEPAD_A) && IsStorePkgInstalled(pkg)) {
-                                    FenixLauncher::LaunchXex(pkg.installDir + "\\" + pkg.fileName);
+                                    FenixLauncher::LaunchXex(FenixStore::ResolvePackageLaunchXex(pkg));
                                 } else {
                                     ss.installRunning = true;
                                     ss.installDone = false;
-                                    ss.installProgress = 0.08f;
+                                    ss.installProgress = 0.02f;
                                     ss.installName = pkg.name;
+                                    ss.installSizeLabel = pkg.sizeLabel;
+                                    ss.installStatusDetail = "Iniciando download...";
                                     ss.installResult.clear();
                                     StoreInstallTask* it = new StoreInstallTask();
                                     it->cfg = BuildCloudConfig(state.settings);
@@ -1188,7 +1346,7 @@ int main() {
                             const FenixUI::StoreRow& row = ss.rows[ss.selectedRow];
                             const FenixStore::StorePackage& pkg = row.items[row.selectedCol];
                             if (IsStorePkgInstalled(pkg)) {
-                                FenixLauncher::LaunchXex(pkg.installDir + "\\" + pkg.fileName);
+                                FenixLauncher::LaunchXex(FenixStore::ResolvePackageLaunchXex(pkg));
                             } else {
                                 ss.detailOpen = true;
                             }
@@ -1200,8 +1358,10 @@ int main() {
                                 const FenixStore::StorePackage& pkg = row.items[row.selectedCol];
                                 ss.installRunning = true;
                                 ss.installDone = false;
-                                ss.installProgress = 0.08f;
+                                ss.installProgress = 0.02f;
                                 ss.installName = pkg.name;
+                                ss.installSizeLabel = pkg.sizeLabel;
+                                ss.installStatusDetail = "Iniciando download...";
                                 ss.installResult.clear();
                                 StoreInstallTask* it = new StoreInstallTask();
                                 it->cfg = BuildCloudConfig(state.settings);
@@ -1354,10 +1514,19 @@ int main() {
                     }
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (state.quickStripIndex == 0) {
-                            state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
+                            FenixCloud::CloudConfig storeCfg = BuildCloudConfig(state.settings);
+                            state.storeScreen.allPackages = FenixStore::FetchCatalog(storeCfg);
                             BuildStoreRows(state.storeScreen, state.games);
                             state.storeScreen.statusMessage.clear();
                             state.activeScreen = FenixUI::Screen::Store;
+                            if (storeCfg.enabled && !storeCfg.host.empty() && !state.storeScreen.allPackages.empty()) {
+                                StoreArtFetchTask* artTask = new StoreArtFetchTask();
+                                artTask->cfg = storeCfg;
+                                artTask->pkgs = state.storeScreen.allPackages;
+                                HANDLE hArt = CreateThread(NULL, 0, StoreArtFetchThreadProc, artTask, 0, NULL);
+                                if (hArt) CloseHandle(hArt);
+                                else delete artTask;
+                            }
                         } else if (state.quickStripIndex == 1) {
                             FenixOrbita::Launch();
                         } else if (state.quickStripIndex == 2) {
@@ -1411,6 +1580,15 @@ int main() {
                         state.settings.lastCategory = prev;
                         FenixConfig::Save(state.settings);
                         RefreshFiltered(state);
+                    }
+                    if (pressed & XINPUT_GAMEPAD_Y) {
+                        if (state.activeCategory == FenixScanner::Category::AppsAndEmus &&
+                            state.emulatorGroups.size() > 1) {
+                            state.activeEmulatorGroup =
+                                (state.activeEmulatorGroup + 1) % static_cast<int>(state.emulatorGroups.size());
+                            state.selectedIndex = 0;
+                            RefreshFiltered(state);
+                        }
                     }
                     if (pressed & XINPUT_GAMEPAD_X) {
                         state.optBtnPressFrames = 8;

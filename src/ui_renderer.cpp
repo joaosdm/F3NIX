@@ -1395,8 +1395,48 @@ static void RenderEmulatorHubScreen(const AppState& state) {
 
 static bool IsPackageInstalledLocally(const FenixStore::StorePackage& pkg) {
     if (pkg.installDir.empty()) return false;
+#ifdef _XBOX
+    std::string xex = FenixStore::ResolvePackageLaunchXex(pkg);
+    if (!xex.empty()) {
+        DWORD xattr = GetFileAttributesA(xex.c_str());
+        if (xattr != INVALID_FILE_ATTRIBUTES && !(xattr & FILE_ATTRIBUTE_DIRECTORY)) return true;
+    }
     DWORD attr = GetFileAttributesA(pkg.installDir.c_str());
     return (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY));
+#else
+    return false;
+#endif
+}
+
+static const char* StoreDestinationLabel(const FenixStore::StorePackage& pkg) {
+    if (pkg.category == "Homebrew") return "Destino: Aba Games";
+    if (pkg.category == "EmulatorRom" || pkg.category == "Emulator") return "Destino: Aba Emuladores";
+    if (pkg.category == "Translation" || pkg.category == "Mod") return "Destino: Pasta do Jogo";
+    if (pkg.installDir.find("Emuladores") != std::string::npos ||
+        pkg.installDir.find("Emulators") != std::string::npos) {
+        return "Destino: Aba Emuladores";
+    }
+    if (pkg.installDir.find("\\Games\\") != std::string::npos) {
+        return "Destino: Aba Games";
+    }
+    return "Destino: Emuladores / Apps";
+}
+
+static void DrawWrappedText2Lines(float x, float y, const std::string& text,
+                                  D3DCOLOR color, float scale, std::size_t maxPerLine, float lineStep) {
+    if (text.size() <= maxPerLine) {
+        g_fonts.DrawText(x, y, text, color, scale);
+        return;
+    }
+    std::size_t split = text.rfind(' ', maxPerLine);
+    if (split == std::string::npos || split < maxPerLine / 2) split = maxPerLine;
+    std::string line1 = text.substr(0, split);
+    std::string line2 = (split < text.size()) ? text.substr(split) : "";
+    while (!line2.empty() && line2[0] == ' ') line2.erase(0, 1);
+    g_fonts.DrawText(x, y, line1, color, scale);
+    if (!line2.empty()) {
+        g_fonts.DrawText(x, y + lineStep, TruncateText(line2, maxPerLine), color, scale);
+    }
 }
 
 static IDirect3DTexture9* ResolveStorePackageArt(const FenixStore::StorePackage& pkg) {
@@ -1407,9 +1447,13 @@ static IDirect3DTexture9* ResolveStorePackageArt(const FenixStore::StorePackage&
         t = TryLoadCachedFile("game:\\Assets\\Covers\\" + pkg.targetTitleId + ".jpg");
         if (t) return t;
     }
-    // 2. Store homebrew / utility custom artwork
+    // 2. Store homebrew / utility custom artwork (bundled or auto-downloaded from VPS)
     if (!pkg.id.empty()) {
         IDirect3DTexture9* t = TryLoadCachedFile("game:\\Assets\\store\\" + pkg.id + ".jpg");
+        if (t) return t;
+        t = TryLoadCachedFile("game:\\Assets\\Backdrops\\" + pkg.id + ".jpg");
+        if (t) return t;
+        t = TryLoadCachedFile("game:\\Assets\\Covers\\" + pkg.id + ".jpg");
         if (t) return t;
     }
     // 3. Installed Apps (Orbita & Emulators): use studio HD emulator artwork
@@ -1425,7 +1469,7 @@ static void RenderStoreScreen(const AppState& state) {
     const float px = FenixTheme::MARGIN_X;
     const float pw = FenixTheme::SCREEN_W - px * 2.0f;
 
-    // Matte obsidian Netflix-style dark canvas
+    // Matte obsidian Netflix/Xbox-Store dark canvas
     DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, FenixTheme::COLOR_BG_BASE);
 
     const FenixStore::StorePackage* activePkg = NULL;
@@ -1436,20 +1480,20 @@ static void RenderStoreScreen(const AppState& state) {
         }
     }
 
-    // --- Top Netflix-Style Cinematic Hero Showcase (y = 0..274) ---
+    // --- Top Cinematic Hero Showcase (y = 0..296) ---
     if (activePkg) {
         IDirect3DTexture9* heroArt = ResolveStorePackageArt(*activePkg);
         if (heroArt) {
-            DrawTexturedRect(440.0f, 0.0f, 840.0f, 296.0f, heroArt);
-            // Smooth Netflix left-to-right & bottom dark scrim so text is razor-sharp
-            DrawRectHGradient(420.0f, 0.0f, 520.0f, 296.0f, 0xFF0A0C10, 0x180A0C10);
-            DrawRectGradient(0.0f, 176.0f, FenixTheme::SCREEN_W, 120.0f, 0x000A0C10, 0xFF0A0C10);
+            DrawTexturedRect(430.0f, 0.0f, 850.0f, 304.0f, heroArt);
+            DrawRectHGradient(400.0f, 0.0f, 540.0f, 304.0f, 0xFF0A0C10, 0x160A0C10);
+            DrawRectGradient(0.0f, 176.0f, FenixTheme::SCREEN_W, 128.0f, 0x000A0C10, 0xFF0A0C10);
             DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 64.0f, 0xAA0A0C10, 0x000A0C10);
         }
     }
 
-    // Minimal Store Top Bar
-    g_fonts.DrawText(px, 18.0f, "F3NIX Store", FenixTheme::COLOR_TEXT_PRIMARY, 1.15f);
+    // Top Bar
+    g_fonts.DrawText(px, 18.0f, "F3NIX Store", FenixTheme::COLOR_TEXT_PRIMARY, 1.18f);
+    g_fonts.DrawText(px + 158.0f, 24.0f, "100% Open Source & Gratis", FenixTheme::COLOR_TEXT_MUTED, 0.78f);
     IDirect3DTexture9* wm = TryLoadCachedFile("game:\\Assets\\f3nix_wordmark.png");
     if (wm) {
         DrawTexturedRect(FenixTheme::SCREEN_W - px - 108.0f, 18.0f, 108.0f, 29.0f, wm);
@@ -1459,46 +1503,56 @@ static void RenderStoreScreen(const AppState& state) {
     if (activePkg) {
         bool installed = IsPackageInstalledLocally(*activePkg);
         const char* catLabel = activePkg->category.c_str();
-        if (activePkg->category == "Translation") catLabel = "Traducao PT-BR";
+        if (activePkg->category == "Homebrew") catLabel = "Game Xbox 360";
+        else if (activePkg->category == "EmulatorRom") catLabel = "Game Retro";
+        else if (activePkg->category == "Translation") catLabel = "Traducao PT-BR";
         else if (activePkg->category == "Utility") catLabel = "Utilitario";
-        else if (activePkg->category == "InstalledApp") catLabel = "App Instalado";
+        else if (activePkg->category == "InstalledApp") catLabel = "Emulador / App";
 
-        DrawBadge(px, 68.0f, 140.0f, 24.0f, catLabel, 0xFF1E293B, FenixTheme::COLOR_FOCUS);
-        DrawBadge(px + 150.0f, 68.0f, 114.0f, 24.0f,
+        float bx = px;
+        DrawBadge(bx, 64.0f, 142.0f, 24.0f, catLabel, 0xFF1E293B, FenixTheme::COLOR_FOCUS);
+        bx += 150.0f;
+        DrawBadge(bx, 64.0f, 112.0f, 24.0f,
                   installed ? FenixI18n::Tr(FenixI18n::Key::StoreInstalled) : "GRATIS",
                   installed ? FenixTheme::COLOR_SUCCESS : FenixTheme::COLOR_ACCENT_DARK);
+        bx += 120.0f;
+        if (!activePkg->sizeLabel.empty()) {
+            DrawBadge(bx, 64.0f, 104.0f, 24.0f, activePkg->sizeLabel, 0xFF172030, FenixTheme::COLOR_TEXT_PRIMARY);
+            bx += 112.0f;
+        }
 
-        g_fonts.DrawText(px, 102.0f, TruncateText(activePkg->name, 36), FenixTheme::COLOR_TEXT_PRIMARY, 1.44f);
+        g_fonts.DrawText(px, 96.0f, TruncateText(activePkg->name, 34), FenixTheme::COLOR_TEXT_PRIMARY, 1.44f);
         std::string desc = !activePkg->description.empty()
             ? activePkg->description
-            : "Pacote oficial do ecossistema F3NIX com instalacao em 1 clique.";
-        g_fonts.DrawText(px, 152.0f, TruncateText(desc, 68), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
+            : "Pacote oficial open-source do ecossistema F3NIX com instalacao em 1 clique.";
+        DrawWrappedText2Lines(px, 146.0f, desc, FenixTheme::COLOR_TEXT_SECONDARY, 0.80f, 66, 20.0f);
+        g_fonts.DrawText(px, 190.0f, StoreDestinationLabel(*activePkg), FenixTheme::COLOR_FOCUS, 0.76f);
 
-        // Compact Hero Action Hints
-        DrawRoundedRect(px, 194.0f, 144.0f, 36.0f, 18.0f, FenixTheme::COLOR_ACCENT_FENIX);
+        // Hero Action Hints
+        DrawRoundedRect(px, 216.0f, 154.0f, 36.0f, 18.0f, FenixTheme::COLOR_ACCENT_FENIX);
         SetColorPipeline();
-        g_fonts.DrawXboxButtonGlyph(px + 20.0f, 212.0f, 10.0f, FenixFont::XboxButton::A);
-        g_fonts.DrawText(px + 38.0f, 202.0f,
+        g_fonts.DrawXboxButtonGlyph(px + 20.0f, 234.0f, 10.0f, FenixFont::XboxButton::A);
+        g_fonts.DrawText(px + 38.0f, 224.0f,
                          installed ? FenixI18n::Tr(FenixI18n::Key::BtnPlay) : FenixI18n::Tr(FenixI18n::Key::StoreDetails),
                          0xFFFFFFFF, 0.84f);
 
-        DrawRoundedRect(px + 158.0f, 194.0f, 154.0f, 36.0f, 18.0f, 0xCC12161F);
-        DrawRoundedRing(px + 158.0f, 194.0f, 154.0f, 36.0f, 18.0f, 1.0f, FenixTheme::COLOR_BORDER_SUBTLE);
+        DrawRoundedRect(px + 168.0f, 216.0f, 182.0f, 36.0f, 18.0f, 0xCC12161F);
+        DrawRoundedRing(px + 168.0f, 216.0f, 182.0f, 36.0f, 18.0f, 1.0f, FenixTheme::COLOR_BORDER_SUBTLE);
         SetColorPipeline();
-        g_fonts.DrawXboxButtonGlyph(px + 178.0f, 212.0f, 10.0f, FenixFont::XboxButton::X);
-        g_fonts.DrawText(px + 196.0f, 202.0f,
-                         installed ? "Atualizar" : FenixI18n::Tr(FenixI18n::Key::StoreInstall),
-                         FenixTheme::COLOR_TEXT_PRIMARY, 0.84f);
+        g_fonts.DrawXboxButtonGlyph(px + 188.0f, 234.0f, 10.0f, FenixFont::XboxButton::X);
+        g_fonts.DrawText(px + 206.0f, 224.0f,
+                         installed ? "Reinstalar / Atualizar" : FenixI18n::Tr(FenixI18n::Key::StoreInstall),
+                         FenixTheme::COLOR_TEXT_PRIMARY, 0.82f);
     } else {
         DrawEmptyState(px, 80.0f, pw, 160.0f, FenixI18n::Tr(FenixI18n::Key::StoreEmpty), "");
     }
 
-    // --- Netflix-Style Vertical Scrollable Shelves (2 Full Rows Visible at a Time) ---
+    // --- Vertical Scrollable Shelves (2 Full Rows Visible at a Time) ---
     const int numRows = static_cast<int>(ss.rows.size());
-    const float shelfStartY = 266.0f;
-    const float shelfStepY  = 188.0f;
+    const float shelfStartY = 276.0f;
+    const float shelfStepY  = 186.0f;
     const float cardW = 274.0f;
-    const float cardH = 136.0f;
+    const float cardH = 138.0f;
     const float cardGap = 24.0f;
 
     for (int vis = 0; vis < 2; ++vis) {
@@ -1508,7 +1562,6 @@ static void RenderStoreScreen(const AppState& state) {
         bool rowFocused = (rIdx == ss.selectedRow);
         float sy = shelfStartY + vis * shelfStepY;
 
-        // Shelf Header (e.g. "Jogos Homebrew Gratuitos   1 / 6")
         g_fonts.DrawText(px, sy, row.title,
                          rowFocused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY,
                          rowFocused ? 0.98f : 0.90f);
@@ -1519,8 +1572,7 @@ static void RenderStoreScreen(const AppState& state) {
         g_fonts.DrawText(FenixTheme::SCREEN_W - px - 64.0f, sy + 2.0f, cntBuf,
                          rowFocused ? FenixTheme::COLOR_FOCUS : FenixTheme::COLOR_TEXT_MUTED, 0.80f);
 
-        // 4 Horizontal 16:9 Netflix Cards inside this shelf
-        float cardY = sy + 30.0f;
+        float cardY = sy + 28.0f;
         int nItems = static_cast<int>(row.items.size());
         for (int col = 0; col < 4; ++col) {
             int idx = row.scrollCol + col;
@@ -1529,27 +1581,42 @@ static void RenderStoreScreen(const AppState& state) {
             float cx = px + col * (cardW + cardGap);
             bool focused = rowFocused && (idx == row.selectedCol);
             float cy = focused ? (cardY - 5.0f) : cardY;
+            bool pkgInstalled = IsPackageInstalledLocally(pkg);
             IDirect3DTexture9* art = ResolveStorePackageArt(pkg);
 
             if (focused) {
-                DrawRoundedRect(cx + 2.0f, cy + 8.0f, cardW, cardH, FenixTheme::RADIUS_MD, 0x88000000);
+                DrawRoundedRect(cx + 2.0f, cy + 8.0f, cardW, cardH, FenixTheme::RADIUS_MD, 0x99000000);
             }
             if (art) {
                 DrawRoundedTexturedRect(cx, cy, cardW, cardH, FenixTheme::RADIUS_MD, art,
-                                        0.0f, 0.0f, 1.0f, 1.0f, focused ? 0xFFFFFFFF : 0xAAFFFFFF);
-                DrawRoundedRectGradient(cx, cy + cardH * 0.44f, cardW, cardH * 0.56f, FenixTheme::RADIUS_MD, 0x000A0C10, 0xEE0A0C10);
+                                        0.0f, 0.0f, 1.0f, 1.0f, focused ? 0xFFFFFFFF : 0xB8FFFFFF);
+                DrawRoundedRectGradient(cx, cy + cardH * 0.36f, cardW, cardH * 0.64f, FenixTheme::RADIUS_MD, 0x000A0C10, 0xF20A0C10);
             } else {
                 DrawPanel(cx, cy, cardW, cardH, focused, FenixTheme::RADIUS_MD);
             }
 
-            if (focused) {
-                DrawRoundedRing(cx - 1.0f, cy - 1.0f, cardW + 2.0f, cardH + 2.0f, FenixTheme::RADIUS_MD + 1.0f, 2.0f, FenixTheme::COLOR_FOCUS);
-                DrawFocusBarBottom(cx + 24.0f, cy + cardH + 6.0f, cardW - 48.0f);
+            // Top-right Size Pill + Top-left Installed Indicator
+            if (!pkg.sizeLabel.empty()) {
+                DrawRoundedRect(cx + cardW - 86.0f, cy + 8.0f, 78.0f, 20.0f, 6.0f, 0xCC0A0C10);
+                g_fonts.DrawText(cx + cardW - 78.0f, cy + 10.0f, pkg.sizeLabel, FenixTheme::COLOR_TEXT_PRIMARY, 0.68f);
+            }
+            if (pkgInstalled) {
+                DrawRoundedRect(cx + 8.0f, cy + 8.0f, 76.0f, 20.0f, 6.0f, 0xDD15803D);
+                g_fonts.DrawText(cx + 14.0f, cy + 10.0f, "INSTALADO", 0xFFFFFFFF, 0.64f);
             }
 
-            g_fonts.DrawText(cx + 14.0f, cy + cardH - 34.0f, TruncateText(pkg.name, 24),
+            if (focused) {
+                DrawRoundedRing(cx - 1.0f, cy - 1.0f, cardW + 2.0f, cardH + 2.0f, FenixTheme::RADIUS_MD + 1.0f, 2.0f, FenixTheme::COLOR_FOCUS);
+                DrawFocusBarBottom(cx + 24.0f, cy + cardH + 5.0f, cardW - 48.0f);
+            }
+
+            g_fonts.DrawText(cx + 12.0f, cy + cardH - 42.0f, TruncateText(pkg.name, 24),
                              focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY,
-                             focused ? 0.88f : 0.82f);
+                             focused ? 0.86f : 0.80f);
+            if (!pkg.description.empty()) {
+                g_fonts.DrawText(cx + 12.0f, cy + cardH - 20.0f, TruncateText(pkg.description, 32),
+                                 FenixTheme::COLOR_TEXT_MUTED, 0.68f);
+            }
         }
     }
 
@@ -1565,55 +1632,67 @@ static void RenderStoreScreen(const AppState& state) {
     }
 
     if (!ss.statusMessage.empty()) {
-        g_fonts.DrawText(px, 642.0f, TruncateText(ss.statusMessage, 82), FenixTheme::COLOR_SUCCESS, 0.80f);
+        g_fonts.DrawText(px, 646.0f, TruncateText(ss.statusMessage, 82), FenixTheme::COLOR_SUCCESS, 0.80f);
     }
 
     // Minimal unified footer
     g_fonts.DrawText(px, FenixTheme::FOOTER_BAR_Y + 4.0f,
-                     "[Cima/Baixo] Secoes     [Esq/Dir] Navegar     [A] Detalhes     [X] Instalar     [B] Voltar",
+                     "[Cima/Baixo] Secoes     [Esq/Dir] Navegar     [A] Detalhes/Jogar     [X] Instalar     [B] Voltar",
                      FenixTheme::COLOR_TEXT_MUTED, 0.76f);
 
     // Store Item Detail Modal
     if (ss.detailOpen && activePkg) {
         const FenixStore::StorePackage& pkg = *activePkg;
+        bool pkgInstalled = IsPackageInstalledLocally(pkg);
         DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xCC06080C);
-        float mw = 740.0f, mh = 410.0f;
+        float mw = 760.0f, mh = 430.0f;
         float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
         float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
         DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
 
         IDirect3DTexture9* artTex = ResolveStorePackageArt(pkg);
         if (artTex) {
-            DrawRoundedTexturedRect(mx + 26.0f, my + 26.0f, 304.0f, 172.0f, FenixTheme::RADIUS_MD, artTex);
+            DrawRoundedTexturedRect(mx + 26.0f, my + 26.0f, 310.0f, 174.0f, FenixTheme::RADIUS_MD, artTex);
         }
 
-        float infoX = artTex ? (mx + 354.0f) : (mx + 28.0f);
-        DrawBadge(infoX, my + 28.0f, 134.0f, 24.0f, pkg.category, 0xFF1E293B, FenixTheme::COLOR_FOCUS);
+        float infoX = artTex ? (mx + 358.0f) : (mx + 28.0f);
+        DrawBadge(infoX, my + 28.0f, 136.0f, 24.0f, pkg.category, 0xFF1E293B, FenixTheme::COLOR_FOCUS);
+        if (!pkg.sizeLabel.empty()) {
+            DrawBadge(infoX + 144.0f, my + 28.0f, 108.0f, 24.0f, pkg.sizeLabel, 0xFF172030, FenixTheme::COLOR_TEXT_PRIMARY);
+        }
         g_fonts.DrawText(infoX, my + 66.0f, TruncateText(pkg.name, 26), FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE);
-        if (state.settings.advancedMode && !pkg.installDir.empty()) {
-            g_fonts.DrawText(infoX, my + 114.0f, pkg.installDir, FenixTheme::COLOR_TEXT_MUTED, 0.78f);
+        g_fonts.DrawText(infoX, my + 112.0f, StoreDestinationLabel(pkg), FenixTheme::COLOR_FOCUS, 0.84f);
+        if (!pkg.installDir.empty()) {
+            g_fonts.DrawText(infoX, my + 138.0f, "Pasta: " + TruncateText(pkg.installDir, 36), FenixTheme::COLOR_TEXT_MUTED, 0.76f);
         }
 
         std::string desc = !pkg.description.empty()
             ? pkg.description
             : "Pacote oficial verificado do ecossistema F3NIX. Pronto para instalacao em 1 clique.";
-        g_fonts.DrawText(mx + 26.0f, my + 224.0f, TruncateText(desc, 78), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+        DrawWrappedText2Lines(mx + 26.0f, my + 224.0f, desc, FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY, 76, 24.0f);
         if (!ss.statusMessage.empty()) {
-            g_fonts.DrawText(mx + 26.0f, my + 272.0f, ss.statusMessage, FenixTheme::COLOR_SUCCESS, FenixTheme::FONT_BODY);
+            g_fonts.DrawText(mx + 26.0f, my + 292.0f, ss.statusMessage, FenixTheme::COLOR_SUCCESS, FenixTheme::FONT_BODY);
         }
 
-        DrawActionPill(mx + 26.0f, my + mh - 70.0f, 224.0f, 44.0f,
+        DrawActionPill(mx + 26.0f, my + mh - 70.0f, 236.0f, 44.0f,
                        FenixFont::XboxButton::X,
-                       IsPackageInstalledLocally(pkg) ? "Atualizar" : FenixI18n::Tr(FenixI18n::Key::StoreInstall),
+                       pkgInstalled ? "Reinstalar / Atualizar" : FenixI18n::Tr(FenixI18n::Key::StoreInstall),
                        true, true);
-        DrawActionPill(mx + 268.0f, my + mh - 70.0f, 170.0f, 44.0f,
-                       FenixFont::XboxButton::B, FenixI18n::Tr(FenixI18n::Key::BtnClose), false, false);
+        if (pkgInstalled) {
+            DrawActionPill(mx + 278.0f, my + mh - 70.0f, 160.0f, 44.0f,
+                           FenixFont::XboxButton::A, FenixI18n::Tr(FenixI18n::Key::BtnPlay), false, false);
+            DrawActionPill(mx + 454.0f, my + mh - 70.0f, 150.0f, 44.0f,
+                           FenixFont::XboxButton::B, FenixI18n::Tr(FenixI18n::Key::BtnClose), false, false);
+        } else {
+            DrawActionPill(mx + 278.0f, my + mh - 70.0f, 170.0f, 44.0f,
+                           FenixFont::XboxButton::B, FenixI18n::Tr(FenixI18n::Key::BtnClose), false, false);
+        }
     }
 
     // Store Live Install Progress / Completion Modal
     if (ss.installRunning || ss.installDone) {
         DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xCC06080C);
-        float mw = 540.0f, mh = 236.0f;
+        float mw = 580.0f, mh = 256.0f;
         float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
         float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
         DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
@@ -1621,21 +1700,25 @@ static void RenderStoreScreen(const AppState& state) {
         if (ss.installRunning) {
             g_fonts.DrawText(mx + 28.0f, my + 26.0f, "Instalando " + TruncateText(ss.installName, 26) + "...",
                              FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE);
+            if (!ss.installSizeLabel.empty()) {
+                DrawBadge(mx + mw - 134.0f, my + 26.0f, 106.0f, 24.0f, ss.installSizeLabel, 0xFF172030, FenixTheme::COLOR_FOCUS);
+            }
             float p = ss.installProgress;
-            if (p < 0.08f) p = 0.08f;
+            if (p < 0.02f) p = 0.02f;
             if (p > 1.0f) p = 1.0f;
-            DrawProgressBar(mx + 28.0f, my + 104.0f, mw - 56.0f, 16.0f, p, FenixTheme::COLOR_ACCENT_FENIX);
+            DrawProgressBar(mx + 28.0f, my + 104.0f, mw - 56.0f, 18.0f, p, FenixTheme::COLOR_ACCENT_FENIX);
             char pctBuf[32];
             F3NIX_SNPRINTF(pctBuf, sizeof(pctBuf), "%d%%", static_cast<int>(p * 100.0f));
-            g_fonts.DrawText(mx + 28.0f, my + 134.0f, pctBuf, FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY);
-            g_fonts.DrawText(mx + 96.0f, my + 136.0f, "Baixando pacote da F3NIX Store...", FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
+            g_fonts.DrawText(mx + 28.0f, my + 136.0f, pctBuf, FenixTheme::COLOR_FOCUS, FenixTheme::FONT_SUBTITLE);
+            std::string detail = !ss.installStatusDetail.empty() ? ss.installStatusDetail : "Baixando e instalando no console...";
+            g_fonts.DrawText(mx + 104.0f, my + 140.0f, TruncateText(detail, 48), FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
         } else {
             g_fonts.DrawText(mx + 28.0f, my + 26.0f,
                              ss.installSuccess ? "Instalacao concluida!" : "Aviso da Store",
                              ss.installSuccess ? FenixTheme::COLOR_SUCCESS : FenixTheme::COLOR_WARNING,
                              FenixTheme::FONT_SUBTITLE);
-            g_fonts.DrawText(mx + 28.0f, my + 68.0f, TruncateText(ss.installResult, 50), FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
-            DrawActionPill(mx + 180.0f, my + 158.0f, 180.0f, 44.0f, FenixFont::XboxButton::A, "OK", true, true);
+            DrawWrappedText2Lines(mx + 28.0f, my + 72.0f, ss.installResult, FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY, 54, 24.0f);
+            DrawActionPill(mx + 200.0f, my + 174.0f, 180.0f, 44.0f, FenixFont::XboxButton::A, "OK", true, true);
         }
     }
 }
@@ -1969,6 +2052,32 @@ void Renderer::RenderFrame(const AppState& state) {
     }
 
     // --- 2. Horizontal Game / Emulator Row ---
+    // On Emulators tab, show sleek Emulator Filter Pills right above the infinite game tile carousel!
+    if (!gamesTab && state.emulatorGroups.size() > 1) {
+        float pillBarY = 356.0f;
+        float gx = FenixTheme::MARGIN_X;
+        int maxPills = static_cast<int>(state.emulatorGroups.size());
+        if (maxPills > 6) maxPills = 6;
+        for (int gIdx = 0; gIdx < maxPills; ++gIdx) {
+            bool activeG = (gIdx == state.activeEmulatorGroup);
+            std::string label = TruncateText(state.emulatorGroups[gIdx], 18);
+            float bw = 28.0f + static_cast<float>(label.size()) * 8.2f;
+            if (bw < 74.0f) bw = 74.0f;
+            if (gx + bw > FenixTheme::SCREEN_W - 210.0f) break;
+            DrawRoundedRect(gx, pillBarY, bw, 28.0f, 14.0f,
+                            activeG ? FenixTheme::COLOR_ACCENT_FENIX : 0xAA12161F);
+            if (!activeG) {
+                DrawRoundedRing(gx, pillBarY, bw, 28.0f, 14.0f, 1.0f, FenixTheme::COLOR_BORDER_SUBTLE);
+            }
+            SetColorPipeline();
+            g_fonts.DrawText(gx + 14.0f, pillBarY + 5.0f, label,
+                             activeG ? 0xFFFFFFFF : FenixTheme::COLOR_TEXT_SECONDARY, 0.76f);
+            gx += bw + 10.0f;
+        }
+        g_fonts.DrawText(FenixTheme::SCREEN_W - FenixTheme::MARGIN_X - 156.0f, pillBarY + 6.0f,
+                         "[Y] Trocar Emulador", FenixTheme::COLOR_FOCUS, 0.74f);
+    }
+
     // Uniform cinematic game tiles (100px idle / 126px lifted focus) for Games AND Emulator ROMs!
     const float rowBaseY = 408.0f;
     const float gap      = FenixTheme::TILE_GAP;

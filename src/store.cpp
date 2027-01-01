@@ -4,8 +4,69 @@
 #include "file_manager.h"
 
 #include <cstdio>
+#include <cstdlib>
 
 namespace FenixStore {
+
+static void CreateFoldersRecursive(const std::string& path) {
+    if (path.empty()) return;
+    std::string cur;
+    for (std::size_t i = 0; i < path.size(); ++i) {
+        char c = path[i];
+        cur.push_back(c);
+        if (c == '\\' || c == '/') {
+            if (cur.size() > 3) {
+                FenixFileManager::CreateFolder(cur.substr(0, cur.size() - 1));
+            }
+        }
+    }
+    FenixFileManager::CreateFolder(path);
+}
+
+std::string FormatSizeBytes(uint64_t bytes) {
+    char buf[48];
+    if (bytes == 0) return "";
+    if (bytes >= 1073741824ULL) {
+        double gb = static_cast<double>(bytes) / 1073741824.0;
+        F3NIX_SNPRINTF(buf, sizeof(buf), "%.2f GB", gb);
+    } else if (bytes >= 1048576ULL) {
+        double mb = static_cast<double>(bytes) / 1048576.0;
+        F3NIX_SNPRINTF(buf, sizeof(buf), "%.1f MB", mb);
+    } else if (bytes >= 1024ULL) {
+        double kb = static_cast<double>(bytes) / 1024.0;
+        F3NIX_SNPRINTF(buf, sizeof(buf), "%.0f KB", kb);
+    } else {
+        F3NIX_SNPRINTF(buf, sizeof(buf), "%u B", static_cast<unsigned>(bytes));
+    }
+    return std::string(buf);
+}
+
+std::string ResolvePackageLaunchXex(const StorePackage& pkg) {
+    if (pkg.installDir.empty()) return "";
+    if (pkg.fileName.empty() || pkg.fileName == "*") {
+        return pkg.installDir + "\\default.xex";
+    }
+    return pkg.installDir + "\\" + pkg.fileName;
+}
+
+bool EnsureStoreArtwork(const FenixCloud::CloudConfig& cfg, const StorePackage& pkg) {
+    if (!cfg.enabled || cfg.host.empty() || pkg.id.empty()) return false;
+#ifdef _XBOX
+    std::string localDir = "game:\\Assets\\store";
+    CreateFoldersRecursive(localDir);
+    std::string localPath = localDir + "\\" + pkg.id + ".jpg";
+    DWORD attr = GetFileAttributesA(localPath.c_str());
+    if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+        return true;
+    }
+    FenixCloud::Client client(cfg);
+    if (client.DownloadFile("/Backdrops/" + pkg.id + ".jpg", localPath)) return true;
+    if (client.DownloadFile("/Covers/" + pkg.id + ".jpg", localPath)) return true;
+#else
+    (void)cfg; (void)pkg;
+#endif
+    return false;
+}
 
 static std::string ToUpperAscii(const std::string& s) {
     std::string out = s;
@@ -54,6 +115,17 @@ static bool ParseCatalogLine(const std::string& line, StorePackage& out) {
     out.fileName = parts[5];
     if (parts.size() >= 7) out.targetTitleId = ToUpperAscii(parts[6]);
     if (parts.size() >= 8) out.description = parts[7];
+    if (parts.size() >= 9 && !parts[8].empty()) {
+        uint64_t val = 0;
+        for (std::size_t k = 0; k < parts[8].size(); ++k) {
+            char c = parts[8][k];
+            if (c >= '0' && c <= '9') {
+                val = val * 10ULL + static_cast<uint64_t>(c - '0');
+            }
+        }
+        out.sizeBytes = val;
+        out.sizeLabel = FormatSizeBytes(out.sizeBytes);
+    }
     return true;
 }
 
@@ -96,15 +168,201 @@ std::vector<StorePackage> FetchCatalog(const FenixCloud::CloudConfig& cfg) {
     return list.empty() ? GetCatalog() : list;
 }
 
+struct MultiFileCbCtx {
+    FenixCloud::ProgressCallback outer;
+    int fileIdx;
+    int totalFiles;
+};
+
+static MultiFileCbCtx* g_multiCbCtx = NULL;
+
+static void MultiFileProgressBridge(float fileProgress01, uint64_t done, uint64_t total) {
+    if (!g_multiCbCtx || !g_multiCbCtx->outer || g_multiCbCtx->totalFiles <= 0) return;
+    float p = (static_cast<float>(g_multiCbCtx->fileIdx) + fileProgress01) /
+              static_cast<float>(g_multiCbCtx->totalFiles);
+    if (p < 0.0f) p = 0.0f;
+    if (p > 1.0f) p = 1.0f;
+    g_multiCbCtx->outer(p, done, total);
+}
+
 bool InstallPackage(const FenixCloud::CloudConfig& cfg, const StorePackage& pkg,
                     FenixCloud::ProgressCallback cb) {
     if (!cfg.enabled || cfg.host.empty()) return false;
     FenixCloud::Client client(cfg);
     if (!client.Ping()) return false;
 
-    FenixFileManager::CreateFolder(pkg.installDir);
-    std::string localDst = pkg.installDir + "\\" + pkg.fileName;
-    return client.DownloadFile(pkg.remotePath, localDst, cb);
+    bool isPackDir = (pkg.fileName == "*" ||
+                      (!pkg.remotePath.empty() && f3nix_str_back(pkg.remotePath) == '/'));
+    if (!isPackDir) {
+        CreateFoldersRecursive(pkg.installDir);
+        std::string localDst = pkg.installDir + "\\" + pkg.fileName;
+        return client.DownloadFile(pkg.remotePath, localDst, cb);
+    }
+
+    std::string listBody;
+    if (!client.FetchText("/api/store/files?path=" + pkg.remotePath, listBody) || listBody.empty()) {
+        return false;
+    }
+
+    std::vector<std::string> relFiles;
+    std::size_t start = 0;
+    while (start < listBody.size()) {
+        std::size_t end = listBody.find('\n', start);
+        if (end == std::string::npos) end = listBody.size();
+        std::string rel = listBody.substr(start, end - start);
+        if (!rel.empty() && f3nix_str_back(rel) == '\r') f3nix_str_pop_back(rel);
+        if (!rel.empty()) relFiles.push_back(rel);
+        start = end + 1;
+    }
+    if (relFiles.empty()) return false;
+
+    std::string remoteBase = pkg.remotePath;
+    while (!remoteBase.empty() && f3nix_str_back(remoteBase) == '/') {
+        f3nix_str_pop_back(remoteBase);
+    }
+
+    CreateFoldersRecursive(pkg.installDir);
+    MultiFileCbCtx ctx;
+    ctx.outer = cb;
+    ctx.totalFiles = static_cast<int>(relFiles.size());
+    g_multiCbCtx = &ctx;
+
+    int okCount = 0;
+    for (std::size_t i = 0; i < relFiles.size(); ++i) {
+        ctx.fileIdx = static_cast<int>(i);
+        std::string winRel = relFiles[i];
+        for (std::size_t k = 0; k < winRel.size(); ++k) {
+            if (winRel[k] == '/') winRel[k] = '\\';
+        }
+        std::string remoteFile = remoteBase + "/" + relFiles[i];
+        std::string localDst = pkg.installDir + "\\" + winRel;
+        std::string parentDir = DirNameOf(localDst);
+        if (!parentDir.empty()) CreateFoldersRecursive(parentDir);
+
+        if (client.DownloadFile(remoteFile, localDst, cb ? MultiFileProgressBridge : 0)) {
+            okCount++;
+        } else {
+            g_multiCbCtx = NULL;
+            return false;
+        }
+    }
+    g_multiCbCtx = NULL;
+    return okCount > 0;
+}
+
+bool InstallTranslationPackage(const FenixCloud::CloudConfig& cfg,
+                               const StorePackage& pkg,
+                               const std::vector<FenixScanner::GameEntry>& games,
+                               FenixCloud::ProgressCallback cb,
+                               std::string& outStatus) {
+    if (!cfg.enabled || cfg.host.empty()) {
+        outStatus = "F3NIX Cloud desativado (verifique fenix.ini).";
+        return false;
+    }
+    std::string targetUpper = ToUpperAscii(pkg.targetTitleId);
+    std::string gameDir;
+    bool isGodOnly = false;
+    for (std::size_t i = 0; i < games.size(); ++i) {
+        if (ToUpperAscii(games[i].titleId) == targetUpper && !games[i].execPath.empty()) {
+            if (games[i].type == FenixScanner::GameType::Xbox360XEX) {
+                gameDir = DirNameOf(games[i].execPath);
+                break;
+            } else {
+                isGodOnly = true;
+            }
+        }
+    }
+    if (gameDir.empty()) {
+        outStatus = isGodOnly
+            ? "Jogo em formato GOD. Converta para XEX para aplicar traducao com seguranca."
+            : ("Jogo nao encontrado no HD/USB (TitleID " + targetUpper + ").");
+        return false;
+    }
+
+    FenixCloud::Client client(cfg);
+    if (!client.Ping()) {
+        outStatus = "Sem conexao com a F3NIX Store na VPS.";
+        return false;
+    }
+
+    std::string listBody;
+    if (!client.FetchText("/api/store/files?path=" + pkg.remotePath, listBody) || listBody.empty()) {
+        outStatus = "Traducao ainda nao disponivel na VPS: " + pkg.name;
+        return false;
+    }
+
+    std::vector<std::string> relFiles;
+    std::size_t start = 0;
+    while (start < listBody.size()) {
+        std::size_t end = listBody.find('\n', start);
+        if (end == std::string::npos) end = listBody.size();
+        std::string rel = listBody.substr(start, end - start);
+        if (!rel.empty() && f3nix_str_back(rel) == '\r') f3nix_str_pop_back(rel);
+        if (!rel.empty()) relFiles.push_back(rel);
+        start = end + 1;
+    }
+    if (relFiles.empty()) {
+        outStatus = "Pacote de traducao vazio.";
+        return false;
+    }
+
+    std::string remoteBase = pkg.remotePath;
+    while (!remoteBase.empty() && f3nix_str_back(remoteBase) == '/') {
+        f3nix_str_pop_back(remoteBase);
+    }
+
+    std::string backupRoot = gameDir + "\\.f3nix_backup";
+    CreateFoldersRecursive(backupRoot);
+
+    MultiFileCbCtx ctx;
+    ctx.outer = cb;
+    ctx.totalFiles = static_cast<int>(relFiles.size());
+    g_multiCbCtx = &ctx;
+
+    int okCount = 0;
+    for (std::size_t i = 0; i < relFiles.size(); ++i) {
+        ctx.fileIdx = static_cast<int>(i);
+        std::string winRel = relFiles[i];
+        for (std::size_t k = 0; k < winRel.size(); ++k) {
+            if (winRel[k] == '/') winRel[k] = '\\';
+        }
+        std::string localDst = gameDir + "\\" + winRel;
+        std::string parentDir = DirNameOf(localDst);
+        if (!parentDir.empty()) CreateFoldersRecursive(parentDir);
+
+#ifdef _XBOX
+        // Safe automatic backup of original file before applying translation
+        DWORD dstAttr = GetFileAttributesA(localDst.c_str());
+        if (dstAttr != INVALID_FILE_ATTRIBUTES && !(dstAttr & FILE_ATTRIBUTE_DIRECTORY)) {
+            std::string bakDst = backupRoot + "\\" + winRel;
+            std::string bakParent = DirNameOf(bakDst);
+            if (!bakParent.empty()) CreateFoldersRecursive(bakParent);
+            DWORD bakAttr = GetFileAttributesA(bakDst.c_str());
+            if (bakAttr == INVALID_FILE_ATTRIBUTES) {
+                CopyFileA(localDst.c_str(), bakDst.c_str(), TRUE);
+            }
+        }
+#endif
+        std::string remoteFile = remoteBase + "/" + relFiles[i];
+        if (client.DownloadFile(remoteFile, localDst, cb ? MultiFileProgressBridge : 0)) {
+            okCount++;
+        } else {
+            g_multiCbCtx = NULL;
+            outStatus = "Erro ao baixar arquivo de traducao (" + relFiles[i] + ").";
+            return false;
+        }
+    }
+    g_multiCbCtx = NULL;
+
+    // Mark game as translated to PT-BR so Store hides duplicate translation offers
+    std::string marker = gameDir + "\\.f3nix_ptbr_installed";
+    FILE* mf = std::fopen(marker.c_str(), "w");
+    if (mf) {
+        std::fprintf(mf, "id=%s\ntitleId=%s\n", pkg.id.c_str(), targetUpper.c_str());
+        std::fclose(mf);
+    }
+    outStatus = pkg.name + " aplicada com sucesso! Backup salvo em .f3nix_backup.";
+    return okCount > 0;
 }
 
 int QueueInstallPackage(const FenixCloud::CloudConfig& cfg,

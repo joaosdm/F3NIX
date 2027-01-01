@@ -53,6 +53,8 @@ struct StoreScreenState {
     bool installSuccess;
     float installProgress;
     std::string installName;
+    std::string installSizeLabel;
+    std::string installStatusDetail;
     std::string installResult;
 
     StoreScreenState()
@@ -151,6 +153,8 @@ struct AppState {
 
     std::vector<FenixScanner::GameEntry> games;
     std::vector<int> filteredIndices;
+    std::vector<std::string> emulatorGroups;
+    int activeEmulatorGroup;
     FenixScanner::Category::Value activeCategory;
     int selectedIndex;
     float scrollOffset;
@@ -186,6 +190,7 @@ struct AppState {
 
     AppState()
         : activeScreen(Screen::Home), focusQuickStrip(false), quickStripIndex(0),
+          activeEmulatorGroup(0),
           activeCategory(FenixScanner::Category::Games), selectedIndex(0), scrollOffset(0.0f),
           quickMenuOpen(false), quickMenuCursor(0), deleteConfirmOpen(false),
           deleteInProgress(false), deleteDone(false), deleteSuccess(false), deleteProgress(0.0f),

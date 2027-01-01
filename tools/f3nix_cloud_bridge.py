@@ -153,7 +153,7 @@ def fetch_cover_from_xboxunity(title_id: str, dest: Path) -> bool:
 
 
 def fetch_backdrop_for_title(title_id: str, dest: Path) -> bool:
-    """Fetches a clean 16:9 HD wallpaper (library_hero) via Steam public store search using XboxUnity title metadata."""
+    """Fetches a clean 16:9 HD wallpaper (library_hero or 1080p screenshot) via Steam public store API."""
     tid = title_id.upper()
     try:
         meta_file = (ROOT_DIR / "Metadata" / f"{tid}.txt").resolve()
@@ -167,30 +167,57 @@ def fetch_backdrop_for_title(title_id: str, dest: Path) -> bool:
         if not title:
             return False
 
-        q = urllib.parse.quote(title)
-        search_url = f"https://store.steampowered.com/api/storesearch/?term={q}&l=english&cc=US"
-        req = urllib.request.Request(search_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        items = data.get("items") or []
-        if not items:
-            return False
-        appid = str(items[0].get("id", "")).strip()
-        if not appid.isdigit():
+        # Clean trademarks / edition suffixes for higher Steam match rate
+        clean = re.sub(r"[™®©]", "", title)
+        clean = re.sub(r"\s*\([^)]*\)", "", clean).strip()
+        queries = [clean]
+        if ":" in clean:
+            queries.append(clean.split(":", 1)[0].strip())
+
+        appid = ""
+        for q_text in queries:
+            if not q_text:
+                continue
+            q = urllib.parse.quote(q_text)
+            search_url = f"https://store.steampowered.com/api/storesearch/?term={q}&l=english&cc=US"
+            req = urllib.request.Request(search_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            items = data.get("items") or []
+            if items:
+                cand = str(items[0].get("id", "")).strip()
+                if cand.isdigit():
+                    appid = cand
+                    break
+        if not appid:
             return False
 
-        # Try clean 16:9 widescreen Steam hero artwork first (zero text/barcodes!)
+        # 1. Try clean 16:9 widescreen Steam hero artwork first (zero text/barcodes!)
         candidates = [
             f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_hero.jpg",
             f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/page_bg_generated_v6b.jpg",
-            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/header.jpg",
         ]
+        # 2. Also fetch real 1080p in-game HD screenshot from Steam appdetails as high-quality fallback
+        try:
+            det_url = f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english"
+            det_req = urllib.request.Request(det_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
+            with urllib.request.urlopen(det_req, timeout=8) as det_resp:
+                det_data = json.loads(det_resp.read().decode("utf-8", errors="ignore"))
+            app_obj = (det_data.get(appid) or {}).get("data") or {}
+            shots = app_obj.get("screenshots") or []
+            if shots and shots[0].get("path_full"):
+                candidates.append(str(shots[0]["path_full"]))
+            if app_obj.get("background_raw"):
+                candidates.insert(1, str(app_obj["background_raw"]))
+        except Exception:
+            pass
+
         for img_url in candidates:
             try:
                 img_req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
                 with urllib.request.urlopen(img_req, timeout=12) as img_resp:
                     img_bytes = img_resp.read()
-                if len(img_bytes) >= 4096 and img_bytes.startswith(b"\xff\xd8"):
+                if len(img_bytes) >= 8192 and img_bytes.startswith(b"\xff\xd8"):
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     tmp = dest.with_suffix(".jpg.tmp")
                     tmp.write_bytes(img_bytes)

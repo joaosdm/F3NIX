@@ -20,7 +20,7 @@ void TextureCache::Clear() {
 }
 
 void TextureCache::EvictLruIfNeeded() {
-    static const std::size_t MAX_TEXTURES = 64;
+    static const std::size_t MAX_TEXTURES = 128;
     if (m_cache.size() < MAX_TEXTURES) return;
 
     std::map<std::string, CacheEntry>::iterator oldest = m_cache.begin();

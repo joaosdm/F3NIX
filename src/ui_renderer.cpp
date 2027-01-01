@@ -346,6 +346,25 @@ static std::string ResolveArtId(const FenixScanner::GameEntry& g) {
     return std::string(buf);
 }
 
+static std::string ResolveEmulatorArtPath(const std::string& idOrName) {
+    std::string low = idOrName;
+    for (std::size_t i = 0; i < low.size(); ++i) {
+        if (low[i] >= 'A' && low[i] <= 'Z') low[i] = static_cast<char>(low[i] - 'A' + 'a');
+    }
+    if (low.find("snes") != std::string::npos) return "game:\\Assets\\emulators\\emu_snes360.jpg";
+    if (low.find("pcsx") != std::string::npos || low.find("ps1") != std::string::npos || low.find("psx") != std::string::npos) return "game:\\Assets\\emulators\\emu_pcsxr.jpg";
+    if (low.find("retroarch") != std::string::npos) return "game:\\Assets\\emulators\\emu_retroarch.jpg";
+    if (low.find("fba") != std::string::npos || low.find("arcade") != std::string::npos) return "game:\\Assets\\emulators\\emu_fbanext.jpg";
+    if (low.find("genesis") != std::string::npos || low.find("mega") != std::string::npos) return "game:\\Assets\\emulators\\emu_genesis.jpg";
+    if (low.find("fce") != std::string::npos || low.find("nes") != std::string::npos) return "game:\\Assets\\emulators\\emu_fce360.jpg";
+    if (low.find("vba") != std::string::npos || low.find("gba") != std::string::npos) return "game:\\Assets\\emulators\\emu_vba360.jpg";
+    if (low.find("mupen") != std::string::npos || low.find("n64") != std::string::npos) return "game:\\Assets\\emulators\\emu_mupen64.jpg";
+    if (low.find("ppsspp") != std::string::npos || low.find("psp") != std::string::npos) return "game:\\Assets\\emulators\\emu_ppsspp.jpg";
+    if (low.find("scumm") != std::string::npos) return "game:\\Assets\\emulators\\emu_scummvm.jpg";
+    if (low.find("dosbox") != std::string::npos || low.find("dos") != std::string::npos) return "game:\\Assets\\emulators\\emu_dosbox.jpg";
+    return "";
+}
+
 static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, bool preferBg, bool* outIsWrapCover = NULL) {
     if (outIsWrapCover) *outIsWrapCover = false;
     std::string artId = ResolveArtId(g);
@@ -374,6 +393,14 @@ static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, b
             // Only apply XboxUnity wrap UV crop if it's a real 8-hex Xbox 360 TitleID (not a Steam portrait cover)
             if (outIsWrapCover && !g.titleId.empty()) *outIsWrapCover = true;
             return t;
+        }
+    }
+    // If this entry is an emulator, use its custom emulator artwork!
+    if (g.type == FenixScanner::GameType::Emulator) {
+        std::string emuArt = ResolveEmulatorArtPath(g.title);
+        if (!emuArt.empty()) {
+            IDirect3DTexture9* t = TryLoadCachedFile(emuArt);
+            if (t) return t;
         }
     }
     // Never stretch tiny 64x64 embedded STFS icons as full-screen 720p wallpapers!
@@ -822,36 +849,50 @@ static void RenderStoreScreen(const AppState& state) {
         tx += tw + 12.0f;
     }
 
-    // Featured Hero Banner (Rounded Liquid Glass)
+    // Featured Hero Banner (Rounded Liquid Glass + Large Artwork Preview on Right)
     float heroY = 148.0f;
     float heroH = 204.0f;
     DrawRoundedRectGradient(px, heroY, pw, heroH, 18.0f, 0xDD121E38, 0xEE070B14);
     DrawRoundedRing(px, heroY, pw, heroH, 18.0f, 1.4f, 0x4438BDF8);
     if (total > 0 && ss.selectedIndex < total) {
         const FenixStore::StorePackage& active = ss.packages[ss.selectedIndex];
+        std::string heroArtPath = ResolveEmulatorArtPath(active.id + " " + active.name);
+        IDirect3DTexture9* heroArt = !heroArtPath.empty() ? TryLoadCachedFile(heroArtPath) : NULL;
+        if (heroArt) {
+            DrawRoundedTexturedRect(px + pw - 336.0f, heroY + 14.0f, 316.0f, 176.0f, 14.0f, heroArt);
+            DrawRoundedRing(px + pw - 336.0f, heroY + 14.0f, 316.0f, 176.0f, 14.0f, 1.2f, 0x44FFFFFF);
+        }
         D3DCOLOR badgeCol = 0xFF0284C7;
         if (active.category == "Emulator") badgeCol = 0xFFE04E14;
         else if (active.category == "Mod") badgeCol = 0xFF7C3AED;
         else if (active.category == "Translation") badgeCol = 0xFF16A34A;
         DrawRoundedRect(px + 28.0f, heroY + 20.0f, 152.0f, 26.0f, 13.0f, badgeCol);
         g_fonts.DrawText(px + 42.0f, heroY + 24.0f, active.category, 0xFFFFFFFF, 0.82f);
-        g_fonts.DrawText(px + 28.0f, heroY + 58.0f, active.name, 0xFFFFFFFF, 1.48f);
+        g_fonts.DrawText(px + 28.0f, heroY + 58.0f, active.name, 0xFFFFFFFF, 1.45f);
         std::string sub = !active.description.empty()
             ? active.description
             : "Pacote verificado  |  Instalacao automatica 1-Clique";
-        if (sub.size() > 86) sub = sub.substr(0, 85) + "...";
+        if (sub.size() > 64) sub = sub.substr(0, 63) + "...";
         g_fonts.DrawText(px + 28.0f, heroY + 102.0f, sub, 0xBBFFFFFF, 0.88f);
 
-        // Glossy Phoenix Orange Install Pill CTA
-        DrawRoundedRectGradient(px + 28.0f, heroY + 140.0f, 212.0f, 44.0f, 22.0f, 0xFFFF8347, 0xFFD9480F);
-        DrawRoundedRectGradient(px + 36.0f, heroY + 142.0f, 196.0f, 16.0f, 8.0f, 0x38FFFFFF, 0x00FFFFFF);
+        // Two Hero Pill Buttons: [A] Ver Detalhes + [X] Instalar Agora
+        DrawRoundedRectGradient(px + 28.0f, heroY + 140.0f, 198.0f, 44.0f, 22.0f, 0xFFFF8347, 0xFFD9480F);
+        DrawRoundedRectGradient(px + 36.0f, heroY + 142.0f, 182.0f, 16.0f, 8.0f, 0x38FFFFFF, 0x00FFFFFF);
         SetColorPipeline();
         g_fonts.DrawXboxButtonGlyph(px + 56.0f, heroY + 162.0f, 12.0f, FenixFont::XboxButton::A);
-        g_fonts.DrawText(px + 80.0f, heroY + 152.0f, "Instalar Agora", 0xFFFFFFFF, 0.96f);
+        g_fonts.DrawText(px + 80.0f, heroY + 152.0f, "Ver Detalhes", 0xFFFFFFFF, 0.94f);
+
+        DrawRoundedRect(px + 242.0f, heroY + 140.0f, 194.0f, 44.0f, 22.0f, 0x88162238);
+        DrawRoundedRing(px + 242.0f, heroY + 140.0f, 194.0f, 44.0f, 22.0f, 1.2f, 0x44FFFFFF);
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(px + 270.0f, heroY + 162.0f, 12.0f, FenixFont::XboxButton::X);
+        g_fonts.DrawText(px + 294.0f, heroY + 152.0f, "Instalar", 0xFFFFFFFF, 0.94f);
     }
 
-    // 4-Column Rounded Liquid Glass Store Cards
-    g_fonts.DrawText(px, 368.0f, "Catalogo Disponivel", 0xCCFFFFFF, 0.94f);
+    // 4-Column Rounded Liquid Glass Store Cards (with real emulator artwork + live horizontal scroll!)
+    char catHdr[64];
+    F3NIX_SNPRINTF(catHdr, sizeof(catHdr), "Catalogo Disponivel (%d/%d)", total > 0 ? (ss.selectedIndex + 1) : 0, total);
+    g_fonts.DrawText(px, 368.0f, catHdr, 0xCCFFFFFF, 0.94f);
     float cw = 274.0f;
     float ch = 198.0f;
     float gap = 24.0f;
@@ -865,25 +906,33 @@ static void RenderStoreScreen(const AppState& state) {
         float cx = px + col * (cw + gap);
         float cy = 402.0f;
         bool focused = (idx == ss.selectedIndex);
-        DrawDropShadow(cx, cy, cw, ch, focused ? 10.0f : 5.0f);
-        DrawRoundedRectGradient(cx, cy, cw, ch, 16.0f,
-                                focused ? 0xEE182848 : 0xCC0E172B,
-                                focused ? 0xF20A101E : 0xEE070B14);
-        if (focused) {
-            DrawFocusRing(cx, cy, cw, ch, 16.0f);
+        std::string cardArtPath = ResolveEmulatorArtPath(pkg.id + " " + pkg.name);
+        IDirect3DTexture9* cardArt = !cardArtPath.empty() ? TryLoadCachedFile(cardArtPath) : NULL;
+
+        if (cardArt) {
+            DrawLiquidGlassCard(cx, cy, cw, ch, focused, cardArt, false, 16.0f);
+            DrawRoundedRectGradient(cx, cy + 88.0f, cw, ch - 88.0f, 16.0f, 0x00060911, 0xEE060911);
+            std::string pkgName = pkg.name.size() > 19 ? (pkg.name.substr(0, 18) + "...") : pkg.name;
+            g_fonts.DrawText(cx + 18.0f, cy + 132.0f, pkgName, 0xFFFFFFFF, 0.96f);
+            g_fonts.DrawText(cx + 18.0f, cy + 162.0f, pkg.category, 0xCC38BDF8, 0.80f);
         } else {
-            DrawRoundedRing(cx, cy, cw, ch, 16.0f, 1.1f, 0x2AFFFFFF);
+            DrawDropShadow(cx, cy, cw, ch, focused ? 10.0f : 5.0f);
+            DrawRoundedRectGradient(cx, cy, cw, ch, 16.0f,
+                                    focused ? 0xEE182848 : 0xCC0E172B,
+                                    focused ? 0xF20A101E : 0xEE070B14);
+            if (focused) DrawFocusRing(cx, cy, cw, ch, 16.0f);
+            else DrawRoundedRing(cx, cy, cw, ch, 16.0f, 1.1f, 0x2AFFFFFF);
+
+            DrawRoundedRect(cx + 20.0f, cy + 20.0f, 52.0f, 52.0f, 14.0f, kAccents[col % 4]);
+            std::string abbr = pkg.id.size() >= 3 ? pkg.id.substr(0, 3) : pkg.id;
+            g_fonts.DrawText(cx + 29.0f, cy + 36.0f, abbr, 0xFFFFFFFF, 0.92f);
+
+            std::string pkgName = pkg.name.size() > 18 ? (pkg.name.substr(0, 17) + "...") : pkg.name;
+            g_fonts.DrawText(cx + 20.0f, cy + 92.0f, pkgName, 0xFFFFFFFF, 0.94f);
+            g_fonts.DrawText(cx + 20.0f, cy + 124.0f, pkg.category, 0xAAFFFFFF, 0.80f);
+            DrawRoundedRect(cx + 20.0f, cy + 154.0f, 126.0f, 24.0f, 12.0f, focused ? 0x55FF6B2B : 0x4438BDF8);
+            g_fonts.DrawText(cx + 32.0f, cy + 157.0f, "1-Clique", 0xFFFFFFFF, 0.78f);
         }
-
-        DrawRoundedRect(cx + 20.0f, cy + 20.0f, 52.0f, 52.0f, 14.0f, kAccents[col % 4]);
-        std::string abbr = pkg.id.size() >= 3 ? pkg.id.substr(0, 3) : pkg.id;
-        g_fonts.DrawText(cx + 29.0f, cy + 36.0f, abbr, 0xFFFFFFFF, 0.92f);
-
-        std::string pkgName = pkg.name.size() > 18 ? (pkg.name.substr(0, 17) + "...") : pkg.name;
-        g_fonts.DrawText(cx + 20.0f, cy + 92.0f, pkgName, 0xFFFFFFFF, 0.94f);
-        g_fonts.DrawText(cx + 20.0f, cy + 124.0f, pkg.category, 0xAAFFFFFF, 0.80f);
-        DrawRoundedRect(cx + 20.0f, cy + 154.0f, 126.0f, 24.0f, 12.0f, focused ? 0x55FF6B2B : 0x4438BDF8);
-        g_fonts.DrawText(cx + 32.0f, cy + 157.0f, "1-Clique", 0xFFFFFFFF, 0.78f);
     }
 
     if (!ss.statusMessage.empty()) {
@@ -893,11 +942,61 @@ static void RenderStoreScreen(const AppState& state) {
     float fy = FenixTheme::FOOTER_BAR_Y;
     SetColorPipeline();
     g_fonts.DrawXboxButtonGlyph(px + 14.0f, fy + 10.0f, 12.0f, FenixFont::XboxButton::A);
-    g_fonts.DrawText(px + 36.0f, fy, "Instalar", 0xFFFFFFFF, 0.92f);
+    g_fonts.DrawText(px + 36.0f, fy, "Ver Detalhes", 0xFFFFFFFF, 0.92f);
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(px + 174.0f, fy + 10.0f, 12.0f, FenixFont::XboxButton::B);
-    g_fonts.DrawText(px + 196.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), 0xCCFFFFFF, 0.92f);
-    g_fonts.DrawText(px + 340.0f, fy, "[LB / RB] Categoria", 0xAAFFFFFF, 0.90f);
+    g_fonts.DrawXboxButtonGlyph(px + 194.0f, fy + 10.0f, 12.0f, FenixFont::XboxButton::X);
+    g_fonts.DrawText(px + 216.0f, fy, "Instalar Direto", 0xFF38BDF8, 0.92f);
+    SetColorPipeline();
+    g_fonts.DrawXboxButtonGlyph(px + 394.0f, fy + 10.0f, 12.0f, FenixFont::XboxButton::B);
+    g_fonts.DrawText(px + 416.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), 0xCCFFFFFF, 0.92f);
+    g_fonts.DrawText(px + 540.0f, fy, "[LB / RB] Categoria", 0xAAFFFFFF, 0.90f);
+
+    // Store Item Detail Modal (opened with [A])
+    if (ss.detailOpen && total > 0 && ss.selectedIndex < total) {
+        const FenixStore::StorePackage& pkg = ss.packages[ss.selectedIndex];
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xBB04070E);
+        float mw = 760.0f, mh = 430.0f;
+        float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
+        float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
+        DrawRoundedRectGradient(mx, my, mw, mh, 20.0f, 0xF2121E38, 0xF8070B14);
+        DrawRoundedRing(mx, my, mw, mh, 20.0f, 1.5f, 0x6638BDF8);
+
+        std::string artPath = ResolveEmulatorArtPath(pkg.id + " " + pkg.name);
+        IDirect3DTexture9* artTex = !artPath.empty() ? TryLoadCachedFile(artPath) : NULL;
+        if (artTex) {
+            DrawRoundedTexturedRect(mx + 28.0f, my + 28.0f, 320.0f, 180.0f, 14.0f, artTex);
+            DrawRoundedRing(mx + 28.0f, my + 28.0f, 320.0f, 180.0f, 14.0f, 1.2f, 0x44FFFFFF);
+        }
+
+        float infoX = artTex ? (mx + 372.0f) : (mx + 32.0f);
+        DrawRoundedRect(infoX, my + 32.0f, 146.0f, 26.0f, 13.0f, 0xFFE04E14);
+        g_fonts.DrawText(infoX + 14.0f, my + 36.0f, pkg.category, 0xFFFFFFFF, 0.82f);
+        g_fonts.DrawText(infoX, my + 72.0f, pkg.name, 0xFFFFFFFF, 1.35f);
+        g_fonts.DrawText(infoX, my + 116.0f, "ID: " + pkg.id, 0xAAFFFFFF, 0.85f);
+        if (!pkg.installPath.empty()) {
+            g_fonts.DrawText(infoX, my + 146.0f, "Destino: " + pkg.installPath, 0xFF38BDF8, 0.82f);
+        }
+
+        std::string desc = !pkg.description.empty()
+            ? pkg.description
+            : "Pacote oficial verificado pelo ecossistema F3NIX. Pronto para instalacao automatica 1-Clique.";
+        g_fonts.DrawText(mx + 28.0f, my + 236.0f, desc, 0xDDFFFFFF, 0.90f);
+        if (!ss.statusMessage.empty()) {
+            g_fonts.DrawText(mx + 28.0f, my + 286.0f, ss.statusMessage, 0xFF4ADE80, 0.92f);
+        }
+
+        // Action Pills inside Detail Modal
+        DrawRoundedRectGradient(mx + 28.0f, my + mh - 74.0f, 240.0f, 46.0f, 23.0f, 0xFFFF8347, 0xFFD9480F);
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(mx + 56.0f, my + mh - 51.0f, 12.0f, FenixFont::XboxButton::X);
+        g_fonts.DrawText(mx + 82.0f, my + mh - 61.0f, "Instalar Agora", 0xFFFFFFFF, 0.96f);
+
+        DrawRoundedRect(mx + 288.0f, my + mh - 74.0f, 176.0f, 46.0f, 23.0f, 0x88162238);
+        DrawRoundedRing(mx + 288.0f, my + mh - 74.0f, 176.0f, 46.0f, 23.0f, 1.2f, 0x44FFFFFF);
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(mx + 316.0f, my + mh - 51.0f, 12.0f, FenixFont::XboxButton::B);
+        g_fonts.DrawText(mx + 342.0f, my + mh - 61.0f, "Fechar", 0xEEFFFFFF, 0.96f);
+    }
 }
 #endif
 

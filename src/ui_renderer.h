@@ -36,9 +36,10 @@ struct StoreScreenState {
     int categoryFilter; // 0=All, 1=Emulator, 2=Utility, 3=Mod, 4=Translation
     int selectedIndex;
     int scrollOffset;
+    bool detailOpen;
     std::string statusMessage;
 
-    StoreScreenState() : categoryFilter(0), selectedIndex(0), scrollOffset(0) {}
+    StoreScreenState() : categoryFilter(0), selectedIndex(0), scrollOffset(0), detailOpen(false) {}
 };
 
 struct EmulatorHubState {

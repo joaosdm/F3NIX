@@ -260,22 +260,25 @@ bool InstallTranslationPackage(const FenixCloud::CloudConfig& cfg,
         return false;
     }
     std::string targetUpper = ToUpperAscii(pkg.targetTitleId);
-    std::string gameDir;
-    bool isGodOnly = false;
+    if (targetUpper.empty()) {
+        outStatus = "TitleID invalido para traducao.";
+        return false;
+    }
+
+    // Verify player owns this title (GOD, XBLA, XEX, or Xbox Classic)
+    bool owned = false;
+    std::string xexGameDir;
     for (std::size_t i = 0; i < games.size(); ++i) {
-        if (ToUpperAscii(games[i].titleId) == targetUpper && !games[i].execPath.empty()) {
-            if (games[i].type == FenixScanner::GameType::Xbox360XEX) {
-                gameDir = DirNameOf(games[i].execPath);
-                break;
-            } else {
-                isGodOnly = true;
+        if (ToUpperAscii(games[i].titleId) == targetUpper) {
+            owned = true;
+            if (games[i].type == FenixScanner::GameType::Xbox360XEX && !games[i].execPath.empty()) {
+                xexGameDir = DirNameOf(games[i].execPath);
             }
+            break;
         }
     }
-    if (gameDir.empty()) {
-        outStatus = isGodOnly
-            ? "Jogo em formato GOD. Converta para XEX para aplicar traducao com seguranca."
-            : ("Jogo nao encontrado no HD/USB (TitleID " + targetUpper + ").");
+    if (!owned) {
+        outStatus = "Jogo nao encontrado no HD/USB (TitleID " + targetUpper + ").";
         return false;
     }
 
@@ -311,8 +314,9 @@ bool InstallTranslationPackage(const FenixCloud::CloudConfig& cfg,
         f3nix_str_pop_back(remoteBase);
     }
 
-    std::string backupRoot = gameDir + "\\.f3nix_backup";
-    CreateFoldersRecursive(backupRoot);
+    // Universal VFS overlay directory (works for GOD, XEX, XBLA, and Disc via f3nix_vfs.xex!)
+    std::string vfsRoot = "Hdd1:\\F3NIX\\Translations\\" + targetUpper;
+    CreateFoldersRecursive(vfsRoot);
 
     MultiFileCbCtx ctx;
     ctx.outer = cb;
@@ -326,42 +330,47 @@ bool InstallTranslationPackage(const FenixCloud::CloudConfig& cfg,
         for (std::size_t k = 0; k < winRel.size(); ++k) {
             if (winRel[k] == '/') winRel[k] = '\\';
         }
-        std::string localDst = gameDir + "\\" + winRel;
-        std::string parentDir = DirNameOf(localDst);
-        if (!parentDir.empty()) CreateFoldersRecursive(parentDir);
+        std::string vfsDst = vfsRoot + "\\" + winRel;
+        std::string vfsParent = DirNameOf(vfsDst);
+        if (!vfsParent.empty()) CreateFoldersRecursive(vfsParent);
 
-#ifdef _XBOX
-        // Safe automatic backup of original file before applying translation
-        DWORD dstAttr = GetFileAttributesA(localDst.c_str());
-        if (dstAttr != INVALID_FILE_ATTRIBUTES && !(dstAttr & FILE_ATTRIBUTE_DIRECTORY)) {
-            std::string bakDst = backupRoot + "\\" + winRel;
-            std::string bakParent = DirNameOf(bakDst);
-            if (!bakParent.empty()) CreateFoldersRecursive(bakParent);
-            DWORD bakAttr = GetFileAttributesA(bakDst.c_str());
-            if (bakAttr == INVALID_FILE_ATTRIBUTES) {
-                CopyFileA(localDst.c_str(), bakDst.c_str(), TRUE);
-            }
-        }
-#endif
         std::string remoteFile = remoteBase + "/" + relFiles[i];
-        if (client.DownloadFile(remoteFile, localDst, cb ? MultiFileProgressBridge : 0)) {
-            okCount++;
-        } else {
+        if (!client.DownloadFile(remoteFile, vfsDst, cb ? MultiFileProgressBridge : 0)) {
             g_multiCbCtx = NULL;
             outStatus = "Erro ao baixar arquivo de traducao (" + relFiles[i] + ").";
             return false;
         }
+
+#ifdef _XBOX
+        // For extracted XEX games, also mirror into game folder with automatic backup
+        if (!xexGameDir.empty()) {
+            std::string localDst = xexGameDir + "\\" + winRel;
+            std::string localParent = DirNameOf(localDst);
+            if (!localParent.empty()) CreateFoldersRecursive(localParent);
+            DWORD dstAttr = GetFileAttributesA(localDst.c_str());
+            if (dstAttr != INVALID_FILE_ATTRIBUTES && !(dstAttr & FILE_ATTRIBUTE_DIRECTORY)) {
+                std::string bakDst = xexGameDir + "\\.f3nix_backup\\" + winRel;
+                std::string bakParent = DirNameOf(bakDst);
+                if (!bakParent.empty()) CreateFoldersRecursive(bakParent);
+                if (GetFileAttributesA(bakDst.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                    CopyFileA(localDst.c_str(), bakDst.c_str(), TRUE);
+                }
+            }
+            CopyFileA(vfsDst.c_str(), localDst.c_str(), FALSE);
+        }
+#endif
+        okCount++;
     }
     g_multiCbCtx = NULL;
 
-    // Mark game as translated to PT-BR so Store hides duplicate translation offers
-    std::string marker = gameDir + "\\.f3nix_ptbr_installed";
+    // Write universal PT-BR installed marker
+    std::string marker = vfsRoot + "\\.f3nix_ptbr_installed";
     FILE* mf = std::fopen(marker.c_str(), "w");
     if (mf) {
-        std::fprintf(mf, "id=%s\ntitleId=%s\n", pkg.id.c_str(), targetUpper.c_str());
+        std::fprintf(mf, "id=%s\ntitleId=%s\nmode=universal_vfs\n", pkg.id.c_str(), targetUpper.c_str());
         std::fclose(mf);
     }
-    outStatus = pkg.name + " aplicada com sucesso! Backup salvo em .f3nix_backup.";
+    outStatus = pkg.name + " instalada em Hdd1:\\F3NIX\\Translations\\" + targetUpper + " (modo universal).";
     return okCount > 0;
 }
 

@@ -12,7 +12,8 @@ struct GameType {
         Xbox360XBLA,
         Xbox360XEX,
         Emulator,
-        Homebrew
+        Homebrew,
+        XboxClassic
     };
 };
 

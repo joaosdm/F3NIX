@@ -146,6 +146,46 @@ static void ScanEmulatorRoms(std::vector<GameEntry>& out) {
     }
 }
 
+// Reads the 8-hex-char TitleID from an Original Xbox XBE header ("XBEH")
+static std::string ReadXbeTitleId(const std::string& xbePath) {
+    FILE* f = std::fopen(xbePath.c_str(), "rb");
+    if (!f) return "";
+    unsigned char hdr[0x120];
+    if (std::fread(hdr, 1, sizeof(hdr), f) < sizeof(hdr) ||
+        hdr[0] != 'X' || hdr[1] != 'B' || hdr[2] != 'E' || hdr[3] != 'H') {
+        std::fclose(f);
+        return "";
+    }
+    uint32_t baseAddr = static_cast<uint32_t>(hdr[0x104]) |
+                        (static_cast<uint32_t>(hdr[0x105]) << 8) |
+                        (static_cast<uint32_t>(hdr[0x106]) << 16) |
+                        (static_cast<uint32_t>(hdr[0x107]) << 24);
+    uint32_t certAddr = static_cast<uint32_t>(hdr[0x118]) |
+                        (static_cast<uint32_t>(hdr[0x119]) << 8) |
+                        (static_cast<uint32_t>(hdr[0x11A]) << 16) |
+                        (static_cast<uint32_t>(hdr[0x11B]) << 24);
+    std::string tid;
+    if (certAddr > baseAddr && (certAddr - baseAddr) < 0x100000u) {
+        uint32_t certOff = certAddr - baseAddr;
+        if (std::fseek(f, static_cast<long>(certOff + 8u), SEEK_SET) == 0) {
+            unsigned char tbuf[4];
+            if (std::fread(tbuf, 1, 4, f) == 4) {
+                uint32_t v = static_cast<uint32_t>(tbuf[0]) |
+                             (static_cast<uint32_t>(tbuf[1]) << 8) |
+                             (static_cast<uint32_t>(tbuf[2]) << 16) |
+                             (static_cast<uint32_t>(tbuf[3]) << 24);
+                if (v != 0) {
+                    char hex[12];
+                    F3NIX_SNPRINTF(hex, sizeof(hex), "%08X", v);
+                    tid = hex;
+                }
+            }
+        }
+    }
+    std::fclose(f);
+    return tid;
+}
+
 void ScanXexDirectory(const std::string& rootPath, GameType::Value type, std::vector<GameEntry>& out) {
 #ifdef _XBOX
     WIN32_FIND_DATAA fd;
@@ -168,13 +208,27 @@ void ScanXexDirectory(const std::string& rootPath, GameType::Value type, std::ve
                 if (!IsSystemOrCacheTitle(entry.titleId, entry.title)) {
                     out.push_back(entry);
                 }
+            } else if (type == GameType::Xbox360XEX || type == GameType::XboxClassic) {
+                std::string xbePath = subDir + "\\default.xbe";
+                DWORD xbeAttr = GetFileAttributesA(xbePath.c_str());
+                if (xbeAttr != INVALID_FILE_ATTRIBUTES && !(xbeAttr & FILE_ATTRIBUTE_DIRECTORY)) {
+                    GameEntry entry;
+                    entry.execPath = xbePath;
+                    entry.titleId = ReadXbeTitleId(xbePath);
+                    entry.title = CleanGameTitle(fd.cFileName, entry.titleId);
+                    entry.subtitle = "Xbox Classico";
+                    entry.type = GameType::XboxClassic;
+                    if (!IsSystemOrCacheTitle(entry.titleId, entry.title)) {
+                        out.push_back(entry);
+                    }
+                }
             }
         }
     } while (FindNextFileA(hFind, &fd));
 
     FindClose(hFind);
 #else
-    (void)rootPath; (void)type; (void)out; (void)ReadXexTitleId;
+    (void)rootPath; (void)type; (void)out; (void)ReadXexTitleId; (void)ReadXbeTitleId;
 #endif
 }
 
@@ -248,6 +302,7 @@ std::vector<GameEntry> ScanAllDefaultPaths() {
         ScanContentDirectory(drv + "\\Content\\0000000000000000", games);
         ScanXexDirectory(drv + "\\Games", GameType::Xbox360XEX, games);
         ScanXexDirectory(drv + "\\Jogos", GameType::Xbox360XEX, games);
+        ScanXexDirectory(drv + "\\Xbox1", GameType::XboxClassic, games);
         ScanXexDirectory(drv + "\\Emuladores", GameType::Emulator, games);
         ScanXexDirectory(drv + "\\Emulators", GameType::Emulator, games);
         ScanXexDirectory(drv + "\\Apps", GameType::Homebrew, games);
@@ -274,7 +329,8 @@ std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category:
             case Category::Games:
                 match = (games[i].type == GameType::Xbox360GOD ||
                          games[i].type == GameType::Xbox360XBLA ||
-                         games[i].type == GameType::Xbox360XEX);
+                         games[i].type == GameType::Xbox360XEX ||
+                         games[i].type == GameType::XboxClassic);
                 break;
             case Category::AppsAndEmus:
                 match = (games[i].type == GameType::Emulator ||
@@ -303,6 +359,7 @@ const char* GameTypeBadge(GameType::Value type) {
         case GameType::Xbox360XEX:  return "XEX";
         case GameType::Emulator:    return "EMU";
         case GameType::Homebrew:    return "HOMEBREW";
+        case GameType::XboxClassic: return "XBOX";
         default:                    return "APP";
     }
 }

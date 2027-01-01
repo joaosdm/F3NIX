@@ -57,6 +57,15 @@ static bool HasNativeOrInstalledPortuguese(const std::vector<FenixScanner::GameE
                                            const std::string& targetTid) {
     if (targetTid.empty()) return false;
     if (IsNativePtBrTitleId(targetTid)) return true;
+#ifdef _XBOX
+    {
+        std::string vfsMarker = "Hdd1:\\F3NIX\\Translations\\" + targetTid + "\\.f3nix_ptbr_installed";
+        DWORD vAttr = GetFileAttributesA(vfsMarker.c_str());
+        if (vAttr != INVALID_FILE_ATTRIBUTES && !(vAttr & FILE_ATTRIBUTE_DIRECTORY)) {
+            return true;
+        }
+    }
+#endif
     for (std::size_t i = 0; i < games.size(); ++i) {
         if (games[i].titleId != targetTid) continue;
         // Check if path/title already explicitly indicates PT-BR

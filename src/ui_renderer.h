@@ -51,8 +51,24 @@ struct FenixTVState {
     bool online;
     std::string statusMessage;
 
+    // Native fullscreen in-app video player state
+    bool playerOpen;
+    bool playerPaused;
+    bool playerThreadRunning;
+    int qualityIndex;     // 0=360p, 1=480p, 2=720p
+    int speedIndex;       // 0=1.0x, 1=1.5x, 2=2.0x
+    bool subtitlesOn;
+    int audioTrackIndex;  // 0=PT-BR, 1=Original
+    int osdFrames;
+    uint32_t frameSeq;
+    std::string playingChannelId;
+    std::string playingChannelName;
+
     FenixTVState()
-        : activeCategoryIndex(0), selectedIndex(0), scrollOffset(0), online(false) {}
+        : activeCategoryIndex(0), selectedIndex(0), scrollOffset(0), online(false),
+          playerOpen(false), playerPaused(false), playerThreadRunning(false),
+          qualityIndex(1), speedIndex(0), subtitlesOn(true), audioTrackIndex(0),
+          osdFrames(0), frameSeq(0) {}
 };
 
 struct StoreRow {

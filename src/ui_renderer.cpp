@@ -1747,10 +1747,66 @@ static void RenderStoreScreen(const AppState& state) {
         }
     }
 }
+static IDirect3DTexture9* g_tvFrameTex = NULL;
+static uint32_t g_tvLastLoadedSeq = 0;
+
 static void RenderFenixTVScreen(const AppState& state) {
     const FenixTVState& tv = state.fenixTV;
     const float px = FenixTheme::MARGIN_X;
     const float pw = FenixTheme::SCREEN_W - px * 2.0f;
+
+    // ---- Native Fullscreen In-App Video Player ----
+    if (tv.playerOpen) {
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xFF000000);
+        if (tv.frameSeq != g_tvLastLoadedSeq && tv.frameSeq > 0) {
+            IDirect3DTexture9* fresh = NULL;
+            if (SUCCEEDED(D3DXCreateTextureFromFileExA(
+                    g_device, "game:\\Cache\\tv_frame.jpg",
+                    D3DX_DEFAULT_NONPOW2, D3DX_DEFAULT_NONPOW2, 1, 0,
+                    D3DFMT_A8R8G8B8, D3DPOOL_MANAGED,
+                    D3DX_FILTER_LINEAR, D3DX_FILTER_NONE, 0, NULL, NULL, &fresh)) && fresh) {
+                if (g_tvFrameTex) g_tvFrameTex->Release();
+                g_tvFrameTex = fresh;
+                g_tvLastLoadedSeq = tv.frameSeq;
+            }
+        }
+
+        if (g_tvFrameTex) {
+            DrawTexturedRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, g_tvFrameTex);
+        } else {
+            DrawRoundedRect(410.0f, 316.0f, 460.0f, 88.0f, 16.0f, 0xDD0F172A);
+            DrawRoundedRing(410.0f, 316.0f, 460.0f, 88.0f, 16.0f, 1.5f, 0xFFEF4444);
+            g_fonts.DrawText(456.0f, 336.0f, "Conectando ao sinal ao vivo...", 0xFFFFFFFF, 0.96f);
+            g_fonts.DrawText(456.0f, 366.0f, TruncateText(tv.playingChannelName, 34), 0xFF94A3B8, 0.80f);
+        }
+
+        static const char* const kQualLabels[3] = { "360p", "480p", "720p" };
+        static const char* const kSpeedLabels[3] = { "1.0x", "1.5x", "2.0x" };
+        static const char* const kAudioLabels[2] = { "PT-BR", "ORIG" };
+
+        if (tv.osdFrames > 0 || tv.playerPaused || !g_tvFrameTex) {
+            // Top OSD Gradient & Channel Info
+            DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 112.0f, 0xDD06080C, 0x0006080C);
+            DrawBadge(px, 24.0f, 88.0f, 26.0f, tv.playerPaused ? "PAUSADO" : "AO VIVO",
+                      tv.playerPaused ? 0xFFB45309 : 0xFFDC2626, 0xFFFFFFFF);
+            g_fonts.DrawText(px + 102.0f, 23.0f, TruncateText(tv.playingChannelName, 34), 0xFFFFFFFF, 1.12f);
+
+            // Top-right Stream Settings Pills
+            DrawBadge(FenixTheme::SCREEN_W - px - 344.0f, 24.0f, 74.0f, 26.0f, kQualLabels[tv.qualityIndex % 3], 0xCC1E293B, FenixTheme::COLOR_FOCUS);
+            DrawBadge(FenixTheme::SCREEN_W - px - 262.0f, 24.0f, 66.0f, 26.0f, kSpeedLabels[tv.speedIndex % 3], 0xCC1E293B, 0xFFFFFFFF);
+            DrawBadge(FenixTheme::SCREEN_W - px - 188.0f, 24.0f, 90.0f, 26.0f, tv.subtitlesOn ? "LEG: PT" : "LEG: OFF", 0xCC1E293B, tv.subtitlesOn ? 0xFF86EFAC : 0xFF94A3B8);
+            DrawBadge(FenixTheme::SCREEN_W - px - 90.0f,  24.0f, 90.0f, 26.0f, std::string("AUD: ") + kAudioLabels[tv.audioTrackIndex % 2], 0xCC1E293B, 0xFFFFFFFF);
+
+            // Bottom Smart TV Control Bar
+            DrawRectGradient(0.0f, FenixTheme::SCREEN_H - 132.0f, FenixTheme::SCREEN_W, 132.0f, 0x0006080C, 0xEE06080C);
+            DrawRoundedRect(px, FenixTheme::SCREEN_H - 86.0f, pw, 54.0f, 14.0f, 0xCC0F172A);
+            DrawRoundedRing(px, FenixTheme::SCREEN_H - 86.0f, pw, 54.0f, 14.0f, 1.0f, 0x33FFFFFF);
+            g_fonts.DrawText(px + 20.0f, FenixTheme::SCREEN_H - 68.0f,
+                             "[A] Pausar   [LB/RB] Prox/Ant   [Y] Qualidade   [X] Legendas   [START] Audio   [Esq/Dir] Vel.   [B] Voltar",
+                             0xFFE2E8F0, 0.78f);
+        }
+        return;
+    }
 
     // Cinematic obsidian TV canvas with subtle red/blue broadcast glow
     DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, FenixTheme::COLOR_BG_BASE);

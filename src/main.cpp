@@ -230,30 +230,72 @@ static void FetchFenixTVChannels(FenixUI::FenixTVState& tv, const FenixConfig::S
     RefreshFenixTVFilter(tv);
 }
 
-static void LaunchFenixTVChannel(FenixUI::FenixTVState& tv, const FenixUI::FenixTVChannel& ch) {
-    // Save clean M3U playlist for XMPlayer / FFplay on Xbox 360 (never launch Orbita!)
-    FenixFileManager::CreateFolder("Hdd1:\\F3NIX");
-    FILE* f = std::fopen("Hdd1:\\F3NIX\\f3nix_tv_live.m3u", "w");
-    if (f) {
-        std::fprintf(f, "#EXTM3U\n#EXTINF:-1,%s\n%s\n", ch.name.c_str(), ch.streamUrl.c_str());
-        std::fclose(f);
-    }
+struct FenixTVPlayerTask {
+    FenixCloud::CloudConfig cfg;
+    FenixUI::FenixTVState* tv;
+};
+
 #ifdef _XBOX
-    static const char* const kPlayers[3] = {
-        "Hdd1:\\Apps\\XMPlayer\\default.xex",
-        "Usb0:\\Apps\\XMPlayer\\default.xex",
-        "Hdd1:\\Apps\\FFplay\\default.xex"
-    };
-    for (int i = 0; i < 3; ++i) {
-        DWORD attr = GetFileAttributesA(kPlayers[i]);
-        if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
-            tv.statusMessage = "Abrindo " + ch.name + " no player de video...";
-            FenixLauncher::LaunchXex(kPlayers[i]);
-            return;
-        }
+static DWORD WINAPI FenixTVPlayerThreadProc(LPVOID param) {
+    FenixTVPlayerTask* task = static_cast<FenixTVPlayerTask*>(param);
+    if (!task || !task->tv) {
+        delete task;
+        return 0;
     }
+    FenixUI::FenixTVState* tv = task->tv;
+    FenixCloud::Client client(task->cfg);
+    FenixFileManager::CreateFolder("game:\\Cache");
+    static const char* const kQuals[3] = { "360p", "480p", "720p" };
+
+    while (tv->playerOpen) {
+        if (tv->playerPaused || tv->playingChannelId.empty()) {
+            Sleep(120);
+            continue;
+        }
+        const char* q = kQuals[tv->qualityIndex % 3];
+        std::string url = "/api/tv/frame?id=" + tv->playingChannelId + "&q=" + q;
+        if (client.DownloadFile(url, "game:\\Cache\\tv_frame.tmp", NULL)) {
+            DeleteFileA("game:\\Cache\\tv_frame.jpg");
+            MoveFileA("game:\\Cache\\tv_frame.tmp", "game:\\Cache\\tv_frame.jpg");
+            tv->frameSeq++;
+        } else {
+            Sleep(250);
+        }
+        int delayMs = (tv->speedIndex == 2) ? 60 : ((tv->speedIndex == 1) ? 90 : 120);
+        Sleep(delayMs);
+    }
+
+    tv->playerThreadRunning = false;
+    delete task;
+    return 0;
+}
 #endif
-    tv.statusMessage = "Player de video (XMPlayer/FFplay) nao instalado. Playlist salva em Hdd1:\\F3NIX\\f3nix_tv_live.m3u";
+
+static void OpenFenixTVPlayer(FenixUI::FenixTVState& tv, const FenixConfig::Settings& settings, const FenixUI::FenixTVChannel& ch) {
+    tv.playingChannelId = ch.id;
+    tv.playingChannelName = ch.name;
+    tv.playerPaused = false;
+    tv.osdFrames = 240;
+    tv.playerOpen = true;
+    tv.frameSeq = 0;
+    tv.statusMessage = "Reproduzindo " + ch.name + " no Player F3NIX TV.";
+#ifdef _XBOX
+    if (!tv.playerThreadRunning) {
+        tv.playerThreadRunning = true;
+        FenixTVPlayerTask* t = new FenixTVPlayerTask();
+        t->cfg = BuildCloudConfig(settings);
+        t->tv = &tv;
+        HANDLE h = CreateThread(NULL, 0, FenixTVPlayerThreadProc, t, 0, NULL);
+        if (h) CloseHandle(h);
+        else { delete t; tv.playerThreadRunning = false; }
+    }
+#else
+    (void)settings;
+#endif
+}
+
+static void LaunchFenixTVChannel(FenixUI::FenixTVState& tv, const FenixConfig::Settings& settings, const FenixUI::FenixTVChannel& ch) {
+    OpenFenixTVPlayer(tv, settings, ch);
 }
 
 static void ClampListScroll(int selected, int& scroll) {
@@ -1004,6 +1046,7 @@ int main() {
         }
         if (state.playBtnPressFrames > 0) state.playBtnPressFrames--;
         if (state.optBtnPressFrames > 0)  state.optBtnPressFrames--;
+        if (state.fenixTV.osdFrames > 0)  state.fenixTV.osdFrames--;
         FenixAchievements::TickPopup(state.achievementToast);
         if (frameCount % 60 == 0) {
             state.temps = FenixSMC::ReadTemperatures();
@@ -1652,7 +1695,37 @@ int main() {
             } else if (state.activeScreen == FenixUI::Screen::FenixTV) {
                 FenixUI::FenixTVState& tv = state.fenixTV;
                 int total = static_cast<int>(tv.filteredIndices.size());
-                if (pressed & XINPUT_GAMEPAD_B) {
+                if (tv.playerOpen) {
+                    if (pressed != 0) tv.osdFrames = 240;
+                    if (pressed & XINPUT_GAMEPAD_B) {
+                        tv.playerOpen = false;
+                        tv.playerPaused = false;
+                    } else if (pressed & XINPUT_GAMEPAD_A) {
+                        tv.playerPaused = !tv.playerPaused;
+                    } else if (pressed & XINPUT_GAMEPAD_Y) {
+                        tv.qualityIndex = (tv.qualityIndex + 1) % 3;
+                    } else if (pressed & XINPUT_GAMEPAD_X) {
+                        tv.subtitlesOn = !tv.subtitlesOn;
+                    } else if (pressed & XINPUT_GAMEPAD_START) {
+                        tv.audioTrackIndex = (tv.audioTrackIndex + 1) % 2;
+                    } else if (pressed & XINPUT_GAMEPAD_DPAD_RIGHT) {
+                        tv.speedIndex = (tv.speedIndex + 1) % 3;
+                    } else if (pressed & XINPUT_GAMEPAD_DPAD_LEFT) {
+                        tv.speedIndex = (tv.speedIndex + 2) % 3;
+                    } else if ((pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) && total > 0) {
+                        tv.selectedIndex = (tv.selectedIndex + 1) % total;
+                        const FenixUI::FenixTVChannel& nextCh = tv.allChannels[tv.filteredIndices[tv.selectedIndex]];
+                        tv.playingChannelId = nextCh.id;
+                        tv.playingChannelName = nextCh.name;
+                        tv.frameSeq = 0;
+                    } else if ((pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) && total > 0) {
+                        tv.selectedIndex = (tv.selectedIndex + total - 1) % total;
+                        const FenixUI::FenixTVChannel& prevCh = tv.allChannels[tv.filteredIndices[tv.selectedIndex]];
+                        tv.playingChannelId = prevCh.id;
+                        tv.playingChannelName = prevCh.name;
+                        tv.frameSeq = 0;
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_B) {
                     state.activeScreen = FenixUI::Screen::Home;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
                     if (total > 0 && tv.selectedIndex + 1 < total) {
@@ -1679,7 +1752,7 @@ int main() {
                     FetchFenixTVChannels(tv, state.settings);
                 } else if (pressed & XINPUT_GAMEPAD_A) {
                     if (total > 0 && tv.selectedIndex < total) {
-                        LaunchFenixTVChannel(tv, tv.allChannels[tv.filteredIndices[tv.selectedIndex]]);
+                        LaunchFenixTVChannel(tv, state.settings, tv.allChannels[tv.filteredIndices[tv.selectedIndex]]);
                     }
                 }
             } else if (state.activeScreen == FenixUI::Screen::EmulatorHub) {

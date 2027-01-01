@@ -12,9 +12,12 @@ Curated 100% free & legal channels in Portuguese (BR):
   - Musica & Documentarios (MTV Biggest Pop, MTV Classic, MTV Rocks, NatureTime, Pluto Animais, Pluto Aliens, NASA Live)
 """
 
+import os
 import shutil
 import subprocess
+import threading
 import time
+from pathlib import Path
 
 TV_CHANNELS = [
     # ---- ESPORTES ----
@@ -465,3 +468,88 @@ def spawn_ffmpeg_mpegts(stream_url: str) -> subprocess.Popen:
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
     )
+
+
+# ---- Ultra-fast Live JPEG Frame Engine for Native Xbox 360 In-App Player ----
+
+_FRAME_LOCK = threading.Lock()
+_FRAME_WORKERS: dict[str, dict] = {}
+_FRAME_ROOT = Path("/tmp/f3nix_tv_frames")
+
+QUALITY_SCALE = {
+    "360p": "640:360",
+    "480p": "854:480",
+    "720p": "1280:720",
+}
+
+
+def _reap_idle_workers() -> None:
+    now = time.time()
+    for key in list(_FRAME_WORKERS.keys()):
+        w = _FRAME_WORKERS[key]
+        if now - w["last_access"] > 20.0:
+            proc = w.get("proc")
+            if proc:
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=2)
+                except Exception:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+            _FRAME_WORKERS.pop(key, None)
+
+
+def get_live_jpeg_frame(channel_id: str, quality: str = "480p") -> bytes | None:
+    ch = get_channel(channel_id)
+    if not ch:
+        return None
+    q = quality if quality in QUALITY_SCALE else "480p"
+    scale = QUALITY_SCALE[q]
+    key = f"{ch['id']}_{q}"
+    _FRAME_ROOT.mkdir(parents=True, exist_ok=True)
+    frame_path = _FRAME_ROOT / f"{key}.jpg"
+
+    with _FRAME_LOCK:
+        _reap_idle_workers()
+        w = _FRAME_WORKERS.get(key)
+        if w and w["proc"].poll() is None:
+            w["last_access"] = time.time()
+        else:
+            ffmpeg = shutil.which("ffmpeg")
+            if not ffmpeg:
+                return None
+            stream_url = resolve_stream_url(ch)
+            proc = subprocess.Popen(
+                [
+                    ffmpeg,
+                    "-loglevel", "error",
+                    "-reconnect", "1",
+                    "-reconnect_streamed", "1",
+                    "-reconnect_delay_max", "3",
+                    "-i", stream_url,
+                    "-vf", f"fps=8,scale={scale}",
+                    "-q:v", "6",
+                    "-update", "1",
+                    "-y",
+                    str(frame_path),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            _FRAME_WORKERS[key] = {"proc": proc, "path": frame_path, "last_access": time.time()}
+
+    # Wait briefly on cold start for first frame (up to 4s)
+    deadline = time.time() + 4.0
+    while time.time() < deadline:
+        if frame_path.is_file():
+            try:
+                data = frame_path.read_bytes()
+                if len(data) > 1024 and data[:2] == b"\xff\xd8" and data[-2:] == b"\xff\xd9":
+                    return data
+            except OSError:
+                pass
+        time.sleep(0.12)
+    return None
+

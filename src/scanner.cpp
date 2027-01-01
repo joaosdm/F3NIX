@@ -76,8 +76,13 @@ static std::string CleanGameTitle(const std::string& raw, const std::string& tit
     p = out.find(" Ptbr");
     if (p != std::string::npos) out.erase(p, 5);
     if (out == "FortniteS1" || out == "Fortnite S1") out = "Fortnite";
-    if (titleId == "5454082B") out = "GTA IV: Episodes from Liberty City";
+    if (titleId == "5454082B") out = "Red Dead Redemption";
     if (titleId == "5454086B") out = "Max Payne 3";
+    if (titleId == "4B4E085C" && out == "MGSVGZ") out = "Metal Gear Solid V: Ground Zeroes";
+    if (titleId == "4B4D0800" && out.find("SR ") == 0) out = "Saints Row: Gat out of Hell";
+    if (titleId == "424107DC" && out.find("DBZ") == 0) out = "Dragon Ball Z: Burst Limit";
+    if (titleId == "434D0811" && out.find("OF ") == 0) out = "Operation Flashpoint: Dragon Rising";
+    if (titleId == "4156091B" && out == "Pro Skater 5") out = "Tony Hawk's Pro Skater 5";
     return out;
 }
 

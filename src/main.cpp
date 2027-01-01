@@ -509,6 +509,10 @@ int main() {
             if (pad.Gamepad.sThumbLY > 15000)  curButtons |= XINPUT_GAMEPAD_DPAD_UP;
             if (pad.Gamepad.sThumbLY < -15000) curButtons |= XINPUT_GAMEPAD_DPAD_DOWN;
 
+            // Suppress LB/RB edge actions whenever both bumpers are held for the screenshot combo
+            if ((curButtons & kSnapCombo) == kSnapCombo) {
+                curButtons &= ~kSnapCombo;
+            }
             WORD pressed = curButtons & ~prevButtons;
             WORD dirMask = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN |
                            XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_DPAD_RIGHT;
@@ -590,14 +594,25 @@ int main() {
                             fm.statusMessage = "Paste failed";
                         }
                     }
-                } else if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
+                } else if (pressed & XINPUT_GAMEPAD_BACK) {
+                    // Safe 2-step delete confirmation (never delete on a single accidental RB press!)
+                    static std::string pendingDeletePath;
+                    static DWORD pendingDeleteExpire = 0;
                     if (!fm.items.empty() && !fm.currentPath.empty()) {
                         std::string target = fm.items[fm.selectedIndex].fullPath;
-                        if (FenixFileManager::DeleteEntry(target)) {
-                            fm.statusMessage = "Deleted: " + fm.items[fm.selectedIndex].name;
-                            RefreshFileManager(fm);
+                        DWORD nowDel = GetTickCount();
+                        if (pendingDeletePath == target && nowDel <= pendingDeleteExpire) {
+                            if (FenixFileManager::DeleteEntry(target)) {
+                                fm.statusMessage = "Deleted: " + fm.items[fm.selectedIndex].name;
+                                RefreshFileManager(fm);
+                            } else {
+                                fm.statusMessage = "Delete failed";
+                            }
+                            pendingDeletePath.clear();
                         } else {
-                            fm.statusMessage = "Delete failed";
+                            pendingDeletePath = target;
+                            pendingDeleteExpire = nowDel + 4000;
+                            fm.statusMessage = "Pressione BACK novamente em 4s para apagar: " + fm.items[fm.selectedIndex].name;
                         }
                     }
                 }

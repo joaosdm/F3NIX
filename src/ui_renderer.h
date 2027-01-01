@@ -27,8 +27,32 @@ struct Screen {
         StreamPlay,
         Settings,
         EmulatorHub,
-        Store
+        Store,
+        FenixTV
     };
+};
+
+struct FenixTVChannel {
+    std::string id;
+    std::string name;
+    std::string category;
+    std::string status;
+    std::string description;
+    std::string streamUrl;
+};
+
+struct FenixTVState {
+    std::vector<FenixTVChannel> allChannels;
+    std::vector<int> filteredIndices;
+    std::vector<std::string> categories;
+    int activeCategoryIndex;
+    int selectedIndex;
+    int scrollOffset;
+    bool online;
+    std::string statusMessage;
+
+    FenixTVState()
+        : activeCategoryIndex(0), selectedIndex(0), scrollOffset(0), online(false) {}
 };
 
 struct StoreRow {
@@ -197,6 +221,7 @@ struct AppState {
     SettingsScreenState settingsScreen;
     EmulatorHubState emulatorHub;
     StoreScreenState storeScreen;
+    FenixTVState fenixTV;
     UpdateModalState updateModal;
     FenixPlaytime::Tracker playtime;
     FenixSystemLink::Status systemLink;

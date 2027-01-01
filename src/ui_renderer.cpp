@@ -1757,11 +1757,121 @@ static void RenderStoreScreen(const AppState& state) {
         }
     }
 }
-#endif
+static void RenderFenixTVScreen(const AppState& state) {
+    const FenixTVState& tv = state.fenixTV;
+    const float px = FenixTheme::MARGIN_X;
+    const float pw = FenixTheme::SCREEN_W - px * 2.0f;
 
-// ============================================================================
-// Renderer Lifecycle
-// ============================================================================
+    // Cinematic obsidian TV canvas with subtle red/blue broadcast glow
+    DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, FenixTheme::COLOR_BG_BASE);
+    DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 240.0f, 0x44DC2626, 0x000A0C10);
+
+    // Top Header
+    g_fonts.DrawText(px, 18.0f, "F3NIX TV", FenixTheme::COLOR_TEXT_PRIMARY, 1.24f);
+    DrawBadge(px + 136.0f, 22.0f, 146.0f, 24.0f, "AO VIVO  •  GRATIS", 0xFFDC2626, 0xFFFFFFFF);
+    if (tv.online) {
+        char cntBuf[32];
+        F3NIX_SNPRINTF(cntBuf, sizeof(cntBuf), "%d canais", static_cast<int>(tv.allChannels.size()));
+        DrawBadge(FenixTheme::SCREEN_W - px - 116.0f, 22.0f, 116.0f, 24.0f, cntBuf, 0xFF1E293B, FenixTheme::COLOR_FOCUS);
+    }
+
+    // Category Filter Pills (LB / RB)
+    float pillY = 66.0f;
+    float gx = px;
+    int numCats = static_cast<int>(tv.categories.size());
+    for (int c = 0; c < numCats && c < 7; ++c) {
+        bool act = (c == tv.activeCategoryIndex);
+        std::string lbl = TruncateText(tv.categories[c], 15);
+        float bw = 28.0f + static_cast<float>(lbl.size()) * 8.4f;
+        if (bw < 76.0f) bw = 76.0f;
+        if (gx + bw > FenixTheme::SCREEN_W - 210.0f) break;
+        DrawRoundedRect(gx, pillY, bw, 28.0f, 14.0f, act ? 0xFFDC2626 : 0xAA12161F);
+        if (!act) DrawRoundedRing(gx, pillY, bw, 28.0f, 14.0f, 1.0f, FenixTheme::COLOR_BORDER_SUBTLE);
+        SetColorPipeline();
+        g_fonts.DrawText(gx + 14.0f, pillY + 5.0f, lbl, act ? 0xFFFFFFFF : FenixTheme::COLOR_TEXT_SECONDARY, 0.78f);
+        gx += bw + 10.0f;
+    }
+    g_fonts.DrawText(FenixTheme::SCREEN_W - px - 186.0f, pillY + 6.0f, "[LB/RB] Categoria", FenixTheme::COLOR_TEXT_MUTED, 0.74f);
+
+    float bodyY = 110.0f;
+    float bodyH = 524.0f;
+    float leftW = 510.0f;
+    float rightX = px + leftW + 22.0f;
+    float rightW = pw - leftW - 22.0f;
+
+    // Left Pane: Scrollable Live Channel List
+    DrawPanel(px, bodyY, leftW, bodyH, false, FenixTheme::RADIUS_LG);
+    int total = static_cast<int>(tv.filteredIndices.size());
+    if (total == 0) {
+        g_fonts.DrawText(px + 24.0f, bodyY + 40.0f,
+                         tv.online ? "Nenhum canal nesta categoria." : "Conectando ao F3NIX TV na VPS...",
+                         FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+    } else {
+        const int maxVis = 8;
+        for (int row = 0; row < maxVis; ++row) {
+            int idx = tv.scrollOffset + row;
+            if (idx >= total) break;
+            const FenixTVChannel& ch = tv.allChannels[tv.filteredIndices[idx]];
+            bool sel = (idx == tv.selectedIndex);
+            float ry = bodyY + 18.0f + row * 61.0f;
+
+            DrawRoundedRect(px + 14.0f, ry, leftW - 28.0f, 54.0f, 10.0f,
+                            sel ? 0xEE1E293B : 0x8811161F);
+            if (sel) {
+                DrawRoundedRing(px + 14.0f, ry, leftW - 28.0f, 54.0f, 10.0f, 2.0f, 0xFFEF4444);
+                DrawFocusBarLeft(px + 14.0f, ry + 10.0f, 34.0f);
+            }
+            // Live pulse dot
+            DrawRoundedRect(px + 28.0f, ry + 22.0f, 10.0f, 10.0f, 5.0f, 0xFFEF4444);
+            g_fonts.DrawText(px + 48.0f, ry + 9.0f, TruncateText(ch.name, 26),
+                             sel ? 0xFFFFFFFF : FenixTheme::COLOR_TEXT_PRIMARY, 0.88f);
+            g_fonts.DrawText(px + 48.0f, ry + 32.0f, ch.category + "  •  AO VIVO",
+                             sel ? 0xFFFCA5A5 : FenixTheme::COLOR_TEXT_MUTED, 0.70f);
+        }
+    }
+
+    // Right Pane: Cinematic TV Showcase Card
+    DrawPanel(rightX, bodyY, rightW, bodyH, true, FenixTheme::RADIUS_LG);
+    if (total > 0 && tv.selectedIndex < total) {
+        const FenixTVChannel& active = tv.allChannels[tv.filteredIndices[tv.selectedIndex]];
+
+        // Stylized Broadcast Monitor Preview Box
+        float monX = rightX + 24.0f, monY = bodyY + 24.0f, monW = rightW - 48.0f, monH = 210.0f;
+        DrawRoundedRect(monX, monY, monW, monH, FenixTheme::RADIUS_MD, 0xFF0B1120);
+        DrawRoundedRectGradient(monX, monY, monW, monH, FenixTheme::RADIUS_MD, 0x55EF4444, 0xCC0A0C10);
+        DrawRoundedRing(monX, monY, monW, monH, FenixTheme::RADIUS_MD, 1.5f, 0x55FFFFFF);
+
+        DrawBadge(monX + 18.0f, monY + 18.0f, 88.0f, 24.0f, "AO VIVO", 0xFFDC2626, 0xFFFFFFFF);
+        DrawBadge(monX + 114.0f, monY + 18.0f, 134.0f, 24.0f, active.category, 0xCC1E293B, FenixTheme::COLOR_FOCUS);
+        g_fonts.DrawText(monX + 20.0f, monY + 78.0f, TruncateText(active.name, 26), 0xFFFFFFFF, 1.38f);
+        g_fonts.DrawText(monX + 20.0f, monY + 132.0f, "720p MPEG-TS  •  Remux F3NIX Proxy (Gratuito)",
+                         0xFFCBD5E1, 0.80f);
+        g_fonts.DrawText(monX + 20.0f, monY + 164.0f, "100% Legal  •  Sinal Aberto / YouTube / Pluto TV",
+                         0xFF94A3B8, 0.72f);
+
+        // Description & Status
+        std::string desc = !active.description.empty() ? active.description : "Canal aberto gratuito transmitido via F3NIX TV.";
+        DrawWrappedText2Lines(rightX + 24.0f, bodyY + 258.0f, desc, FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY, 54, 24.0f);
+
+        if (!tv.statusMessage.empty()) {
+            DrawRoundedRect(rightX + 24.0f, bodyY + 324.0f, rightW - 48.0f, 44.0f, 10.0f, 0xCC11261A);
+            g_fonts.DrawText(rightX + 38.0f, bodyY + 336.0f, TruncateText(tv.statusMessage, 54),
+                             0xFF86EFAC, 0.78f);
+        }
+
+        // Action Pills
+        DrawActionPill(rightX + 24.0f, bodyY + bodyH - 76.0f, 224.0f, 46.0f,
+                       FenixFont::XboxButton::A, "Assistir Agora", true, true);
+        DrawActionPill(rightX + 266.0f, bodyY + bodyH - 76.0f, 198.0f, 46.0f,
+                       FenixFont::XboxButton::Y, "Atualizar Canais", false, false);
+    }
+
+    g_fonts.DrawText(px, FenixTheme::FOOTER_BAR_Y + 4.0f,
+                     "[Cima/Baixo] Canais     [LB/RB] Categoria     [A] Assistir     [Y] Atualizar     [B] Voltar",
+                     FenixTheme::COLOR_TEXT_MUTED, 0.76f);
+}
+
+#endif
 
 bool Renderer::Init() {
 #ifdef _XBOX
@@ -1937,6 +2047,7 @@ void Renderer::RenderFrame(const AppState& state) {
         else if (state.activeScreen == Screen::Settings) RenderSettingsScreen(state);
         else if (state.activeScreen == Screen::EmulatorHub) RenderEmulatorHubScreen(state);
         else if (state.activeScreen == Screen::Store) RenderStoreScreen(state);
+        else if (state.activeScreen == Screen::FenixTV) RenderFenixTVScreen(state);
 
         DrawScreenTransitionFade(state.activeScreen);
         DrawAchievementToastOverlay(state.achievementToast);
@@ -2204,16 +2315,18 @@ void Renderer::RenderFrame(const AppState& state) {
                      FenixI18n::Tr(FenixI18n::Key::HomeAppsAndServices),
                      FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
 
-    const char* shortLabels[5] = { "Store", "Orbita", "Cloud", "Arquivos", "Ajustes" };
-    const char* fullLabels[5] = {
+    const char* shortLabels[6] = { "Store", "TV", "Orbita", "Cloud", "Arquivos", "Ajustes" };
+    const char* fullLabels[6] = {
         "F3NIX Store",
+        "F3NIX TV",
         "Orbita",
         "F3NIX Cloud",
         FenixI18n::Tr(FenixI18n::Key::ScreenFileManager),
         FenixI18n::Tr(FenixI18n::Key::BtnSettings)
     };
-    static const char* kQuickCards[5] = {
+    static const char* kQuickCards[6] = {
         "game:\\Assets\\icons\\app_store.png",
+        "game:\\Assets\\icons\\app_tv.png",
         "game:\\Assets\\icons\\app_orbita.png",
         "game:\\Assets\\icons\\app_cloud.png",
         "game:\\Assets\\icons\\app_files.png",
@@ -2221,9 +2334,9 @@ void Renderer::RenderFrame(const AppState& state) {
     };
     const float stripBaseY = FenixTheme::APP_STRIP_Y;
     float pillX = FenixTheme::MARGIN_X;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 6; ++i) {
         bool focused = state.focusQuickStrip && (i == state.quickStripIndex);
-        float pw = focused ? 236.0f : (state.focusQuickStrip ? 148.0f : 162.0f);
+        float pw = focused ? 210.0f : (state.focusQuickStrip ? 132.0f : 144.0f);
         float ph = focused ? 52.0f : 44.0f;
         float py = focused ? (stripBaseY - 4.0f) : stripBaseY;
         DrawPanel(pillX, py, pw, ph, focused, FenixTheme::RADIUS_MD);
@@ -2235,14 +2348,14 @@ void Renderer::RenderFrame(const AppState& state) {
                                     0.0f, 0.0f, 1.0f, 1.0f, focused ? 0xFFFFFFFF : 0xB8FFFFFF);
         }
         const char* lbl = focused ? fullLabels[i] : shortLabels[i];
-        g_fonts.DrawText(pillX + (focused ? 54.0f : 46.0f), py + (ph - 20.0f) * 0.5f,
-                         TruncateText(lbl, focused ? 17 : 11),
+        g_fonts.DrawText(pillX + (focused ? 52.0f : 44.0f), py + (ph - 20.0f) * 0.5f,
+                         TruncateText(lbl, focused ? 15 : 10),
                          focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY,
-                         focused ? 0.88f : 0.80f);
+                         focused ? 0.86f : 0.78f);
         if (focused) {
             DrawFocusBarBottom(pillX + 18.0f, py + ph + 5.0f, pw - 36.0f);
         }
-        pillX += pw + FenixTheme::APP_STRIP_GAP;
+        pillX += pw + 14.0f;
     }
 
     // Single unified subtle footer bar (zero duplicate navigation hints)

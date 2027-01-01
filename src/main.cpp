@@ -160,6 +160,103 @@ static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<Feni
     if (ss.scrollRow > ss.selectedRow) ss.scrollRow = ss.selectedRow;
 }
 
+static void RefreshFenixTVFilter(FenixUI::FenixTVState& tv) {
+    tv.filteredIndices.clear();
+    if (tv.activeCategoryIndex < 0 || tv.activeCategoryIndex >= static_cast<int>(tv.categories.size())) {
+        tv.activeCategoryIndex = 0;
+    }
+    const std::string& activeCat = tv.categories.empty() ? std::string("Todos") : tv.categories[tv.activeCategoryIndex];
+    for (std::size_t i = 0; i < tv.allChannels.size(); ++i) {
+        if (tv.activeCategoryIndex == 0 || tv.allChannels[i].category == activeCat) {
+            tv.filteredIndices.push_back(static_cast<int>(i));
+        }
+    }
+    tv.selectedIndex = 0;
+    tv.scrollOffset = 0;
+}
+
+static FenixCloud::CloudConfig BuildCloudConfig(const FenixConfig::Settings& s);
+
+static void FetchFenixTVChannels(FenixUI::FenixTVState& tv, const FenixConfig::Settings& settings) {
+    tv.allChannels.clear();
+    tv.categories.clear();
+    tv.categories.push_back("Todos");
+    tv.online = false;
+
+    FenixCloud::Client client(BuildCloudConfig(settings));
+    std::string payload;
+    if (client.FetchText("/api/tv/channels", payload) && !payload.empty()) {
+        tv.online = true;
+        std::size_t start = 0;
+        while (start < payload.size()) {
+            std::size_t end = payload.find('\n', start);
+            if (end == std::string::npos) end = payload.size();
+            std::string line = payload.substr(start, end - start);
+            if (!line.empty() && f3nix_str_back(line) == '\r') f3nix_str_pop_back(line);
+            if (!line.empty()) {
+                std::vector<std::string> parts;
+                std::size_t pos = 0;
+                while (pos <= line.size()) {
+                    std::size_t bar = line.find('|', pos);
+                    if (bar == std::string::npos) { parts.push_back(line.substr(pos)); break; }
+                    parts.push_back(line.substr(pos, bar - pos));
+                    pos = bar + 1;
+                }
+                if (parts.size() >= 6 && !parts[0].empty()) {
+                    FenixUI::FenixTVChannel ch;
+                    ch.id = parts[0];
+                    ch.name = parts[1];
+                    ch.category = parts[2];
+                    ch.status = parts[3];
+                    ch.description = parts[4];
+                    ch.streamUrl = parts[5];
+                    tv.allChannels.push_back(ch);
+                    if (!ch.category.empty()) {
+                        bool exists = false;
+                        for (std::size_t ci = 0; ci < tv.categories.size(); ++ci) {
+                            if (tv.categories[ci] == ch.category) { exists = true; break; }
+                        }
+                        if (!exists) tv.categories.push_back(ch.category);
+                    }
+                }
+            }
+            start = end + 1;
+        }
+        tv.statusMessage = "Selecione um canal e pressione A para assistir.";
+    } else {
+        tv.statusMessage = "VPS F3NIX TV offline. Verifique sua conexao de rede.";
+    }
+    tv.activeCategoryIndex = 0;
+    RefreshFenixTVFilter(tv);
+}
+
+static void LaunchFenixTVChannel(FenixUI::FenixTVState& tv, const FenixUI::FenixTVChannel& ch) {
+    // Save clean M3U playlist for XMPlayer / FFplay / media players on Xbox 360
+    FenixFileManager::CreateFolder("Hdd1:\\F3NIX");
+    FILE* f = std::fopen("Hdd1:\\F3NIX\\f3nix_tv_live.m3u", "w");
+    if (f) {
+        std::fprintf(f, "#EXTM3U\n#EXTINF:-1,%s\n%s\n", ch.name.c_str(), ch.streamUrl.c_str());
+        std::fclose(f);
+    }
+#ifdef _XBOX
+    static const char* const kPlayers[4] = {
+        "Hdd1:\\Apps\\XMPlayer\\default.xex",
+        "Usb0:\\Apps\\XMPlayer\\default.xex",
+        "Hdd1:\\Apps\\FFplay\\default.xex",
+        "Usb0:\\Apps\\orbita\\default.xex"
+    };
+    for (int i = 0; i < 4; ++i) {
+        DWORD attr = GetFileAttributesA(kPlayers[i]);
+        if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+            tv.statusMessage = "Abrindo " + ch.name + " no player...";
+            FenixLauncher::LaunchXex(kPlayers[i]);
+            return;
+        }
+    }
+#endif
+    tv.statusMessage = "Playlist salva em Hdd1:\\F3NIX\\f3nix_tv_live.m3u (" + ch.name + ").";
+}
+
 static void ClampListScroll(int selected, int& scroll) {
     if (selected < scroll) scroll = selected;
     if (selected >= scroll + kVisibleListRows) scroll = selected - kVisibleListRows + 1;
@@ -1553,6 +1650,39 @@ int main() {
                         }
                     }
                 }
+            } else if (state.activeScreen == FenixUI::Screen::FenixTV) {
+                FenixUI::FenixTVState& tv = state.fenixTV;
+                int total = static_cast<int>(tv.filteredIndices.size());
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    state.activeScreen = FenixUI::Screen::Home;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                    if (total > 0 && tv.selectedIndex + 1 < total) {
+                        tv.selectedIndex++;
+                        if (tv.selectedIndex >= tv.scrollOffset + 8) tv.scrollOffset = tv.selectedIndex - 7;
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                    if (tv.selectedIndex > 0) {
+                        tv.selectedIndex--;
+                        if (tv.selectedIndex < tv.scrollOffset) tv.scrollOffset = tv.selectedIndex;
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
+                    if (!tv.categories.empty()) {
+                        tv.activeCategoryIndex = (tv.activeCategoryIndex + 1) % static_cast<int>(tv.categories.size());
+                        RefreshFenixTVFilter(tv);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
+                    if (!tv.categories.empty()) {
+                        int nc = static_cast<int>(tv.categories.size());
+                        tv.activeCategoryIndex = (tv.activeCategoryIndex + nc - 1) % nc;
+                        RefreshFenixTVFilter(tv);
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_Y) {
+                    FetchFenixTVChannels(tv, state.settings);
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    if (total > 0 && tv.selectedIndex < total) {
+                        LaunchFenixTVChannel(tv, tv.allChannels[tv.filteredIndices[tv.selectedIndex]]);
+                    }
+                }
             } else if (state.activeScreen == FenixUI::Screen::EmulatorHub) {
                 FenixUI::EmulatorHubState& eh = state.emulatorHub;
                 if (pressed & XINPUT_GAMEPAD_B) {
@@ -1721,10 +1851,10 @@ int main() {
                     state.focusQuickStrip = false;
                 } else if (state.focusQuickStrip) {
                     if (pressed & XINPUT_GAMEPAD_DPAD_RIGHT) {
-                        state.quickStripIndex = (state.quickStripIndex + 1) % 5;
+                        state.quickStripIndex = (state.quickStripIndex + 1) % 6;
                     }
                     if (pressed & XINPUT_GAMEPAD_DPAD_LEFT) {
-                        state.quickStripIndex = (state.quickStripIndex + 4) % 5;
+                        state.quickStripIndex = (state.quickStripIndex + 5) % 6;
                     }
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (state.quickStripIndex == 0) {
@@ -1742,8 +1872,11 @@ int main() {
                                 else delete artTask;
                             }
                         } else if (state.quickStripIndex == 1) {
-                            FenixOrbita::Launch();
+                            FetchFenixTVChannels(state.fenixTV, state.settings);
+                            state.activeScreen = FenixUI::Screen::FenixTV;
                         } else if (state.quickStripIndex == 2) {
+                            FenixOrbita::Launch();
+                        } else if (state.quickStripIndex == 3) {
                             state.cloudBrowser.currentPath = "/";
                             state.cloudBrowser.statusMessage.clear();
                             state.cloudBrowser.setupMode = false;
@@ -1757,13 +1890,13 @@ int main() {
                                 state.cloudBrowser.entries.clear();
                             }
                             state.activeScreen = FenixUI::Screen::CloudBrowser;
-                        } else if (state.quickStripIndex == 3) {
+                        } else if (state.quickStripIndex == 4) {
                             state.fileManager.activeDriveIndex = 0;
                             state.fileManager.currentPath = "Hdd1:\\";
                             state.fileManager.statusMessage.clear();
                             RefreshFileManager(state.fileManager);
                             state.activeScreen = FenixUI::Screen::FileManager;
-                        } else if (state.quickStripIndex == 4) {
+                        } else if (state.quickStripIndex == 5) {
                             state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
                             state.settingsScreen.categoryIndex = 0;
                             state.settingsScreen.selectedIndex = 0;

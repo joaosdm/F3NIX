@@ -76,7 +76,8 @@ static std::string CleanGameTitle(const std::string& raw, const std::string& tit
     p = out.find(" Ptbr");
     if (p != std::string::npos) out.erase(p, 5);
     if (out == "FortniteS1" || out == "Fortnite S1") out = "Fortnite";
-    if (titleId == "5454086B" || titleId == "5454082B") out = "GTA IV: Episodes from Liberty City";
+    if (titleId == "5454082B") out = "GTA IV: Episodes from Liberty City";
+    if (titleId == "5454086B") out = "Max Payne 3";
     return out;
 }
 

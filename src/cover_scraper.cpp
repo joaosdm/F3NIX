@@ -91,7 +91,7 @@ int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScan
         }
 
         std::string qTitle = UrlEncodeTitle(g.title);
-        std::string suffix = qTitle.empty() ? "" : ("?title=" + qTitle);
+        std::string suffix = qTitle.empty() ? "" : ("&title=" + qTitle);
 
         std::string localCover = coverDir + "\\" + id + ".jpg";
         if (!forceRefresh && FileExists(localCover)) {

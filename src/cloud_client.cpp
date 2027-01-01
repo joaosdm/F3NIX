@@ -461,4 +461,47 @@ bool Client::StreamLengthPrefixedFrames(const std::string& endpoint,
 #endif
 }
 
+bool Client::StreamRawBytes(const std::string& endpoint,
+                            MjpegContinueFn shouldContinue,
+                            MjpegFrameFn onChunk,
+                            void* userData) const {
+#ifdef _XBOX
+    SOCKET s = ConnectToBridge(m_cfg);
+    if (s == INVALID_SOCKET) return false;
+
+    DWORD rcvTimeout = 15000;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&rcvTimeout), sizeof(rcvTimeout));
+
+    std::string req = "GET " + endpoint + " HTTP/1.0\r\nHost: " + m_cfg.host + "\r\n" +
+                      BuildAuthHeader(m_cfg) + "Connection: close\r\n\r\n";
+    if (send(s, req.c_str(), static_cast<int>(req.size()), 0) <= 0) {
+        closesocket(s);
+        return false;
+    }
+
+    std::string headers;
+    std::vector<char> leftover;
+    if (!ReadHttpHeaders(s, headers, leftover)) {
+        closesocket(s);
+        return false;
+    }
+    if (!leftover.empty() && onChunk) {
+        onChunk(reinterpret_cast<const uint8_t*>(&leftover[0]), leftover.size(), userData);
+    }
+
+    uint8_t buf[8192];
+    while (!shouldContinue || shouldContinue(userData)) {
+        int n = recv(s, reinterpret_cast<char*>(buf), sizeof(buf), 0);
+        if (n <= 0) break;
+        if (onChunk) onChunk(buf, static_cast<std::size_t>(n), userData);
+    }
+
+    closesocket(s);
+    return true;
+#else
+    (void)endpoint; (void)shouldContinue; (void)onChunk; (void)userData;
+    return false;
+#endif
+}
+
 } // namespace FenixCloud

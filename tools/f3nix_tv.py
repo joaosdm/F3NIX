@@ -634,3 +634,52 @@ def iter_mjpeg_frames(channel_id: str, quality: str = "480p"):
         elif not w["alive"]:
             break
 
+
+def iter_pcm_audio(channel_id: str):
+    """Streams live 48 kHz stereo signed 16-bit big-endian PCM (native Xbox 360 XAudio format)."""
+    ch = get_channel(channel_id)
+    if not ch:
+        return
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return
+    stream_url = resolve_stream_url(ch)
+    proc = subprocess.Popen(
+        [
+            ffmpeg,
+            "-loglevel", "error",
+            "-reconnect", "1",
+            "-reconnect_streamed", "1",
+            "-reconnect_delay_max", "2",
+            "-probesize", "32768",
+            "-analyzeduration", "500000",
+            "-fflags", "nobuffer",
+            "-flags", "low_delay",
+            "-re",
+            "-i", stream_url,
+            "-vn", "-sn",
+            "-ac", "2",
+            "-ar", "48000",
+            "-f", "s16be",
+            "pipe:1",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        bufsize=0,
+    )
+    try:
+        while True:
+            chunk = proc.stdout.read(4096)
+            if not chunk:
+                break
+            yield chunk
+    finally:
+        try:
+            proc.terminate()
+            proc.wait(timeout=2)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+

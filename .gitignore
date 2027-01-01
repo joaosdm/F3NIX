@@ -14,3 +14,6 @@ fenix.ini
 __pycache__/
 *.pyc
 .DS_Store
+
+.font_cache/
+screenshots/

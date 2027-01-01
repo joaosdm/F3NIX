@@ -21,6 +21,7 @@
 #include "stream_play.h"
 #include "system_link.h"
 #include "theme_nextgen.h"
+#include "tv_audio.h"
 #include "ui_renderer.h"
 #include "updater.h"
 #include "user_profile.h"
@@ -300,6 +301,7 @@ static void OpenFenixTVPlayer(FenixUI::FenixTVState& tv, const FenixConfig::Sett
     tv.frameSeq = 0;
     tv.statusMessage = "Reproduzindo " + ch.name + " no Player F3NIX TV.";
 #ifdef _XBOX
+    FenixTvAudio::Start(BuildCloudConfig(settings), ch.id);
     if (!tv.playerThreadRunning) {
         tv.playerThreadRunning = true;
         FenixTVPlayerTask* t = new FenixTVPlayerTask();
@@ -1076,6 +1078,7 @@ int main() {
             state.quickMenuOpen = false;
             state.achievementsModalOpen = false;
             state.fenixTV.playerOpen = false;
+            FenixTvAudio::Stop();
             state.focusQuickStrip = false;
             if (remoteNav == "home") {
                 state.activeCategory = FenixScanner::Category::Games;
@@ -1758,8 +1761,10 @@ int main() {
                     if (pressed & XINPUT_GAMEPAD_B) {
                         tv.playerOpen = false;
                         tv.playerPaused = false;
+                        FenixTvAudio::Stop();
                     } else if (pressed & XINPUT_GAMEPAD_A) {
                         tv.playerPaused = !tv.playerPaused;
+                        FenixTvAudio::SetPaused(tv.playerPaused);
                     } else if (pressed & XINPUT_GAMEPAD_Y) {
                         tv.qualityIndex = (tv.qualityIndex + 1) % 3;
                     } else if (pressed & XINPUT_GAMEPAD_X) {
@@ -1776,12 +1781,14 @@ int main() {
                         tv.playingChannelId = nextCh.id;
                         tv.playingChannelName = nextCh.name;
                         tv.frameSeq = 0;
+                        FenixTvAudio::SwitchChannel(nextCh.id);
                     } else if ((pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) && total > 0) {
                         tv.selectedIndex = (tv.selectedIndex + total - 1) % total;
                         const FenixUI::FenixTVChannel& prevCh = tv.allChannels[tv.filteredIndices[tv.selectedIndex]];
                         tv.playingChannelId = prevCh.id;
                         tv.playingChannelName = prevCh.name;
                         tv.frameSeq = 0;
+                        FenixTvAudio::SwitchChannel(prevCh.id);
                     }
                 } else if (pressed & XINPUT_GAMEPAD_B) {
                     state.activeScreen = FenixUI::Screen::Home;

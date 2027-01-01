@@ -35,30 +35,30 @@ static const char* kStrings[Language::Count][Key::Count] = {
     },
     // PT_BR
     {
-        "Jogos", "Emuladores", "Jogar", "Cooler", "Opcoes", "Configuracoes", "Voltar", "Confirmar", "Cancelar",
-        "Apps e servicos", "F3NIX Cloud", "Desinstalar este jogo?",
+        "Jogos", "Emuladores", "Jogar", "Cooler", "Opções", "Configurações", "Voltar", "Confirmar", "Cancelar",
+        "Apps e serviços", "F3NIX Cloud", "Desinstalar este jogo?",
         "F3NIX Ativo  |  LiveBlock Ativo",
         "F3NIX Ativo  |  LiveBlock Inativo",
-        "Abrir Orbita",
-        "Orbita e software de terceiros (x360.pistatrack.com). O F3NIX nao se responsabiliza por falhas.",
+        "Abrir Órbita",
+        "Órbita é software de terceiros (x360.pistatrack.com). O F3NIX não se responsabiliza por falhas.",
         "Gerenciador de Arquivos", "F3NIX Cloud", "Stream Play",
         "Copiar", "Colar", "Excluir", "Abrir",
-        "Baixar", "Atualizar", "Nuvem indisponivel ou offline",
+        "Baixar", "Atualizar", "Nuvem indisponível ou offline",
         "Conectar", "Desconectar", "Conectado", "Pronto para conectar",
         // Extended
-        "CONTINUAR JOGANDO", "PRONTO PARA JOGAR", "Apps e servicos",
-        "Nenhum titulo encontrado", "Pressione LB / RB para trocar a aba ou reescanear em Configuracoes",
+        "CONTINUAR JOGANDO", "PRONTO PARA JOGAR", "Apps e serviços",
+        "Nenhum título encontrado", "Pressione LB / RB para trocar a aba ou reescanear em Configurações",
         "HD Interno", "USB 0", "Compatibilidade",
-        "Esta pasta esta vazia.", "Item Selecionado",
-        "Pasta", "Executavel", "Arquivo", "Espaco Livre", "Trocar Unidade", "Executar",
-        "Geral", "Saude do Console", "Biblioteca", "Rede e Cloud", "Seguranca e Sobre",
-        "Modo Avancado", "Status do Console", "Reescanear Biblioteca", "Atualizar Capas HD", "Abrir F3NIX Store",
+        "Esta pasta está vazia.", "Item Selecionado",
+        "Pasta", "Executável", "Arquivo", "Espaço Livre", "Trocar Unidade", "Executar",
+        "Geral", "Saúde do Console", "Biblioteca", "Rede e Cloud", "Segurança e Sobre",
+        "Modo Avançado", "Status do Console", "Reescanear Biblioteca", "Atualizar Capas HD", "Abrir F3NIX Store",
         "ONLINE", "OFFLINE",
-        "Detalhes", "Instalar", "INSTALADO", "DISPONIVEL", "Nenhum pacote nesta categoria.",
-        "Destaques", "Homebrew", "Traducoes", "Utilitarios", "Instalados",
+        "Detalhes", "Instalar", "INSTALADO", "DISPONÍVEL", "Nenhum pacote nesta categoria.",
+        "Destaques", "Homebrew", "Traduções", "Utilitários", "Instalados",
         "Nenhum arquivo nesta pasta na nuvem.", "Armazenamento em Nuvem", "Salva em Downloads do F3NIX",
         "Screenshot salvo",
-        "Editar Nome", "Atualizar Capa e Fundo", "Ocultar Titulo", "Configuracoes", "Desinstalar Jogo",
+        "Editar Nome", "Atualizar Capa e Fundo", "Ocultar Título", "Configurações", "Desinstalar Jogo",
         "Selecionar", "Fechar"
     },
     // ES
@@ -150,9 +150,9 @@ const char* GetLanguageCode(Language::Value lang) {
 const char* GetLanguageLabel(Language::Value lang) {
     switch (lang) {
         case Language::EN:    return "English";
-        case Language::PT_BR: return "Portugues (BR)";
-        case Language::ES:    return "Espanol";
-        case Language::FR:    return "Francais";
+        case Language::PT_BR: return "Português (BR)";
+        case Language::ES:    return "Español";
+        case Language::FR:    return "Français";
         default:              return "English";
     }
 }

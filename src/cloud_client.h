@@ -39,6 +39,10 @@ public:
                                     MjpegContinueFn shouldContinue,
                                     MjpegFrameFn onFrame,
                                     void* userData) const;
+    bool StreamRawBytes(const std::string& endpoint,
+                        MjpegContinueFn shouldContinue,
+                        MjpegFrameFn onChunk,
+                        void* userData) const;
 
 private:
     CloudConfig m_cfg;

@@ -973,8 +973,8 @@ static void RenderStoreScreen(const AppState& state) {
         g_fonts.DrawText(infoX + 14.0f, my + 36.0f, pkg.category, 0xFFFFFFFF, 0.82f);
         g_fonts.DrawText(infoX, my + 72.0f, pkg.name, 0xFFFFFFFF, 1.35f);
         g_fonts.DrawText(infoX, my + 116.0f, "ID: " + pkg.id, 0xAAFFFFFF, 0.85f);
-        if (!pkg.installPath.empty()) {
-            g_fonts.DrawText(infoX, my + 146.0f, "Destino: " + pkg.installPath, 0xFF38BDF8, 0.82f);
+        if (!pkg.installDir.empty()) {
+            g_fonts.DrawText(infoX, my + 146.0f, "Destino: " + pkg.installDir, 0xFF38BDF8, 0.82f);
         }
 
         std::string desc = !pkg.description.empty()

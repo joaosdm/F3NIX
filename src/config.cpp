@@ -32,6 +32,8 @@ Settings Load(const std::string& path) {
             s.lastCategory = std::atoi(line + 14);
         } else if (std::strncmp(line, "show_temps=", 11) == 0) {
             s.showTempsInHud = (std::atoi(line + 11) != 0);
+        } else if (std::strncmp(line, "advanced_mode=", 14) == 0) {
+            s.advancedMode = (std::atoi(line + 14) != 0);
         } else if (std::strncmp(line, "language=", 9) == 0) {
             std::string lang = TrimLine(line + 9);
             if (!lang.empty()) s.language = lang;
@@ -74,6 +76,7 @@ bool Save(const Settings& s, const std::string& path) {
     std::fprintf(f, "fan_speed=%d\n", s.fanSpeedPercent);
     std::fprintf(f, "last_category=%d\n", s.lastCategory);
     std::fprintf(f, "show_temps=%d\n", s.showTempsInHud ? 1 : 0);
+    std::fprintf(f, "advanced_mode=%d\n", s.advancedMode ? 1 : 0);
     std::fprintf(f, "language=%s\n", s.language.c_str());
     std::fprintf(f, "ftp_enabled=%d\n", s.ftpEnabled ? 1 : 0);
     std::fprintf(f, "ftp_port=%d\n", s.ftpPort);

@@ -1,8 +1,9 @@
 #pragma once
 
 // ============================================================================
-// F3NIX Dashboard — Tema Liquid Glass 3D (Inspiração PS5 Home UI)
-// Resolução nativa: 1280x720 (16:9)
+// F3NIX Dashboard — Modern Xbox 360 Design System Tokens
+// Direction: "Modern Xbox 360, cinematic, technical only when needed"
+// Native resolution: 1280x720 (16:9) — Shared tokens with web/styles.css
 // ============================================================================
 
 #include "f3nix_compat.h"
@@ -12,42 +13,67 @@ namespace FenixTheme {
 static const float SCREEN_W = 1280.0f;
 static const float SCREEN_H = 720.0f;
 
-// Paleta ARGB (0xAARRGGBB) — Liquid Glass 3D
-static const uint32_t COLOR_BG_BASE        = 0xFF060911;
-static const uint32_t COLOR_SHADOW_SOFT    = 0x77000000;
-static const uint32_t COLOR_SHADOW_CORE    = 0xAA000000;
-static const uint32_t COLOR_GLASS_PILL     = 0x771E293B;
-static const uint32_t COLOR_GLASS_PILL_HI  = 0xCC3B4E6B;
-static const uint32_t COLOR_GLASS_CARD_TOP = 0x55364C6E;
-static const uint32_t COLOR_GLASS_CARD_BOT = 0xE20A101C;
-static const uint32_t COLOR_BEVEL_LIGHT    = 0x99FFFFFF;
-static const uint32_t COLOR_BEVEL_DARK     = 0x66000000;
-static const uint32_t COLOR_BORDER_IDLE    = 0x5594A3B8;
-static const uint32_t COLOR_BORDER_FOCUS   = 0xFFFFFFFF;
-static const uint32_t COLOR_GLOW_FOCUS     = 0x7738BDF8;
-static const uint32_t COLOR_ACCENT_FENIX   = 0xFFFF6B2B;
-static const uint32_t COLOR_TEXT_PRIMARY   = 0xFFF8FAFC;
-static const uint32_t COLOR_TEXT_SECONDARY = 0xFFCBD5E1;
-static const uint32_t COLOR_TEMP_OK        = 0xFF4ADE80;
-static const uint32_t COLOR_TEMP_WARN      = 0xFFFACC15;
-static const uint32_t COLOR_TEMP_HOT       = 0xFFF87171;
+// --- Core Palette (ARGB 0xAARRGGBB) ---
+// Deep obsidian background, matte dark surfaces, brand orange primary action,
+// sky blue focus/navigation, green healthy state, red danger/delete only.
+static const uint32_t COLOR_BG_BASE        = 0xFF0A0C10;
+static const uint32_t COLOR_SURFACE        = 0xFF12161F;
+static const uint32_t COLOR_SURFACE_ALT    = 0xFF161C27;
+static const uint32_t COLOR_SURFACE_FOCUS  = 0xFF1D2636;
+static const uint32_t COLOR_SURFACE_OVERLAY = 0xE60C1018;
+static const uint32_t COLOR_DIVIDER        = 0x1FFFFFFF;
+static const uint32_t COLOR_BORDER_SUBTLE  = 0x24FFFFFF;
 
+static const uint32_t COLOR_ACCENT_FENIX   = 0xFFFF6B2B; // Brand Orange (Primary Action)
+static const uint32_t COLOR_ACCENT_DARK    = 0xFFD9480F;
+static const uint32_t COLOR_FOCUS          = 0xFF38BDF8; // Brand Blue (Focus & Navigation)
+static const uint32_t COLOR_FOCUS_SOFT     = 0x2E38BDF8;
+static const uint32_t COLOR_SUCCESS        = 0xFF22C55E; // Healthy / Installed / Online
+static const uint32_t COLOR_WARNING        = 0xFFF59E0B; // Attention / Offline
+static const uint32_t COLOR_DANGER         = 0xFFEF4444; // Risk / Delete ONLY
+
+static const uint32_t COLOR_TEXT_PRIMARY   = 0xFFF8FAFC;
+static const uint32_t COLOR_TEXT_SECONDARY = 0xFF94A3B8;
+static const uint32_t COLOR_TEXT_MUTED     = 0xFF64748B;
+
+// Legacy aliases kept for compatibility across modules
+static const uint32_t COLOR_BORDER_FOCUS   = COLOR_FOCUS;
+static const uint32_t COLOR_TEMP_OK        = COLOR_SUCCESS;
+static const uint32_t COLOR_TEMP_WARN      = COLOR_WARNING;
+static const uint32_t COLOR_TEMP_HOT       = COLOR_DANGER;
+
+// --- Spacing Scale ---
+static const float SPACE_XS         = 8.0f;
+static const float SPACE_SM         = 12.0f;
+static const float SPACE_MD         = 20.0f;
+static const float SPACE_LG         = 32.0f;
 static const float MARGIN_X         = 56.0f;
-static const float TOP_BAR_Y        = 28.0f;
-static const float TOP_ROW_Y        = 82.0f;
-static const float TILE_FOCUS_SIZE  = 128.0f;
-static const float TILE_IDLE_SIZE   = 82.0f;
+
+// --- Border Radii ---
+static const float RADIUS_SM        = 8.0f;
+static const float RADIUS_MD        = 12.0f;
+static const float RADIUS_LG        = 16.0f;
+static const float RADIUS_PILL      = 22.0f;
+
+// --- Typography Scale (TV-legible hierarchy) ---
+static const float FONT_SM          = 0.80f;
+static const float FONT_BODY        = 0.92f;
+static const float FONT_SUBTITLE    = 1.06f;
+static const float FONT_TITLE       = 1.32f;
+static const float FONT_HERO        = 1.92f;
+
+// --- Layout Metrics ---
+static const float HEADER_H         = 84.0f;
+static const float FOOTER_BAR_Y     = 666.0f;
+
+// Home Carousel (Uniform tile size, subtle focus scale)
+static const float TILE_IDLE_SIZE   = 108.0f;
+static const float TILE_FOCUS_SIZE  = 122.0f;
 static const float TILE_GAP         = 16.0f;
 
-static const float HERO_X           = 56.0f;
-static const float HERO_TITLE_Y     = 328.0f;
-static const float HERO_CTA_Y       = 412.0f;
-
-static const float BOTTOM_LABEL_Y   = 514.0f;
-static const float BOTTOM_ROW_Y     = 544.0f;
-static const float QUICK_CARD_W     = 180.0f;
-static const float QUICK_CARD_H     = 96.0f;
-static const float QUICK_CARD_GAP   = 18.0f;
-static const float FOOTER_BAR_Y     = 668.0f;
+// Home Apps & Services Strip (Compact secondary bar)
+static const float APP_STRIP_Y      = 582.0f;
+static const float APP_STRIP_H      = 54.0f;
+static const float APP_STRIP_GAP    = 14.0f;
 
 } // namespace FenixTheme

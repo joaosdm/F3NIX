@@ -52,23 +52,29 @@ struct EmulatorHubState {
 };
 
 struct SettingsScreenState {
+    int categoryIndex; // 0=General, 1=Health, 2=Library, 3=Network&Cloud, 4=Security&About
     int selectedIndex;
     FenixDashlaunch::LaunchConfig launchCfg;
     std::string statusMessage;
 
-    SettingsScreenState() : selectedIndex(0) {}
+    SettingsScreenState() : categoryIndex(0), selectedIndex(0) {}
 };
 
 struct FileManagerState {
+    int activeDriveIndex; // 0=Hdd1, 1=Usb0, 2=HddX
     std::string currentPath;
     std::vector<FenixFileManager::FileItem> items;
     int selectedIndex;
     int scrollOffset;
+    uint64_t driveFreeBytes;
+    uint64_t driveTotalBytes;
     std::string clipboardPath;
     std::string clipboardName;
     std::string statusMessage;
 
-    FileManagerState() : selectedIndex(0), scrollOffset(0) {}
+    FileManagerState()
+        : activeDriveIndex(0), selectedIndex(0), scrollOffset(0),
+          driveFreeBytes(0), driveTotalBytes(0) {}
 };
 
 struct CloudBrowserState {

@@ -1,28 +1,30 @@
 /* ==========================================================================
-   F3NIX — AAA Console Flagship Stylesheet
-   Inspired by PlayStation.com × Xbox.com | F3NIX Liquid Glass Palette
+   F3NIX — Modern Xbox 360 Design System (Shared Tokens with Native Dashboard)
+   Direction: Modern Xbox 360, cinematic, technical only when needed
    ========================================================================== */
 
 :root {
-  --bg-base: #060911;
-  --bg-surface: #0b101d;
-  --bg-card: #0f1626;
-  --glass-bg: rgba(15, 23, 42, 0.58);
-  --glass-border: rgba(148, 163, 184, 0.18);
-  --glass-border-hi: rgba(255, 255, 255, 0.38);
+  --bg-base: #0a0c10;
+  --bg-surface: #12161f;
+  --bg-card: #19202d;
+  --glass-bg: rgba(18, 22, 31, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --glass-border-hi: rgba(56, 189, 248, 0.45);
 
   --fenix: #ff6b2b;
-  --fenix-hi: #ff9a44;
+  --fenix-hi: #ff8c52;
   --cyan: #38bdf8;
-  --green: #4ade80;
+  --green: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
 
   --text: #f8fafc;
-  --text-soft: #cbd5e1;
-  --text-muted: #94a3b8;
+  --text-soft: #94a3b8;
+  --text-muted: #64748b;
 
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
   --radius-pill: 999px;
 
   --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;

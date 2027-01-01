@@ -50,12 +50,18 @@ static void ClampListScroll(int selected, int& scroll) {
     if (scroll < 0) scroll = 0;
 }
 
+static const char* DriveRootByIndex(int idx) {
+    if (idx == 1) return "Usb0:\\";
+    if (idx == 2) return "HddX:\\";
+    return "Hdd1:\\";
+}
+
 static void RefreshFileManager(FenixUI::FileManagerState& fm) {
     if (fm.currentPath.empty()) {
-        fm.items = FenixFileManager::ListRootDrives();
-    } else {
-        fm.items = FenixFileManager::ListDirectory(fm.currentPath);
+        fm.currentPath = DriveRootByIndex(fm.activeDriveIndex);
     }
+    fm.items = FenixFileManager::ListDirectory(fm.currentPath);
+    FenixFileManager::GetDriveSpace(DriveRootByIndex(fm.activeDriveIndex), fm.driveFreeBytes, fm.driveTotalBytes);
     fm.selectedIndex = 0;
     fm.scrollOffset = 0;
 }
@@ -548,12 +554,24 @@ int main() {
             } else if (state.activeScreen == FenixUI::Screen::FileManager) {
                 FenixUI::FileManagerState& fm = state.fileManager;
                 if (pressed & XINPUT_GAMEPAD_B) {
-                    if (fm.currentPath.empty()) {
+                    std::string root = DriveRootByIndex(fm.activeDriveIndex);
+                    if (fm.currentPath.empty() || fm.currentPath == root) {
                         state.activeScreen = FenixUI::Screen::Home;
                     } else {
-                        fm.currentPath = ParentWinPath(fm.currentPath);
+                        std::string parent = ParentWinPath(fm.currentPath);
+                        fm.currentPath = parent.empty() ? root : parent;
                         RefreshFileManager(fm);
                     }
+                } else if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
+                    fm.activeDriveIndex = (fm.activeDriveIndex + 2) % 3;
+                    fm.currentPath = DriveRootByIndex(fm.activeDriveIndex);
+                    fm.statusMessage.clear();
+                    RefreshFileManager(fm);
+                } else if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
+                    fm.activeDriveIndex = (fm.activeDriveIndex + 1) % 3;
+                    fm.currentPath = DriveRootByIndex(fm.activeDriveIndex);
+                    fm.statusMessage.clear();
+                    RefreshFileManager(fm);
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
                     if (!fm.items.empty() && fm.selectedIndex + 1 < static_cast<int>(fm.items.size())) {
                         fm.selectedIndex++;
@@ -719,63 +737,84 @@ int main() {
                 }
             } else if (state.activeScreen == FenixUI::Screen::Settings) {
                 FenixUI::SettingsScreenState& st = state.settingsScreen;
+                static const int kCatItemCounts[5] = { 2, 1, 3, 4, 2 };
+                int itemCount = kCatItemCounts[st.categoryIndex % 5];
                 if (pressed & XINPUT_GAMEPAD_B) {
                     state.activeScreen = FenixUI::Screen::Home;
+                } else if (pressed & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_DPAD_LEFT)) {
+                    st.categoryIndex = (st.categoryIndex + 4) % 5;
+                    st.selectedIndex = 0;
+                    st.statusMessage.clear();
+                } else if (pressed & (XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_DPAD_RIGHT)) {
+                    st.categoryIndex = (st.categoryIndex + 1) % 5;
+                    st.selectedIndex = 0;
+                    st.statusMessage.clear();
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
-                    st.selectedIndex = (st.selectedIndex + 1) % 10;
+                    st.selectedIndex = (st.selectedIndex + 1) % itemCount;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
-                    st.selectedIndex = (st.selectedIndex + 9) % 10;
+                    st.selectedIndex = (st.selectedIndex + itemCount - 1) % itemCount;
                 } else if (pressed & XINPUT_GAMEPAD_A) {
-                    if (st.selectedIndex == 0) {
+                    if (st.categoryIndex == 0 && st.selectedIndex == 0) {
                         FenixI18n::Language::Value nextLang = FenixI18n::CycleLanguage();
                         state.settings.language = FenixI18n::GetLanguageCode(nextLang);
                         FenixConfig::Save(state.settings);
-                        st.statusMessage = std::string("Language: ") + FenixI18n::GetLanguageLabel(nextLang);
-                    } else if (st.selectedIndex == 1) {
+                        st.statusMessage = std::string("Idioma: ") + FenixI18n::GetLanguageLabel(nextLang);
+                    } else if (st.categoryIndex == 0 && st.selectedIndex == 1) {
+                        state.settings.advancedMode = !state.settings.advancedMode;
+                        FenixConfig::Save(state.settings);
+                        st.statusMessage = state.settings.advancedMode ? "Modo Avancado ativado" : "Modo Normal ativado";
+                    } else if (st.categoryIndex == 1 && st.selectedIndex == 0) {
                         state.settings.fanSpeedPercent = NextFanPreset(state.settings.fanSpeedPercent);
                         FenixSMC::SetFanSpeed(state.settings.fanSpeedPercent);
                         FenixConfig::Save(state.settings);
-                        st.statusMessage = "Fan speed updated";
-                    } else if (st.selectedIndex == 2) {
-                        state.settings.ftpEnabled = !state.settings.ftpEnabled;
-                        FenixConfig::Save(state.settings);
-                        st.statusMessage = state.settings.ftpEnabled ? "FTP Enabled (restart)" : "FTP Disabled (restart)";
-                    } else if (st.selectedIndex == 3) {
-                        state.settings.webApiEnabled = !state.settings.webApiEnabled;
-                        FenixConfig::Save(state.settings);
-                        st.statusMessage = state.settings.webApiEnabled ? "Web API Enabled" : "Web API Disabled";
-                    } else if (st.selectedIndex == 4) {
-                        st.launchCfg.liveblock = !st.launchCfg.liveblock;
-                        std::string savePath = st.launchCfg.loadedPath.empty() ? "Hdd1:\\launch.ini" : st.launchCfg.loadedPath;
-                        FenixDashlaunch::Save(st.launchCfg, savePath);
-                        state.liveblockActive = st.launchCfg.liveblock;
-                        st.statusMessage = st.launchCfg.liveblock ? "launch.ini: liveblock=true" : "launch.ini: liveblock=false";
-                    } else if (st.selectedIndex == 5) {
-                        st.launchCfg.noupdater = !st.launchCfg.noupdater;
-                        std::string savePath = st.launchCfg.loadedPath.empty() ? "Hdd1:\\launch.ini" : st.launchCfg.loadedPath;
-                        FenixDashlaunch::Save(st.launchCfg, savePath);
-                        st.statusMessage = st.launchCfg.noupdater ? "launch.ini: noupdater=true" : "launch.ini: noupdater=false";
-                    } else if (st.selectedIndex == 6) {
-                        FenixSystemLink::EnablePingPatch(st.launchCfg);
-                        state.systemLink = FenixSystemLink::QueryStatus(st.launchCfg);
-                        st.statusMessage = state.systemLink.summary;
-                    } else if (st.selectedIndex == 7) {
-                        FenixCloudSaves::SyncReport rep = FenixCloudSaves::BackupProfileSaves(BuildCloudConfig(state.settings));
-                        char buf[96];
-                        F3NIX_SNPRINTF(buf, sizeof(buf), "Cloud Saves: %d uploaded, %d failed", rep.uploaded, rep.failed);
-                        st.statusMessage = buf;
-                    } else if (st.selectedIndex == 8) {
+                        st.statusMessage = "Velocidade do cooler atualizada";
+                    } else if (st.categoryIndex == 2 && st.selectedIndex == 0) {
                         int count = FenixCoverScraper::FetchMissingCovers(BuildCloudConfig(state.settings), state.games);
                         if (count > 0) FenixCache::SaveLibrary(state.games);
                         char buf[96];
-                        F3NIX_SNPRINTF(buf, sizeof(buf), "Cover Scraper: %d covers downloaded", count);
+                        F3NIX_SNPRINTF(buf, sizeof(buf), "Capas HD atualizadas: %d", count);
                         st.statusMessage = buf;
-                    } else if (st.selectedIndex == 9) {
+                    } else if (st.categoryIndex == 2 && st.selectedIndex == 1) {
+                        state.games = FenixScanner::ScanAllDefaultPaths();
+                        FenixCache::SaveLibrary(state.games);
+                        RefreshFiltered(state);
+                        char buf[96];
+                        F3NIX_SNPRINTF(buf, sizeof(buf), "Biblioteca atualizada: %d itens", static_cast<int>(state.games.size()));
+                        st.statusMessage = buf;
+                    } else if (st.categoryIndex == 2 && st.selectedIndex == 2) {
                         state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
                         state.storeScreen.categoryFilter = 0;
                         ApplyStoreCategoryFilter(state.storeScreen);
                         state.storeScreen.statusMessage.clear();
                         state.activeScreen = FenixUI::Screen::Store;
+                    } else if (st.categoryIndex == 3 && st.selectedIndex == 0) {
+                        state.settings.ftpEnabled = !state.settings.ftpEnabled;
+                        FenixConfig::Save(state.settings);
+                        st.statusMessage = state.settings.ftpEnabled ? "FTP ativado" : "FTP desativado";
+                    } else if (st.categoryIndex == 3 && st.selectedIndex == 1) {
+                        state.settings.webApiEnabled = !state.settings.webApiEnabled;
+                        FenixConfig::Save(state.settings);
+                        st.statusMessage = state.settings.webApiEnabled ? "Web API ativada" : "Web API desativada";
+                    } else if (st.categoryIndex == 3 && st.selectedIndex == 2) {
+                        FenixSystemLink::EnablePingPatch(st.launchCfg);
+                        state.systemLink = FenixSystemLink::QueryStatus(st.launchCfg);
+                        st.statusMessage = state.systemLink.summary;
+                    } else if (st.categoryIndex == 3 && st.selectedIndex == 3) {
+                        FenixCloudSaves::SyncReport rep = FenixCloudSaves::BackupProfileSaves(BuildCloudConfig(state.settings));
+                        char buf[96];
+                        F3NIX_SNPRINTF(buf, sizeof(buf), "Cloud Saves: %d enviados, %d falhas", rep.uploaded, rep.failed);
+                        st.statusMessage = buf;
+                    } else if (st.categoryIndex == 4 && st.selectedIndex == 0) {
+                        st.launchCfg.liveblock = !st.launchCfg.liveblock;
+                        std::string savePath = st.launchCfg.loadedPath.empty() ? "Hdd1:\\launch.ini" : st.launchCfg.loadedPath;
+                        FenixDashlaunch::Save(st.launchCfg, savePath);
+                        state.liveblockActive = st.launchCfg.liveblock;
+                        st.statusMessage = st.launchCfg.liveblock ? "LiveBlock ativado" : "LiveBlock desativado";
+                    } else if (st.categoryIndex == 4 && st.selectedIndex == 1) {
+                        st.launchCfg.noupdater = !st.launchCfg.noupdater;
+                        std::string savePath = st.launchCfg.loadedPath.empty() ? "Hdd1:\\launch.ini" : st.launchCfg.loadedPath;
+                        FenixDashlaunch::Save(st.launchCfg, savePath);
+                        st.statusMessage = st.launchCfg.noupdater ? "NoUpdater ativado" : "NoUpdater desativado";
                     }
                 }
             } else if (state.activeScreen == FenixUI::Screen::Store) {
@@ -938,6 +977,7 @@ int main() {
                     } else if (state.quickMenuCursor == 3) {
                         // Open System Settings screen
                         state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
+                        state.settingsScreen.categoryIndex = 0;
                         state.settingsScreen.selectedIndex = 0;
                         state.settingsScreen.statusMessage.clear();
                         state.quickMenuOpen = false;
@@ -974,12 +1014,14 @@ int main() {
                             RefreshCloudBrowser(state.cloudBrowser, state.settings);
                             state.activeScreen = FenixUI::Screen::CloudBrowser;
                         } else if (state.quickStripIndex == 3) {
-                            state.fileManager.currentPath.clear();
+                            state.fileManager.activeDriveIndex = 0;
+                            state.fileManager.currentPath = "Hdd1:\\";
                             state.fileManager.statusMessage.clear();
                             RefreshFileManager(state.fileManager);
                             state.activeScreen = FenixUI::Screen::FileManager;
                         } else if (state.quickStripIndex == 4) {
                             state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
+                            state.settingsScreen.categoryIndex = 0;
                             state.settingsScreen.selectedIndex = 0;
                             state.settingsScreen.statusMessage.clear();
                             state.activeScreen = FenixUI::Screen::Settings;
@@ -1015,6 +1057,7 @@ int main() {
                     }
                     if (pressed & XINPUT_GAMEPAD_START) {
                         state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
+                        state.settingsScreen.categoryIndex = 0;
                         state.settingsScreen.selectedIndex = 0;
                         state.settingsScreen.statusMessage.clear();
                         state.activeScreen = FenixUI::Screen::Settings;

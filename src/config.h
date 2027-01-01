@@ -8,6 +8,7 @@ struct Settings {
     int fanSpeedPercent;
     int lastCategory;
     bool showTempsInHud;
+    bool advancedMode;
     std::string language;
 
     bool ftpEnabled;
@@ -24,7 +25,7 @@ struct Settings {
     std::string cloudToken;
 
     Settings()
-        : fanSpeedPercent(0), lastCategory(0), showTempsInHud(true), language("en"),
+        : fanSpeedPercent(0), lastCategory(0), showTempsInHud(true), advancedMode(false), language("pt-BR"),
           ftpEnabled(true), ftpPort(21), ftpUser("fenix"), ftpPassword("fenix"),
           webApiEnabled(true), webApiPort(9999),
           cloudEnabled(true), cloudHost("api.f3nix.cloud"), cloudPort(80) {}

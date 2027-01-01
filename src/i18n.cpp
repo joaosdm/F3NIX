@@ -2,56 +2,120 @@
 
 namespace FenixI18n {
 
-static Language::Value g_lang = Language::EN;
+static Language::Value g_lang = Language::PT_BR;
 
 static const char* kStrings[Language::Count][Key::Count] = {
+    // EN
     {
         "Games", "Emulators", "Play", "Fan", "Options", "Settings", "Back", "Confirm", "Cancel",
-        "Quick Access", "F3NIX Cloud", "Delete this app?",
-        "F3NIX Unlock Active  |  LiveBlock ON",
-        "F3NIX Unlock Active  |  LiveBlock OFF",
+        "Apps & Services", "F3NIX Cloud", "Uninstall this title?",
+        "F3NIX Active  |  LiveBlock ON",
+        "F3NIX Active  |  LiveBlock OFF",
         "Launch Orbita",
         "Orbita is third-party software (x360.pistatrack.com). F3NIX is not responsible for service issues.",
-        "File Manager", "F3NIX Cloud Browser", "F3NIX Stream Play",
+        "File Manager", "F3NIX Cloud", "Stream Play",
         "Copy", "Paste", "Delete", "Open",
-        "Download", "Refresh", "Cloud Bridge offline or disabled",
-        "Connect", "Disconnect", "Connected — Relaying XInput", "Ready to connect"
+        "Download", "Refresh", "Cloud offline or unavailable",
+        "Connect", "Disconnect", "Connected", "Ready to connect",
+        // Extended
+        "CONTINUE PLAYING", "READY TO PLAY", "Apps & Services",
+        "No titles found", "Press LB / RB to switch category or rescan in Settings",
+        "Internal HDD", "USB 0", "Compatibility",
+        "This folder is empty.", "Selected Item",
+        "Folder", "Executable", "File", "Free Space", "Switch Drive", "Launch",
+        "General", "Console Health", "Library", "Network & Cloud", "Security & About",
+        "Advanced Mode", "Console Status", "Rescan Library", "Update HD Artwork", "Open F3NIX Store",
+        "ONLINE", "OFFLINE",
+        "Details", "Install", "INSTALLED", "AVAILABLE", "No packages in this category.",
+        "All", "Emulators", "Utilities", "Mods", "Translations",
+        "No files in this cloud folder.", "Personal Cloud Storage", "Saves to F3NIX Downloads",
+        "Capture saved",
+        "Edit Title Name", "Refresh Cover & Backdrop", "Hide Title", "System Settings", "Uninstall Title",
+        "Select", "Close"
     },
+    // PT_BR
     {
         "Jogos", "Emuladores", "Jogar", "Cooler", "Opcoes", "Configuracoes", "Voltar", "Confirmar", "Cancelar",
-        "Acesso rapido", "F3NIX Cloud", "Excluir este app?",
-        "Desbloqueio F3NIX Ativo  |  LiveBlock ON",
-        "Desbloqueio F3NIX Ativo  |  LiveBlock OFF",
+        "Apps e servicos", "F3NIX Cloud", "Desinstalar este jogo?",
+        "F3NIX Ativo  |  LiveBlock Ativo",
+        "F3NIX Ativo  |  LiveBlock Inativo",
         "Abrir Orbita",
         "Orbita e software de terceiros (x360.pistatrack.com). O F3NIX nao se responsabiliza por falhas.",
-        "Gerenciador de Arquivos", "Navegador F3NIX Cloud", "F3NIX Stream Play",
+        "Gerenciador de Arquivos", "F3NIX Cloud", "Stream Play",
         "Copiar", "Colar", "Excluir", "Abrir",
-        "Baixar", "Atualizar", "Cloud Bridge offline ou desativado",
-        "Conectar", "Desconectar", "Conectado — Enviando XInput", "Pronto para conectar"
+        "Baixar", "Atualizar", "Nuvem indisponivel ou offline",
+        "Conectar", "Desconectar", "Conectado", "Pronto para conectar",
+        // Extended
+        "CONTINUAR JOGANDO", "PRONTO PARA JOGAR", "Apps e servicos",
+        "Nenhum titulo encontrado", "Pressione LB / RB para trocar a aba ou reescanear em Configuracoes",
+        "HD Interno", "USB 0", "Compatibilidade",
+        "Esta pasta esta vazia.", "Item Selecionado",
+        "Pasta", "Executavel", "Arquivo", "Espaco Livre", "Trocar Unidade", "Executar",
+        "Geral", "Saude do Console", "Biblioteca", "Rede e Cloud", "Seguranca e Sobre",
+        "Modo Avancado", "Status do Console", "Reescanear Biblioteca", "Atualizar Capas HD", "Abrir F3NIX Store",
+        "ONLINE", "OFFLINE",
+        "Detalhes", "Instalar", "INSTALADO", "DISPONIVEL", "Nenhum pacote nesta categoria.",
+        "Todos", "Emuladores", "Utilitarios", "Mods", "Traducoes",
+        "Nenhum arquivo nesta pasta na nuvem.", "Armazenamento em Nuvem", "Salva em Downloads do F3NIX",
+        "Captura salva",
+        "Editar Nome", "Atualizar Capa e Fundo", "Ocultar Titulo", "Configuracoes", "Desinstalar Jogo",
+        "Selecionar", "Fechar"
     },
+    // ES
     {
         "Juegos", "Emuladores", "Jugar", "Ventilador", "Opciones", "Ajustes", "Volver", "Confirmar", "Cancelar",
-        "Acceso rapido", "F3NIX Cloud", "Eliminar esta app?",
-        "Desbloqueo F3NIX Activo  |  LiveBlock ON",
-        "Desbloqueo F3NIX Activo  |  LiveBlock OFF",
+        "Apps y servicios", "F3NIX Cloud", "Desinstalar este titulo?",
+        "F3NIX Activo  |  LiveBlock ON",
+        "F3NIX Activo  |  LiveBlock OFF",
         "Abrir Orbita",
         "Orbita es software de terceros (x360.pistatrack.com). F3NIX no se responsabiliza por fallos.",
-        "Gestor de Archivos", "Explorador F3NIX Cloud", "F3NIX Stream Play",
+        "Gestor de Archivos", "F3NIX Cloud", "Stream Play",
         "Copiar", "Pegar", "Eliminar", "Abrir",
-        "Descargar", "Actualizar", "Cloud Bridge desconectado o desactivado",
-        "Conectar", "Desconectar", "Conectado — Enviando XInput", "Listo para conectar"
+        "Descargar", "Actualizar", "Nube sin conexion o desactivada",
+        "Conectar", "Desconectar", "Conectado", "Listo para conectar",
+        // Extended
+        "CONTINUAR JUGANDO", "LISTO PARA JUGAR", "Apps y servicios",
+        "Sin titulos", "Pulsa LB / RB para cambiar de categoria",
+        "Disco Interno", "USB 0", "Compatibilidad",
+        "Esta carpeta esta vacia.", "Elemento Seleccionado",
+        "Carpeta", "Ejecutable", "Archivo", "Espacio Libre", "Cambiar Unidad", "Ejecutar",
+        "General", "Salud de Consola", "Biblioteca", "Red y Cloud", "Seguridad y Acerca",
+        "Modo Avanzado", "Estado de Consola", "Reescanear Biblioteca", "Actualizar Caratulas", "Abrir F3NIX Store",
+        "EN LINEA", "SIN CONEXION",
+        "Detalles", "Instalar", "INSTALADO", "DISPONIBLE", "No hay paquetes en esta categoria.",
+        "Todos", "Emuladores", "Utilidades", "Mods", "Traducciones",
+        "No hay archivos en esta carpeta.", "Nube Personal", "Guarda en Descargas F3NIX",
+        "Captura guardada",
+        "Editar Nombre", "Actualizar Arte", "Ocultar Titulo", "Ajustes", "Desinstalar",
+        "Seleccionar", "Cerrar"
     },
+    // FR
     {
         "Jeux", "Emulateurs", "Jouer", "Ventilateur", "Options", "Parametres", "Retour", "Confirmer", "Annuler",
-        "Acces rapide", "F3NIX Cloud", "Supprimer cette app?",
-        "Deblocage F3NIX Actif  |  LiveBlock ON",
-        "Deblocage F3NIX Actif  |  LiveBlock OFF",
+        "Apps et services", "F3NIX Cloud", "Desinstaller ce titre?",
+        "F3NIX Actif  |  LiveBlock ON",
+        "F3NIX Actif  |  LiveBlock OFF",
         "Lancer Orbita",
         "Orbita est un logiciel tiers (x360.pistatrack.com). F3NIX n'est pas responsable des pannes.",
-        "Gestionnaire de Fichiers", "Navigateur F3NIX Cloud", "F3NIX Stream Play",
+        "Gestionnaire de Fichiers", "F3NIX Cloud", "Stream Play",
         "Copier", "Coller", "Supprimer", "Ouvrir",
-        "Telecharger", "Actualiser", "Cloud Bridge hors ligne ou desactive",
-        "Connecter", "Deconnecter", "Connecte — Relais XInput actif", "Pret a connecter"
+        "Telecharger", "Actualiser", "Cloud hors ligne ou desactive",
+        "Connecter", "Deconnecter", "Connecte", "Pret a connecter",
+        // Extended
+        "CONTINUER A JOUER", "PRET A JOUER", "Apps et services",
+        "Aucun titre trouve", "Appuyez sur LB / RB pour changer de categorie",
+        "Disque Interne", "USB 0", "Compatibilite",
+        "Ce dossier est vide.", "Element Selectionne",
+        "Dossier", "Executable", "Fichier", "Espace Libre", "Changer Lecteur", "Lancer",
+        "General", "Sante Console", "Bibliotheque", "Reseau et Cloud", "Securite et A propos",
+        "Mode Avance", "Etat de la Console", "Rescanner Bibliotheque", "Mettre a jour Jaquettes", "Ouvrir F3NIX Store",
+        "EN LIGNE", "HORS LIGNE",
+        "Details", "Installer", "INSTALLE", "DISPONIBLE", "Aucun paquet dans cette categorie.",
+        "Tous", "Emulateurs", "Utilitaires", "Mods", "Traductions",
+        "Aucun fichier dans ce dossier.", "Stockage Cloud", "Enregistre dans F3NIX Downloads",
+        "Capture enregistree",
+        "Renommer", "Actualiser Jaquette", "Masquer", "Parametres", "Desinstaller",
+        "Selectionner", "Fermer"
     }
 };
 

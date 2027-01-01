@@ -66,6 +66,44 @@ std::vector<FileItem> ListDirectory(const std::string& dirPath) {
     return items;
 }
 
+bool GetDriveSpace(const std::string& rootPath, uint64_t& outFreeBytes, uint64_t& outTotalBytes) {
+    outFreeBytes = 0;
+    outTotalBytes = 0;
+#ifdef _XBOX
+    ULARGE_INTEGER avail, total, freeB;
+    avail.QuadPart = 0;
+    total.QuadPart = 0;
+    freeB.QuadPart = 0;
+    std::string root = rootPath;
+    if (!root.empty() && f3nix_str_back(root) != '\\') root.push_back('\\');
+    if (GetDiskFreeSpaceExA(root.c_str(), &avail, &total, &freeB) != FALSE) {
+        outFreeBytes = static_cast<uint64_t>(avail.QuadPart);
+        outTotalBytes = static_cast<uint64_t>(total.QuadPart);
+        return true;
+    }
+#else
+    (void)rootPath;
+#endif
+    return false;
+}
+
+std::string FormatByteSize(uint64_t bytes) {
+    char buf[32];
+    const double kb = 1024.0;
+    const double mb = kb * 1024.0;
+    const double gb = mb * 1024.0;
+    if (bytes >= static_cast<uint64_t>(gb)) {
+        F3NIX_SNPRINTF(buf, sizeof(buf), "%.1f GB", static_cast<double>(bytes) / gb);
+    } else if (bytes >= static_cast<uint64_t>(mb)) {
+        F3NIX_SNPRINTF(buf, sizeof(buf), "%.1f MB", static_cast<double>(bytes) / mb);
+    } else if (bytes >= static_cast<uint64_t>(kb)) {
+        F3NIX_SNPRINTF(buf, sizeof(buf), "%.0f KB", static_cast<double>(bytes) / kb);
+    } else {
+        F3NIX_SNPRINTF(buf, sizeof(buf), "%u B", static_cast<unsigned int>(bytes));
+    }
+    return std::string(buf);
+}
+
 bool CopyFileChunked(const std::string& srcPath, const std::string& dstPath, ProgressCallback cb) {
     FILE* in = std::fopen(srcPath.c_str(), "rb");
     if (!in) return false;

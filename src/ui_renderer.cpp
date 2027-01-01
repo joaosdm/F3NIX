@@ -46,7 +46,7 @@ static IDirect3DTexture9* TryLoadCachedFile(const std::string& path) {
     if (g_knownPresentFiles.find(path) != g_knownPresentFiles.end()) {
         return g_textures.GetOrLoadFromFile(path);
     }
-    if (g_frameTexLoads >= 1) {
+    if (g_frameTexLoads >= 2) {
         return NULL;
     }
     DWORD now = GetTickCount();

@@ -24,7 +24,9 @@ from pathlib import Path
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("F3NIX_CURATOR_MODEL", "gemini-2.5-flash").strip()
-MAX_AI_REVIEWS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_AI", "15"))
+IMAGEN_MODEL = os.environ.get("F3NIX_IMAGEN_MODEL", "imagen-3.0-generate-002").strip()
+MAX_AI_REVIEWS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_AI", "20"))
+MAX_AI_GENS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_GEN", "12"))
 
 
 def jpeg_dimensions(path: Path) -> tuple[int, int]:
@@ -179,6 +181,50 @@ def fetch_hd_cover(title: str, dest: Path) -> bool:
     return False
 
 
+def generate_ai_artwork(title: str, dest: Path, is_backdrop: bool) -> bool:
+    """Fallback: generates faithful high-resolution key art via Imagen 3 when no official HD art is available."""
+    if not GEMINI_API_KEY:
+        return False
+    aspect = "16:9" if is_backdrop else "3:4"
+    if is_backdrop:
+        prompt = (
+            f'Cinematic ultra high resolution widescreen key art wallpaper faithfully inspired by the video game "{title}". '
+            f'Iconic characters/world atmosphere of "{title}", dramatic next-gen lighting, vibrant colors, '
+            f'clean composition for a PS5 console home screen background. Strictly NO text, NO logos, NO HUD, NO watermarks.'
+        )
+    else:
+        prompt = (
+            f'Clean high resolution modern video game box cover artwork faithfully inspired by "{title}". '
+            f'Iconic centered hero composition, rich cinematic lighting, vibrant colors. '
+            f'No Xbox 360 green banner, no barcodes, no ESRB ratings, no watermarks.'
+        )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{IMAGEN_MODEL}:predict?key={GEMINI_API_KEY}"
+    payload = {
+        "instances": [{"prompt": prompt}],
+        "parameters": {"sampleCount": 1, "aspectRatio": aspect, "outputOptions": {"mimeType": "image/jpeg"}},
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=40) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        preds = data.get("predictions") or []
+        if not preds:
+            return False
+        b64 = preds[0].get("bytesBase64Encoded", "")
+        if not b64:
+            return False
+        img_bytes = base64.b64decode(b64)
+        return save_jpeg(dest, img_bytes, min_w=600 if is_backdrop else 300, min_h=300, require_landscape=is_backdrop)
+    except Exception as exc:
+        print(f"  [IMAGEN-WARN] AI art generation failed for {title}: {exc}")
+        return False
+
+
 def review_with_gemini(title: str, img_path: Path) -> dict | None:
     """Uses Gemini Vision REST API to verify wallpaper quality and game match."""
     if not GEMINI_API_KEY:
@@ -239,6 +285,7 @@ def main() -> int:
         return 0
 
     ai_used = 0
+    ai_gens = 0
     fixed_covers = 0
     fixed_bgs = 0
     checked = 0
@@ -262,6 +309,11 @@ def main() -> int:
             if fetch_hd_cover(title, cover_path):
                 fixed_covers += 1
                 print(f"  [COVER+] {tid} ({title}) -> {jpeg_dimensions(cover_path)}")
+            elif GEMINI_API_KEY and ai_gens < MAX_AI_GENS_PER_RUN:
+                if generate_ai_artwork(title, cover_path, is_backdrop=False):
+                    fixed_covers += 1
+                    ai_gens += 1
+                    print(f"  [AI-COV] {tid} ({title}) -> {jpeg_dimensions(cover_path)}")
 
         bg_path = bg_dir / f"{tid}.jpg"
         bw, bh = jpeg_dimensions(bg_path) if bg_path.is_file() else (0, 0)
@@ -270,6 +322,12 @@ def main() -> int:
                 fixed_bgs += 1
                 bw, bh = jpeg_dimensions(bg_path)
                 print(f"  [BG+   ] {tid} ({title}) -> {bw}x{bh}")
+            elif GEMINI_API_KEY and ai_gens < MAX_AI_GENS_PER_RUN:
+                if generate_ai_artwork(title, bg_path, is_backdrop=True):
+                    fixed_bgs += 1
+                    ai_gens += 1
+                    bw, bh = jpeg_dimensions(bg_path)
+                    print(f"  [AI-BG ] {tid} ({title}) -> {bw}x{bh}")
 
         if bg_path.is_file() and GEMINI_API_KEY and ai_used < MAX_AI_REVIEWS_PER_RUN:
             digest = sha256_file(bg_path)

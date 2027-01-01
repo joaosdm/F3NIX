@@ -48,7 +48,7 @@ static std::string ReadXexTitleId(const std::string& xexPath) {
     return result;
 }
 
-static std::string CleanGameTitle(const std::string& raw) {
+static std::string CleanGameTitle(const std::string& raw, const std::string& titleId = "") {
     std::string out;
     out.reserve(raw.size());
     bool capNext = true;
@@ -69,6 +69,14 @@ static std::string CleanGameTitle(const std::string& raw) {
         }
     }
     while (!out.empty() && out[out.size() - 1] == ' ') out.erase(out.size() - 1);
+
+    // Strip noisy release tags (PTBR / S1) and distinguish GTA IV vs Episodes from Liberty City
+    std::size_t p = out.find(" PTBR");
+    if (p != std::string::npos) out.erase(p, 5);
+    p = out.find(" Ptbr");
+    if (p != std::string::npos) out.erase(p, 5);
+    if (out == "FortniteS1" || out == "Fortnite S1") out = "Fortnite";
+    if (titleId == "5454086B" || titleId == "5454082B") out = "GTA IV: Episodes from Liberty City";
     return out;
 }
 
@@ -104,9 +112,9 @@ void ScanXexDirectory(const std::string& rootPath, GameType::Value type, std::ve
             DWORD attr = GetFileAttributesA(xexPath.c_str());
             if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
                 GameEntry entry;
-                entry.title = CleanGameTitle(fd.cFileName);
                 entry.execPath = xexPath;
                 entry.titleId = ReadXexTitleId(xexPath);
+                entry.title = CleanGameTitle(fd.cFileName, entry.titleId);
                 entry.type = type;
                 if (!IsSystemOrCacheTitle(entry.titleId, entry.title)) {
                     out.push_back(entry);
@@ -136,9 +144,9 @@ static void ScanStfsSubfolder(const std::string& folder, GameType::Value type, s
                 GameEntry entry;
                 std::string rawTitle = !pkg.displayName.empty() ? pkg.displayName : pkg.titleName;
                 if (rawTitle.empty()) rawTitle = fd.cFileName;
-                entry.title = CleanGameTitle(rawTitle);
                 entry.execPath = filePath;
                 entry.titleId = FenixSTFS::FormatTitleId(pkg.titleId);
+                entry.title = CleanGameTitle(rawTitle, entry.titleId);
                 entry.type = type;
                 entry.embeddedIconPng = pkg.thumbnailPng;
                 if (!IsSystemOrCacheTitle(entry.titleId, entry.title)) {

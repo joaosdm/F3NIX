@@ -515,19 +515,29 @@ static void RenderStreamPlayScreen(const AppState& state) {
         "Epic / Game Pass",
         "Next-Gen Emulators"
     };
+    static const char* kPresetArt[4] = {
+        "game:\\Assets\\stream\\geforce_now.png",
+        "game:\\Assets\\stream\\steam.jpg",
+        "game:\\Assets\\stream\\epic_gamepass.jpg",
+        "game:\\Assets\\stream\\nextgen_emulators.png"
+    };
 
     float cardW = 264.0f;
-    float cardH = 154.0f;
+    float cardH = 164.0f;
     float gap = 22.0f;
     float startX = FenixTheme::MARGIN_X;
-    float startY = 148.0f;
+    float startY = 144.0f;
 
     for (int i = 0; i < 4; ++i) {
         float x = startX + i * (cardW + gap);
         bool focused = (i == sp.selectedPreset);
-        DrawLiquidGlassCard(x, startY, cardW, cardH, focused);
-        g_fonts.DrawText(x + 20.0f, startY + 62.0f, kPresets[i],
-                         focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY);
+        IDirect3DTexture9* artTex = TryLoadCachedFile(kPresetArt[i]);
+        DrawLiquidGlassCard(x, startY, cardW, cardH, focused, artTex, false, 16.0f);
+        if (artTex) {
+            DrawRoundedRectGradient(x, startY + cardH * 0.45f, cardW, cardH * 0.55f, 16.0f, 0x00060911, 0xEE060911);
+        }
+        g_fonts.DrawText(x + 18.0f, startY + cardH - 36.0f, kPresets[i],
+                         focused ? 0xFFFFFFFF : 0xCCFFFFFF, 0.92f);
     }
 
     float statusY = 348.0f;

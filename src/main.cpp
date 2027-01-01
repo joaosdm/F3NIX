@@ -39,35 +39,35 @@ static bool UserOwnsTitleId(const std::vector<FenixScanner::GameEntry>& games, c
     return false;
 }
 
-static void ApplyStoreCategoryFilter(FenixUI::StoreScreenState& ss, const std::vector<FenixScanner::GameEntry>& games) {
-    ss.packages.clear();
-    // 0=Featured (Homebrew + Utilities/Mods + owned Translations; NO redundant InstalledApps!)
-    // 1=Homebrew, 2=Translations (ONLY for games the user owns!), 3=Utilities & Mods, 4=Installed Apps (Updates)
+static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<FenixScanner::GameEntry>& games) {
+    ss.rows.clear();
+    FenixUI::StoreRow rowHomebrew;    rowHomebrew.title    = "Jogos Homebrew Gratuitos";
+    FenixUI::StoreRow rowTranslations; rowTranslations.title = "Traducoes PT-BR para Seus Jogos";
+    FenixUI::StoreRow rowUtilities;   rowUtilities.title   = "Utilitarios do Console";
+    FenixUI::StoreRow rowInstalled;   rowInstalled.title   = "Apps Instalados & Atualizacoes";
+
     for (std::size_t i = 0; i < ss.allPackages.size(); ++i) {
         const FenixStore::StorePackage& p = ss.allPackages[i];
-        bool isInstalledApp = (p.category == "InstalledApp" || p.category == "Emulator");
-        bool isTranslation  = (p.category == "Translation");
-        if (isTranslation && !UserOwnsTitleId(games, p.targetTitleId)) {
-            continue;
-        }
-        bool match = false;
-        if (ss.categoryFilter == 0) {
-            match = !isInstalledApp;
-        } else if (ss.categoryFilter == 1) {
-            match = (p.category == "Homebrew");
-        } else if (ss.categoryFilter == 2) {
-            match = isTranslation;
-        } else if (ss.categoryFilter == 3) {
-            match = (p.category == "Utility" || p.category == "Mod");
-        } else if (ss.categoryFilter == 4) {
-            match = isInstalledApp;
-        }
-        if (match) {
-            ss.packages.push_back(p);
+        if (p.category == "Homebrew") {
+            rowHomebrew.items.push_back(p);
+        } else if (p.category == "Translation") {
+            if (UserOwnsTitleId(games, p.targetTitleId)) {
+                rowTranslations.items.push_back(p);
+            }
+        } else if (p.category == "Utility" || p.category == "Mod") {
+            rowUtilities.items.push_back(p);
+        } else if (p.category == "InstalledApp" || p.category == "Emulator") {
+            rowInstalled.items.push_back(p);
         }
     }
-    ss.selectedIndex = 0;
-    ss.scrollOffset = 0;
+
+    if (!rowHomebrew.items.empty())     ss.rows.push_back(rowHomebrew);
+    if (!rowTranslations.items.empty()) ss.rows.push_back(rowTranslations);
+    if (!rowUtilities.items.empty())    ss.rows.push_back(rowUtilities);
+    if (!rowInstalled.items.empty())    ss.rows.push_back(rowInstalled);
+
+    ss.selectedRow = 0;
+    ss.scrollRow = 0;
 }
 
 static void ClampListScroll(int selected, int& scroll) {
@@ -1003,8 +1003,7 @@ int main() {
                         else { delete t; st.taskRunning = false; st.taskDone = true; st.taskSuccess = false; st.taskDetail = "Erro ao iniciar servico."; }
                     } else if (st.categoryIndex == 2 && st.selectedIndex == 2) {
                         state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
-                        state.storeScreen.categoryFilter = 0;
-                        ApplyStoreCategoryFilter(state.storeScreen, state.games);
+                        BuildStoreRows(state.storeScreen, state.games);
                         state.storeScreen.statusMessage.clear();
                         state.activeScreen = FenixUI::Screen::Store;
                     } else if (st.categoryIndex == 3 && st.selectedIndex == 0) {
@@ -1047,46 +1046,64 @@ int main() {
                 }
             } else if (state.activeScreen == FenixUI::Screen::Store) {
                 FenixUI::StoreScreenState& ss = state.storeScreen;
+                bool hasRows = !ss.rows.empty() && ss.selectedRow < static_cast<int>(ss.rows.size());
                 if (ss.detailOpen) {
                     if (pressed & XINPUT_GAMEPAD_B) {
                         ss.detailOpen = false;
                     } else if (pressed & (XINPUT_GAMEPAD_X | XINPUT_GAMEPAD_A)) {
-                        if (!ss.packages.empty() && ss.selectedIndex < static_cast<int>(ss.packages.size())) {
-                            const FenixStore::StorePackage& pkg = ss.packages[ss.selectedIndex];
-                            FenixStore::QueueInstallPackage(BuildCloudConfig(state.settings), pkg, state.games, ss.statusMessage);
+                        if (hasRows) {
+                            const FenixUI::StoreRow& row = ss.rows[ss.selectedRow];
+                            if (!row.items.empty() && row.selectedCol < static_cast<int>(row.items.size())) {
+                                const FenixStore::StorePackage& pkg = row.items[row.selectedCol];
+                                FenixStore::QueueInstallPackage(BuildCloudConfig(state.settings), pkg, state.games, ss.statusMessage);
+                            }
                         }
                     }
                 } else {
                     if (pressed & XINPUT_GAMEPAD_B) {
                         state.activeScreen = FenixUI::Screen::Home;
-                    } else if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
-                        ss.categoryFilter = (ss.categoryFilter + 4) % 5;
-                        ApplyStoreCategoryFilter(ss, state.games);
-                    } else if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
-                        ss.categoryFilter = (ss.categoryFilter + 1) % 5;
-                        ApplyStoreCategoryFilter(ss, state.games);
-                    } else if (pressed & (XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_RIGHT)) {
-                        if (!ss.packages.empty()) {
-                            int n = static_cast<int>(ss.packages.size());
-                            ss.selectedIndex = (ss.selectedIndex + 1) % n;
-                            if (ss.selectedIndex < ss.scrollOffset) ss.scrollOffset = ss.selectedIndex;
-                            if (ss.selectedIndex >= ss.scrollOffset + 4) ss.scrollOffset = ss.selectedIndex - 3;
+                    } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                        if (!ss.rows.empty()) {
+                            int nr = static_cast<int>(ss.rows.size());
+                            if (ss.selectedRow + 1 < nr) ss.selectedRow++;
+                            if (ss.selectedRow >= ss.scrollRow + 2) ss.scrollRow = ss.selectedRow - 1;
                         }
-                    } else if (pressed & (XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_LEFT)) {
-                        if (!ss.packages.empty()) {
-                            int n = static_cast<int>(ss.packages.size());
-                            ss.selectedIndex = (ss.selectedIndex + n - 1) % n;
-                            if (ss.selectedIndex < ss.scrollOffset) ss.scrollOffset = ss.selectedIndex;
-                            if (ss.selectedIndex >= ss.scrollOffset + 4) ss.scrollOffset = ss.selectedIndex - 3;
+                    } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                        if (ss.selectedRow > 0) {
+                            ss.selectedRow--;
+                            if (ss.selectedRow < ss.scrollRow) ss.scrollRow = ss.selectedRow;
+                        }
+                    } else if (pressed & XINPUT_GAMEPAD_DPAD_RIGHT) {
+                        if (hasRows) {
+                            FenixUI::StoreRow& row = ss.rows[ss.selectedRow];
+                            int n = static_cast<int>(row.items.size());
+                            if (n > 0) {
+                                row.selectedCol = (row.selectedCol + 1) % n;
+                                if (row.selectedCol < row.scrollCol) row.scrollCol = row.selectedCol;
+                                if (row.selectedCol >= row.scrollCol + 4) row.scrollCol = row.selectedCol - 3;
+                            }
+                        }
+                    } else if (pressed & XINPUT_GAMEPAD_DPAD_LEFT) {
+                        if (hasRows) {
+                            FenixUI::StoreRow& row = ss.rows[ss.selectedRow];
+                            int n = static_cast<int>(row.items.size());
+                            if (n > 0) {
+                                row.selectedCol = (row.selectedCol + n - 1) % n;
+                                if (row.selectedCol < row.scrollCol) row.scrollCol = row.selectedCol;
+                                if (row.selectedCol >= row.scrollCol + 4) row.scrollCol = row.selectedCol - 3;
+                            }
                         }
                     } else if (pressed & XINPUT_GAMEPAD_A) {
-                        if (!ss.packages.empty()) {
+                        if (hasRows && !ss.rows[ss.selectedRow].items.empty()) {
                             ss.detailOpen = true;
                         }
                     } else if (pressed & XINPUT_GAMEPAD_X) {
-                        if (!ss.packages.empty() && ss.selectedIndex < static_cast<int>(ss.packages.size())) {
-                            const FenixStore::StorePackage& pkg = ss.packages[ss.selectedIndex];
-                            FenixStore::QueueInstallPackage(BuildCloudConfig(state.settings), pkg, state.games, ss.statusMessage);
+                        if (hasRows) {
+                            const FenixUI::StoreRow& row = ss.rows[ss.selectedRow];
+                            if (!row.items.empty() && row.selectedCol < static_cast<int>(row.items.size())) {
+                                const FenixStore::StorePackage& pkg = row.items[row.selectedCol];
+                                FenixStore::QueueInstallPackage(BuildCloudConfig(state.settings), pkg, state.games, ss.statusMessage);
+                            }
                         }
                     }
                 }
@@ -1231,8 +1248,7 @@ int main() {
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (state.quickStripIndex == 0) {
                             state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
-                            state.storeScreen.categoryFilter = 0;
-                            ApplyStoreCategoryFilter(state.storeScreen, state.games);
+                            BuildStoreRows(state.storeScreen, state.games);
                             state.storeScreen.statusMessage.clear();
                             state.activeScreen = FenixUI::Screen::Store;
                         } else if (state.quickStripIndex == 1) {

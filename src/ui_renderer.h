@@ -30,16 +30,24 @@ struct Screen {
     };
 };
 
+struct StoreRow {
+    std::string title;
+    std::vector<FenixStore::StorePackage> items;
+    int selectedCol;
+    int scrollCol;
+
+    StoreRow() : selectedCol(0), scrollCol(0) {}
+};
+
 struct StoreScreenState {
     std::vector<FenixStore::StorePackage> allPackages;
-    std::vector<FenixStore::StorePackage> packages;
-    int categoryFilter; // 0=All, 1=Emulator, 2=Utility, 3=Mod, 4=Translation
-    int selectedIndex;
-    int scrollOffset;
+    std::vector<StoreRow> rows;
+    int selectedRow;
+    int scrollRow;
     bool detailOpen;
     std::string statusMessage;
 
-    StoreScreenState() : categoryFilter(0), selectedIndex(0), scrollOffset(0), detailOpen(false) {}
+    StoreScreenState() : selectedRow(0), scrollRow(0), detailOpen(false) {}
 };
 
 struct EmulatorHubState {

@@ -24,9 +24,9 @@ from pathlib import Path
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("F3NIX_CURATOR_MODEL", "gemini-2.5-flash").strip()
-IMAGEN_MODEL = os.environ.get("F3NIX_IMAGEN_MODEL", "imagen-3.0-generate-002").strip()
+IMAGEN_MODEL = os.environ.get("F3NIX_IMAGEN_MODEL", "gemini-2.5-flash-image").strip()
 MAX_AI_REVIEWS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_AI", "20"))
-MAX_AI_GENS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_GEN", "12"))
+MAX_AI_GENS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_GEN", "15"))
 
 
 def jpeg_dimensions(path: Path) -> tuple[int, int]:
@@ -182,26 +182,25 @@ def fetch_hd_cover(title: str, dest: Path) -> bool:
 
 
 def generate_ai_artwork(title: str, dest: Path, is_backdrop: bool) -> bool:
-    """Fallback: generates faithful high-resolution key art via Imagen 3 when no official HD art is available."""
+    """Fallback: generates faithful high-resolution key art via Gemini Flash Image when no official HD art is available."""
     if not GEMINI_API_KEY:
         return False
-    aspect = "16:9" if is_backdrop else "3:4"
     if is_backdrop:
         prompt = (
-            f'Cinematic ultra high resolution widescreen key art wallpaper faithfully inspired by the video game "{title}". '
-            f'Iconic characters/world atmosphere of "{title}", dramatic next-gen lighting, vibrant colors, '
+            f'Generate a 16:9 widescreen cinematic high-resolution key art wallpaper faithfully inspired by the video game "{title}". '
+            f'Iconic characters and world atmosphere of "{title}", dramatic next-gen lighting, rich vibrant colors, '
             f'clean composition for a PS5 console home screen background. Strictly NO text, NO logos, NO HUD, NO watermarks.'
         )
     else:
         prompt = (
-            f'Clean high resolution modern video game box cover artwork faithfully inspired by "{title}". '
+            f'Generate a square/vertical clean high-resolution modern video game cover key art faithfully inspired by "{title}". '
             f'Iconic centered hero composition, rich cinematic lighting, vibrant colors. '
             f'No Xbox 360 green banner, no barcodes, no ESRB ratings, no watermarks.'
         )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{IMAGEN_MODEL}:predict?key={GEMINI_API_KEY}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{IMAGEN_MODEL}:generateContent?key={GEMINI_API_KEY}"
     payload = {
-        "instances": [{"prompt": prompt}],
-        "parameters": {"sampleCount": 1, "aspectRatio": aspect, "outputOptions": {"mimeType": "image/jpeg"}},
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseModalities": ["IMAGE"]},
     }
     req = urllib.request.Request(
         url,
@@ -210,18 +209,24 @@ def generate_ai_artwork(title: str, dest: Path, is_backdrop: bool) -> bool:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=40) as resp:
+        with urllib.request.urlopen(req, timeout=45) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        preds = data.get("predictions") or []
-        if not preds:
-            return False
-        b64 = preds[0].get("bytesBase64Encoded", "")
-        if not b64:
-            return False
-        img_bytes = base64.b64decode(b64)
-        return save_jpeg(dest, img_bytes, min_w=600 if is_backdrop else 300, min_h=300, require_landscape=is_backdrop)
+        parts = (((data.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
+        for part in parts:
+            inline = part.get("inlineData") or part.get("inline_data") or {}
+            b64 = inline.get("data", "")
+            if b64:
+                img_bytes = base64.b64decode(b64)
+                # Accept JPEG or PNG (Xbox 360 D3DX loads both seamlessly even with .jpg filename)
+                if len(img_bytes) >= 4096:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = dest.with_suffix(".img.tmp")
+                    tmp.write_bytes(img_bytes)
+                    os.replace(tmp, dest)
+                    return True
+        return False
     except Exception as exc:
-        print(f"  [IMAGEN-WARN] AI art generation failed for {title}: {exc}")
+        print(f"  [AI-GEN-WARN] AI art generation failed for {title}: {exc}")
         return False
 
 

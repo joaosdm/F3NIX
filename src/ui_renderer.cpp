@@ -1801,7 +1801,6 @@ static void RenderStoreScreen(const AppState& state) {
         }
         DrawActionPill(bx, my + mh - 70.0f, 0.0f, 46.0f,
                        FenixFont::XboxButton::B, "Fechar", false, false);
-        }
     }
 
     // Store Live Install Progress / Completion Modal

@@ -877,10 +877,10 @@ int main() {
                     state.focusQuickStrip = false;
                 } else if (state.focusQuickStrip) {
                     if (pressed & XINPUT_GAMEPAD_DPAD_RIGHT) {
-                        state.quickStripIndex = (state.quickStripIndex + 1) % 6;
+                        state.quickStripIndex = (state.quickStripIndex + 1) % 5;
                     }
                     if (pressed & XINPUT_GAMEPAD_DPAD_LEFT) {
-                        state.quickStripIndex = (state.quickStripIndex + 5) % 6;
+                        state.quickStripIndex = (state.quickStripIndex + 4) % 5;
                     }
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (state.quickStripIndex == 0) {
@@ -890,23 +890,17 @@ int main() {
                             state.storeScreen.statusMessage.clear();
                             state.activeScreen = FenixUI::Screen::Store;
                         } else if (state.quickStripIndex == 1) {
-                            state.emulatorHub.emulators = FenixEmulators::ScanInstalledEmulators();
-                            state.emulatorHub.selectedIndex = 0;
-                            state.emulatorHub.scrollOffset = 0;
-                            state.emulatorHub.statusMessage.clear();
-                            state.activeScreen = FenixUI::Screen::EmulatorHub;
-                        } else if (state.quickStripIndex == 2) {
                             FenixOrbita::Launch();
-                        } else if (state.quickStripIndex == 3) {
+                        } else if (state.quickStripIndex == 2) {
                             state.cloudBrowser.currentPath = "/";
                             RefreshCloudBrowser(state.cloudBrowser, state.settings);
                             state.activeScreen = FenixUI::Screen::CloudBrowser;
-                        } else if (state.quickStripIndex == 4) {
+                        } else if (state.quickStripIndex == 3) {
                             state.fileManager.currentPath.clear();
                             state.fileManager.statusMessage.clear();
                             RefreshFileManager(state.fileManager);
                             state.activeScreen = FenixUI::Screen::FileManager;
-                        } else if (state.quickStripIndex == 5) {
+                        } else if (state.quickStripIndex == 4) {
                             state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
                             state.settingsScreen.selectedIndex = 0;
                             state.settingsScreen.statusMessage.clear();

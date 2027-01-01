@@ -29,7 +29,7 @@ static const char* kStrings[Language::Count][Key::Count] = {
         "Details", "Install", "INSTALLED", "AVAILABLE", "No packages in this category.",
         "All", "Emulators", "Utilities", "Mods", "Translations",
         "No files in this cloud folder.", "Personal Cloud Storage", "Saves to F3NIX Downloads",
-        "Capture saved",
+        "Screenshot saved",
         "Edit Title Name", "Refresh Cover & Backdrop", "Hide Title", "System Settings", "Uninstall Title",
         "Select", "Close"
     },
@@ -57,7 +57,7 @@ static const char* kStrings[Language::Count][Key::Count] = {
         "Detalhes", "Instalar", "INSTALADO", "DISPONIVEL", "Nenhum pacote nesta categoria.",
         "Todos", "Emuladores", "Utilitarios", "Mods", "Traducoes",
         "Nenhum arquivo nesta pasta na nuvem.", "Armazenamento em Nuvem", "Salva em Downloads do F3NIX",
-        "Captura salva",
+        "Screenshot salvo",
         "Editar Nome", "Atualizar Capa e Fundo", "Ocultar Titulo", "Configuracoes", "Desinstalar Jogo",
         "Selecionar", "Fechar"
     },

@@ -66,14 +66,14 @@ static const float FONT_HERO        = 1.92f;
 static const float HEADER_H         = 84.0f;
 static const float FOOTER_BAR_Y     = 666.0f;
 
-// Home Carousel (Uniform tile size, subtle focus scale)
-static const float TILE_IDLE_SIZE   = 108.0f;
-static const float TILE_FOCUS_SIZE  = 122.0f;
+// Home Carousel (Uniform tile size, expressive 1.25x focus scale)
+static const float TILE_IDLE_SIZE   = 100.0f;
+static const float TILE_FOCUS_SIZE  = 126.0f;
 static const float TILE_GAP         = 16.0f;
 
-// Home Apps & Services Strip (Compact secondary bar)
-static const float APP_STRIP_Y      = 582.0f;
-static const float APP_STRIP_H      = 54.0f;
-static const float APP_STRIP_GAP    = 14.0f;
+// Home Apps & Services Strip (Compact pills, focused item expands)
+static const float APP_STRIP_Y      = 588.0f;
+static const float APP_STRIP_H      = 46.0f;
+static const float APP_STRIP_GAP    = 12.0f;
 
 } // namespace FenixTheme

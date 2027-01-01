@@ -1,0 +1,86 @@
+name: Build F3NIX.xex (Xbox 360)
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_ota:
+        description: "Publish F3NIX.xex directly to f3nix.cloud OTA"
+        type: boolean
+        default: false
+      ota_version:
+        description: "OTA version string (e.g. 0.2.0-alpha)"
+        type: string
+        default: "0.2.0-alpha"
+      ota_notes:
+        description: "OTA release notes"
+        type: string
+        default: "Automated Windows XEDK build"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "F3NIX.vcxproj"
+      - "tools/build_xex.ps1"
+      - ".github/workflows/build-xex.yml"
+
+jobs:
+  build-xex:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download & extract private XEDK toolchain from VPS
+        shell: pwsh
+        env:
+          F3NIX_VPS_TOKEN: ${{ secrets.F3NIX_VPS_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:F3NIX_VPS_TOKEN)) {
+            Write-Error "Secret F3NIX_VPS_TOKEN is not configured in GitHub repository settings."
+            exit 1
+          }
+          $zipPath = "C:\xedk-minimal.zip"
+          $xedkDir = "C:\xedk"
+          $headers = @{ Authorization = "Bearer $env:F3NIX_VPS_TOKEN" }
+          Invoke-WebRequest -Uri "https://api.f3nix.cloud/api/download?path=/Private/xedk-minimal.zip" `
+            -Headers $headers -OutFile $zipPath -UseBasicParsing
+          Expand-Archive -Path $zipPath -DestinationPath $xedkDir -Force
+          Remove-Item $zipPath -Force
+
+      - name: Compile, link and package F3NIX.xex
+        shell: pwsh
+        run: |
+          .\tools\build_xex.ps1 -XedkDir "C:\xedk"
+
+      - name: Upload F3NIX.xex artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: F3NIX-xex
+          path: build/F3NIX.xex
+          retention-days: 30
+
+      - name: Publish to f3nix.cloud OTA (optional)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_ota == true
+        shell: pwsh
+        env:
+          F3NIX_VPS_TOKEN: ${{ secrets.F3NIX_VPS_TOKEN }}
+          OTA_VERSION: ${{ inputs.ota_version }}
+          OTA_NOTES: ${{ inputs.ota_notes }}
+        run: |
+          $xexPath = "build\F3NIX.xex"
+          $headers = @{ Authorization = "Bearer $env:F3NIX_VPS_TOKEN" }
+
+          # Compute CRC32 in Python (available on windows-latest)
+          $crc32 = python -c "import zlib; print(f'{zlib.crc32(open(r\"$xexPath\",\"rb\").read()) & 0xFFFFFFFF:08X}')"
+          $updateTxt = "version=$env:OTA_VERSION`ncrc32=$crc32`nnotes=$env:OTA_NOTES`n"
+
+          Invoke-RestMethod -Method Post `
+            -Uri "https://api.f3nix.cloud/api/upload?path=/.f3nix_update/F3NIX.xex" `
+            -Headers $headers -InFile $xexPath -ContentType "application/octet-stream"
+
+          Invoke-RestMethod -Method Post `
+            -Uri "https://api.f3nix.cloud/api/upload?path=/.f3nix_update/update.txt" `
+            -Headers $headers -Body $updateTxt -ContentType "text/plain"
+
+          Write-Host "Published OTA v$env:OTA_VERSION (CRC32: $crc32) to f3nix.cloud"

@@ -1430,9 +1430,7 @@ int main() {
                             if (state.settings.cloudEnabled && !state.settings.cloudHost.empty()) {
                                 CoverScrapeTask* scrapeTask = new CoverScrapeTask();
                                 scrapeTask->cfg = BuildCloudConfig(state.settings);
-                                scrapeTask->state = &state;
-                                scrapeTask->renderer = &renderer;
-                                scrapeTask->forceRefresh = false;
+                                scrapeTask->gamesCopy = state.games;
                                 HANDLE hScrape = CreateThread(NULL, 0, CoverScrapeThreadProc, scrapeTask, 0, NULL);
                                 if (hScrape) CloseHandle(hScrape);
                                 else delete scrapeTask;

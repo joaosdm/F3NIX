@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added (Automated Windows XEDK CI & First `F3NIX.xex` Binary)
+- **Native Windows Build Script (`tools/build_xex.ps1`):**
+  - Compiles all 29 C++ sources (`src/*.cpp`) with XEDK 21256.3 PowerPC `cl.exe`, links `build/F3NIX.exe` via `link.exe`, and packages `build/F3NIX.xex` via `imagexex.exe` with SHA256 output.
+  - Resolves the Wine `LNK1101` (`MSPDBXX.DLL` / `mspdbsrvx.exe` RPC) blocker by running natively on Windows.
+- **GitHub Actions CI/CD Workflow (`.github/workflows/build-xex.yml`):**
+  - Runs on `windows-latest`, fetches the private minimal XEDK toolchain over HTTPS with Bearer token authentication (`F3NIX_VPS_TOKEN`), builds `build/F3NIX.xex`, and uploads it as the `F3NIX-xex` workflow artifact.
+  - Includes optional `workflow_dispatch` OTA publishing (`publish_ota`) directly to `https://api.f3nix.cloud/api/upload` with automatic IEEE 802.3 CRC32 generation for `update.txt`.
+- **First Verified `F3NIX.xex` Build:**
+  - Successfully compiled, linked, and packaged all 29 C++ modules into `build/F3NIX.xex` (`3,186,688` bytes, CRC32 `09C84D75`, SHA256 `CFC9E89B866C6C2217C5B5DEE4CBAD11B759D2E8EA12EF9280C0032EE2A80CC5`) and published to `f3nix.cloud` OTA (`0.2.0-alpha`).
+
 ## [0.2.0-alpha] - 2026-12-28
 
 ### Added (Official Website — `https://f3nix.cloud/`)

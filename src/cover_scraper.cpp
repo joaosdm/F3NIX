@@ -69,7 +69,7 @@ static bool FetchGameMetadata(const FenixCloud::Client& client, FenixScanner::Ga
     return updated;
 }
 
-int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScanner::GameEntry>& games) {
+int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScanner::GameEntry>& games, bool forceRefresh) {
     if (!cfg.enabled || cfg.host.empty()) return 0;
     FenixCloud::Client client(cfg);
     if (!client.Ping()) return 0;
@@ -91,10 +91,10 @@ int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScan
         }
 
         std::string qTitle = UrlEncodeTitle(g.title);
-        std::string suffix = qTitle.empty() ? "" : ("&title=" + qTitle);
+        std::string suffix = qTitle.empty() ? "" : ("?title=" + qTitle);
 
         std::string localCover = coverDir + "\\" + id + ".jpg";
-        if (FileExists(localCover)) {
+        if (!forceRefresh && FileExists(localCover)) {
             if (g.coverPath.empty()) g.coverPath = localCover;
         } else {
             std::string remoteCover = "/Covers/" + id + ".jpg" + suffix;
@@ -105,7 +105,7 @@ int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScan
         }
 
         std::string localBg = bgDir + "\\" + id + ".jpg";
-        if (FileExists(localBg)) {
+        if (!forceRefresh && FileExists(localBg)) {
             g.bgPath = localBg;
         } else {
             std::string remoteBg = "/Backdrops/" + id + ".jpg" + suffix;

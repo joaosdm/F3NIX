@@ -264,7 +264,7 @@ static DWORD WINAPI SettingsAsyncThreadProc(LPVOID param) {
 
             std::vector<FenixScanner::GameEntry> one;
             one.push_back(gamesCopy[i]);
-            int n = FenixCoverScraper::FetchMissingCovers(task->cfg, one);
+            int n = FenixCoverScraper::FetchMissingCovers(task->cfg, one, true);
             if (n > 0) {
                 gamesCopy[i] = one[0];
                 downloaded += n;
@@ -557,6 +557,8 @@ int main() {
         } else if (state.screenshotFlashFrames > 0) {
             state.screenshotFlashFrames--;
         }
+        if (state.playBtnPressFrames > 0) state.playBtnPressFrames--;
+        if (state.optBtnPressFrames > 0)  state.optBtnPressFrames--;
         if (frameCount % 60 == 0) {
             state.temps = FenixSMC::ReadTemperatures();
         }
@@ -827,6 +829,7 @@ int main() {
                 } else if (st.taskDone) {
                     if (pressed & (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B)) {
                         RefreshFiltered(state);
+                        renderer.InvalidateArtCache();
                         st.taskDone = false;
                     }
                 } else if (pressed & XINPUT_GAMEPAD_B) {
@@ -1163,6 +1166,7 @@ int main() {
                         RefreshFiltered(state);
                     }
                     if (pressed & XINPUT_GAMEPAD_X) {
+                        state.optBtnPressFrames = 8;
                         state.quickMenuOpen = true;
                         state.quickMenuCursor = 0;
                     }
@@ -1175,6 +1179,7 @@ int main() {
                     }
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (!state.filteredIndices.empty()) {
+                            state.playBtnPressFrames = 8;
                             int idx = state.filteredIndices[state.selectedIndex];
                             const FenixScanner::GameEntry& g = state.games[idx];
                             state.playtime.RecordLaunch(g.titleId.empty() ? g.title : g.titleId);

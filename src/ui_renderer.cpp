@@ -1394,6 +1394,16 @@ bool Renderer::Init() {
 #endif
 }
 
+void Renderer::InvalidateArtCache() {
+#ifdef _XBOX
+    g_textures.Clear();
+    g_knownPresentFiles.clear();
+    g_missingFileNextCheck.clear();
+    g_activeBackdropTex = NULL;
+    g_lastSelectedIdx = -1;
+#endif
+}
+
 void Renderer::Shutdown() {
 #ifdef _XBOX
     g_fonts.Shutdown();
@@ -1593,11 +1603,13 @@ void Renderer::RenderFrame(const AppState& state) {
         std::string playStr = state.playtime.FormatPlaytime(playKey);
         bool hasPlaytime = !playStr.empty() && playStr.find("0m") == std::string::npos && playStr.find("Never") == std::string::npos;
 
-        g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f,
-                         !gamesTab ? "EMULADOR INSTALADO"
-                                   : (hasPlaytime ? FenixI18n::Tr(FenixI18n::Key::HomeContinuePlaying)
-                                                  : FenixI18n::Tr(FenixI18n::Key::HomeReadyToPlay)),
-                         FenixTheme::COLOR_FOCUS, 0.78f);
+        if (!gamesTab) {
+            g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f, "EMULADOR INSTALADO", FenixTheme::COLOR_FOCUS, 0.78f);
+        } else if (hasPlaytime) {
+            g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f,
+                             FenixI18n::Tr(FenixI18n::Key::HomeContinuePlaying),
+                             FenixTheme::COLOR_FOCUS, 0.78f);
+        }
 
         g_fonts.DrawText(FenixTheme::MARGIN_X + 2.0f, heroY + 2.0f, TruncateText(active.title, 34), 0xBB000000, FenixTheme::FONT_HERO);
         g_fonts.DrawText(FenixTheme::MARGIN_X, heroY, TruncateText(active.title, 34), FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_HERO);
@@ -1611,12 +1623,29 @@ void Renderer::RenderFrame(const AppState& state) {
             g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 56.0f, playStr, FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
         }
 
-        const float ctaY = heroY + 98.0f;
-        bool playFocused = !state.focusQuickStrip;
-        DrawActionPill(FenixTheme::MARGIN_X, ctaY, 186.0f, 46.0f,
-                       FenixFont::XboxButton::A, FenixI18n::Tr(FenixI18n::Key::BtnPlay), true, playFocused);
-        DrawActionPill(FenixTheme::MARGIN_X + 202.0f, ctaY, 174.0f, 46.0f,
-                       FenixFont::XboxButton::X, FenixI18n::Tr(FenixI18n::Key::BtnOptions), false, false);
+        // Compact, non-selectable controller prompt hints (highlight ONLY when pressed!)
+        const float ctaY = heroY + 96.0f;
+        bool playPressed = (state.playBtnPressFrames > 0);
+        bool optPressed  = (state.optBtnPressFrames > 0);
+
+        DrawRoundedRect(FenixTheme::MARGIN_X, ctaY, 134.0f, 34.0f, 17.0f,
+                        playPressed ? FenixTheme::COLOR_ACCENT_FENIX : 0xB812161F);
+        DrawRoundedRing(FenixTheme::MARGIN_X, ctaY, 134.0f, 34.0f, 17.0f, 1.0f,
+                        playPressed ? FenixTheme::COLOR_ACCENT_FENIX : FenixTheme::COLOR_BORDER_SUBTLE);
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(FenixTheme::MARGIN_X + 18.0f, ctaY + 17.0f, 10.0f, FenixFont::XboxButton::A);
+        g_fonts.DrawText(FenixTheme::MARGIN_X + 36.0f, ctaY + 7.0f,
+                         FenixI18n::Tr(FenixI18n::Key::BtnPlay), FenixTheme::COLOR_TEXT_PRIMARY, 0.84f);
+
+        float optX = FenixTheme::MARGIN_X + 148.0f;
+        DrawRoundedRect(optX, ctaY, 136.0f, 34.0f, 17.0f,
+                        optPressed ? FenixTheme::COLOR_ACCENT_FENIX : 0xB812161F);
+        DrawRoundedRing(optX, ctaY, 136.0f, 34.0f, 17.0f, 1.0f,
+                        optPressed ? FenixTheme::COLOR_ACCENT_FENIX : FenixTheme::COLOR_BORDER_SUBTLE);
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(optX + 18.0f, ctaY + 17.0f, 10.0f, FenixFont::XboxButton::X);
+        g_fonts.DrawText(optX + 36.0f, ctaY + 7.0f,
+                         FenixI18n::Tr(FenixI18n::Key::BtnOptions), FenixTheme::COLOR_TEXT_SECONDARY, 0.84f);
     } else {
         g_fonts.DrawText(FenixTheme::MARGIN_X, heroY, FenixI18n::Tr(FenixI18n::Key::HomeEmptyTitle),
                          FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE);
@@ -1674,11 +1703,11 @@ void Renderer::RenderFrame(const AppState& state) {
         FenixI18n::Tr(FenixI18n::Key::BtnSettings)
     };
     static const char* kQuickCards[5] = {
-        "game:\\Assets\\cards\\card_store.jpg",
-        "game:\\Assets\\cards\\card_orbita.jpg",
-        "game:\\Assets\\cards\\card_cloud.jpg",
-        "game:\\Assets\\cards\\card_files.jpg",
-        "game:\\Assets\\cards\\card_settings.jpg"
+        "game:\\Assets\\icons\\app_store.png",
+        "game:\\Assets\\icons\\app_orbita.png",
+        "game:\\Assets\\icons\\app_cloud.png",
+        "game:\\Assets\\icons\\app_files.png",
+        "game:\\Assets\\icons\\app_settings.png"
     };
     const float stripBaseY = FenixTheme::APP_STRIP_Y;
     float pillX = FenixTheme::MARGIN_X;

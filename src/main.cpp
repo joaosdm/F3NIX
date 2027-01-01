@@ -725,7 +725,7 @@ int main() {
                         // Edit game name via native Xbox 360 Virtual Keyboard
                         int idx = state.filteredIndices[state.selectedIndex];
                         std::string newName;
-                        if (ShowXboxTextInput("Editar Nome do Jogo", "Digite o nome correto do jogo:", state.games[idx].title, newName) && !newName.empty()) {
+                        if (PromptVirtualKeyboard(L"Editar Nome do Jogo", L"Digite o nome correto do jogo:", state.games[idx].title, newName) && !newName.empty()) {
                             state.games[idx].title = newName;
                             FenixCache::SaveLibrary(state.games);
                         }

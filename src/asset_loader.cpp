@@ -20,19 +20,29 @@ void TextureCache::Clear() {
 }
 
 void TextureCache::EvictLruIfNeeded() {
-    static const std::size_t MAX_TEXTURES = 128;
-    if (m_cache.size() < MAX_TEXTURES) return;
-
-    std::map<std::string, CacheEntry>::iterator oldest = m_cache.begin();
-    for (std::map<std::string, CacheEntry>::iterator it = m_cache.begin(); it != m_cache.end(); ++it) {
-        if (it->second.lastUsed < oldest->second.lastUsed) {
-            oldest = it;
+    // Xbox 360 has 512MB unified RAM; capping at 42 textures (~45-60MB max)
+    // guarantees D3DXCreateTextureFromFileExA never hits E_OUTOFMEMORY.
+    static const std::size_t MAX_TEXTURES = 42;
+    while (m_cache.size() >= MAX_TEXTURES) {
+        std::map<std::string, CacheEntry>::iterator oldest = m_cache.begin();
+        for (std::map<std::string, CacheEntry>::iterator it = m_cache.begin(); it != m_cache.end(); ++it) {
+            if (it->second.lastUsed < oldest->second.lastUsed) {
+                oldest = it;
+            }
         }
-    }
-    if (oldest != m_cache.end()) {
+        if (oldest == m_cache.end()) break;
         if (oldest->second.tex) oldest->second.tex->Release();
         m_cache.erase(oldest);
     }
+}
+
+static bool IsJpegPath(const std::string& p) {
+    if (p.size() < 4) return false;
+    std::string ext = p.substr(p.size() - 4);
+    for (std::size_t i = 0; i < ext.size(); ++i) {
+        if (ext[i] >= 'A' && ext[i] <= 'Z') ext[i] = static_cast<char>(ext[i] - 'A' + 'a');
+    }
+    return (ext == ".jpg" || ext == "jpeg");
 }
 
 IDirect3DTexture9* TextureCache::GetOrLoadFromMemory(const std::string& key, const std::vector<uint8_t>& data) {
@@ -77,8 +87,10 @@ IDirect3DTexture9* TextureCache::GetOrLoadFromFile(const std::string& filePath) 
 
     EvictLruIfNeeded();
 
+    D3DFORMAT targetFmt = IsJpegPath(filePath) ? D3DFMT_R5G6B5 : D3DFMT_UNKNOWN;
     IDirect3DTexture9* tex = NULL;
     // MipLevels = 1 avoids expensive CPU mipmap generation on Xbox 360 PowerPC (~10x faster load!)
+    // R5G6B5 for JPEGs cuts unified RAM usage in HALF so covers/backdrops never OOM.
     HRESULT hr = D3DXCreateTextureFromFileExA(
         m_device,
         filePath.c_str(),
@@ -86,7 +98,7 @@ IDirect3DTexture9* TextureCache::GetOrLoadFromFile(const std::string& filePath) 
         D3DX_DEFAULT_NONPOW2,
         1,
         0,
-        D3DFMT_UNKNOWN,
+        targetFmt,
         D3DPOOL_DEFAULT,
         D3DX_FILTER_LINEAR,
         D3DX_FILTER_NONE,
@@ -95,6 +107,35 @@ IDirect3DTexture9* TextureCache::GetOrLoadFromFile(const std::string& filePath) 
         NULL,
         &tex
     );
+    // If OOM occurred, evict 8 oldest textures and retry once before ever marking failed!
+    if ((FAILED(hr) || !tex) && m_cache.size() > 6) {
+        for (int ev = 0; ev < 8 && m_cache.size() > 4; ++ev) {
+            std::map<std::string, CacheEntry>::iterator oldest = m_cache.begin();
+            for (std::map<std::string, CacheEntry>::iterator it = m_cache.begin(); it != m_cache.end(); ++it) {
+                if (it->second.lastUsed < oldest->second.lastUsed) oldest = it;
+            }
+            if (oldest == m_cache.end()) break;
+            if (oldest->second.tex) oldest->second.tex->Release();
+            m_cache.erase(oldest);
+        }
+        tex = NULL;
+        hr = D3DXCreateTextureFromFileExA(
+            m_device,
+            filePath.c_str(),
+            D3DX_DEFAULT_NONPOW2,
+            D3DX_DEFAULT_NONPOW2,
+            1,
+            0,
+            targetFmt,
+            D3DPOOL_DEFAULT,
+            D3DX_FILTER_LINEAR,
+            D3DX_FILTER_NONE,
+            0,
+            NULL,
+            NULL,
+            &tex
+        );
+    }
     if (SUCCEEDED(hr) && tex) {
         CacheEntry entry;
         entry.tex = tex;

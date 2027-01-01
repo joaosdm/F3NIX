@@ -236,6 +236,28 @@ struct FenixTVPlayerTask {
 };
 
 #ifdef _XBOX
+struct TvStreamCtx {
+    FenixUI::FenixTVState* tv;
+    std::string channelId;
+    int qualityIndex;
+};
+
+static bool TvStreamShouldContinue(void* userData) {
+    TvStreamCtx* ctx = static_cast<TvStreamCtx*>(userData);
+    if (!ctx || !ctx->tv) return false;
+    return ctx->tv->playerOpen &&
+           !ctx->tv->playerPaused &&
+           ctx->tv->playingChannelId == ctx->channelId &&
+           ctx->tv->qualityIndex == ctx->qualityIndex;
+}
+
+static void TvStreamOnFrame(const uint8_t* data, std::size_t size, void* userData) {
+    TvStreamCtx* ctx = static_cast<TvStreamCtx*>(userData);
+    if (!ctx || !ctx->tv || ctx->tv->playerPaused) return;
+    FenixUI::Renderer::PushTvFrameBytes(data, size);
+    ctx->tv->frameSeq++;
+}
+
 static DWORD WINAPI FenixTVPlayerThreadProc(LPVOID param) {
     FenixTVPlayerTask* task = static_cast<FenixTVPlayerTask*>(param);
     if (!task || !task->tv) {
@@ -244,28 +266,25 @@ static DWORD WINAPI FenixTVPlayerThreadProc(LPVOID param) {
     }
     FenixUI::FenixTVState* tv = task->tv;
     FenixCloud::Client client(task->cfg);
-    // Stream live JPEG frames from VPS /api/tv/frame into double-buffered Cache/tv_frame.jpg
-    FenixFileManager::CreateFolder("game:\\Cache");
     static const char* const kQuals[3] = { "360p", "480p", "720p" };
 
     while (tv->playerOpen) {
         if (tv->playerPaused || tv->playingChannelId.empty()) {
-            Sleep(120);
+            Sleep(80);
             continue;
         }
-        const char* q = kQuals[tv->qualityIndex % 3];
-        std::string url = "/api/tv/frame?id=" + tv->playingChannelId + "&q=" + q;
-        if (client.DownloadFile(url, "game:\\Cache\\tv_frame.tmp", NULL)) {
-            DeleteFileA("game:\\Cache\\tv_frame.jpg");
-            MoveFileA("game:\\Cache\\tv_frame.tmp", "game:\\Cache\\tv_frame.jpg");
-            tv->frameSeq++;
-        } else {
-            Sleep(250);
+        TvStreamCtx ctx;
+        ctx.tv = tv;
+        ctx.channelId = tv->playingChannelId;
+        ctx.qualityIndex = tv->qualityIndex;
+        const char* q = kQuals[ctx.qualityIndex % 3];
+        std::string url = "/api/tv/mjpeg?id=" + ctx.channelId + "&q=" + q;
+        if (!client.StreamLengthPrefixedFrames(url, TvStreamShouldContinue, TvStreamOnFrame, &ctx)) {
+            Sleep(400);
         }
-        int delayMs = (tv->speedIndex == 2) ? 60 : ((tv->speedIndex == 1) ? 90 : 120);
-        Sleep(delayMs);
     }
 
+    FenixUI::Renderer::ClearTvFrameBytes();
     tv->playerThreadRunning = false;
     delete task;
     return 0;

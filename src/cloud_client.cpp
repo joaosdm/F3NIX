@@ -90,10 +90,18 @@ static bool UdpDnsQuery(const std::string& host, const char* dnsServerIp, in_add
     return false;
 }
 
+static std::string g_cachedDnsHost;
+static in_addr g_cachedDnsAddr;
+static bool g_hasCachedDns = false;
+
 static bool ResolveBridgeAddr(const std::string& host, in_addr& outAddr) {
     unsigned long ip = inet_addr(host.c_str());
     if (ip != INADDR_NONE) {
         outAddr.s_addr = ip;
+        return true;
+    }
+    if (g_hasCachedDns && g_cachedDnsHost == host) {
+        outAddr = g_cachedDnsAddr;
         return true;
     }
 
@@ -115,12 +123,21 @@ static bool ResolveBridgeAddr(const std::string& host, in_addr& outAddr) {
             outAddr = pDns->aina[0];
         }
         XNetDnsRelease(pDns);
-        if (ok) return true;
+        if (ok) {
+            g_cachedDnsHost = host;
+            g_cachedDnsAddr = outAddr;
+            g_hasCachedDns = true;
+            return true;
+        }
     }
 
     // Fallback: direct UDP DNS query (bypasses liveblock / XNetDnsLookup failures)
-    if (UdpDnsQuery(host, "1.1.1.1", outAddr)) return true;
-    if (UdpDnsQuery(host, "8.8.8.8", outAddr)) return true;
+    if (UdpDnsQuery(host, "1.1.1.1", outAddr) || UdpDnsQuery(host, "8.8.8.8", outAddr)) {
+        g_cachedDnsHost = host;
+        g_cachedDnsAddr = outAddr;
+        g_hasCachedDns = true;
+        return true;
+    }
     return false;
 }
 
@@ -365,6 +382,79 @@ bool Client::UploadFile(const std::string& localPath, const std::string& remoteP
     return ok;
 #else
     (void)localPath; (void)remotePath;
+    return false;
+#endif
+}
+
+#ifdef _XBOX
+static bool RecvExact(SOCKET s, std::vector<char>& leftover, std::size_t& leftoverOff, uint8_t* dst, std::size_t need) {
+    std::size_t got = 0;
+    if (leftoverOff < leftover.size()) {
+        std::size_t avail = leftover.size() - leftoverOff;
+        std::size_t take = (avail < need) ? avail : need;
+        std::memcpy(dst, &leftover[leftoverOff], take);
+        leftoverOff += take;
+        got += take;
+        if (leftoverOff >= leftover.size()) {
+            leftover.clear();
+            leftoverOff = 0;
+        }
+    }
+    while (got < need) {
+        int n = recv(s, reinterpret_cast<char*>(dst + got), static_cast<int>(need - got), 0);
+        if (n <= 0) return false;
+        got += static_cast<std::size_t>(n);
+    }
+    return true;
+}
+#endif
+
+bool Client::StreamLengthPrefixedFrames(const std::string& endpoint,
+                                        MjpegContinueFn shouldContinue,
+                                        MjpegFrameFn onFrame,
+                                        void* userData) const {
+#ifdef _XBOX
+    SOCKET s = ConnectToBridge(m_cfg);
+    if (s == INVALID_SOCKET) return false;
+
+    DWORD rcvTimeout = 10000;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&rcvTimeout), sizeof(rcvTimeout));
+
+    std::string req = "GET " + endpoint + " HTTP/1.1\r\nHost: " + m_cfg.host + "\r\n" +
+                      BuildAuthHeader(m_cfg) + "Connection: close\r\n\r\n";
+    if (send(s, req.c_str(), static_cast<int>(req.size()), 0) <= 0) {
+        closesocket(s);
+        return false;
+    }
+
+    std::string headers;
+    std::vector<char> leftover;
+    if (!ReadHttpHeaders(s, headers, leftover)) {
+        closesocket(s);
+        return false;
+    }
+
+    std::size_t leftoverOff = 0;
+    std::vector<uint8_t> frameBuf;
+    frameBuf.reserve(65536);
+
+    while (!shouldContinue || shouldContinue(userData)) {
+        uint8_t hdr[4];
+        if (!RecvExact(s, leftover, leftoverOff, hdr, 4)) break;
+        uint32_t frameLen = (static_cast<uint32_t>(hdr[0]) << 24) |
+                            (static_cast<uint32_t>(hdr[1]) << 16) |
+                            (static_cast<uint32_t>(hdr[2]) << 8)  |
+                             static_cast<uint32_t>(hdr[3]);
+        if (frameLen < 512 || frameLen > 524288) break;
+        frameBuf.resize(frameLen);
+        if (!RecvExact(s, leftover, leftoverOff, &frameBuf[0], frameLen)) break;
+        if (onFrame) onFrame(&frameBuf[0], frameLen, userData);
+    }
+
+    closesocket(s);
+    return true;
+#else
+    (void)endpoint; (void)shouldContinue; (void)onFrame; (void)userData;
     return false;
 #endif
 }

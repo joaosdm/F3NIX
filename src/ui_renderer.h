@@ -262,6 +262,8 @@ public:
     void Shutdown();
     void InvalidateArtCache();
     void RenderFrame(const AppState& state);
+    static void PushTvFrameBytes(const uint8_t* data, std::size_t size);
+    static void ClearTvFrameBytes();
 };
 
 } // namespace FenixUI

@@ -1749,25 +1749,63 @@ static void RenderStoreScreen(const AppState& state) {
 }
 static IDirect3DTexture9* g_tvFrameTex = NULL;
 static uint32_t g_tvLastLoadedSeq = 0;
+static CRITICAL_SECTION g_tvFrameCs;
+static bool g_tvFrameCsInit = false;
+static std::vector<uint8_t> g_tvPendingJpeg;
+static uint32_t g_tvPendingSeq = 0;
+
+void Renderer::PushTvFrameBytes(const uint8_t* data, std::size_t size) {
+    if (!data || size < 512 || !g_tvFrameCsInit) return;
+    EnterCriticalSection(&g_tvFrameCs);
+    g_tvPendingJpeg.assign(data, data + size);
+    g_tvPendingSeq++;
+    LeaveCriticalSection(&g_tvFrameCs);
+}
+
+void Renderer::ClearTvFrameBytes() {
+    if (!g_tvFrameCsInit) return;
+    EnterCriticalSection(&g_tvFrameCs);
+    g_tvPendingJpeg.clear();
+    g_tvPendingSeq = 0;
+    LeaveCriticalSection(&g_tvFrameCs);
+}
 
 static void RenderFenixTVScreen(const AppState& state) {
     const FenixTVState& tv = state.fenixTV;
     const float px = FenixTheme::MARGIN_X;
     const float pw = FenixTheme::SCREEN_W - px * 2.0f;
 
-    // ---- Native Fullscreen In-App Video Player ----
+    // Free TV texture RAM immediately when player is closed
+    if (!tv.playerOpen && g_tvFrameTex) {
+        g_tvFrameTex->Release();
+        g_tvFrameTex = NULL;
+        g_tvLastLoadedSeq = 0;
+    }
+
+    // ---- Native Fullscreen In-App Video Player (Zero-Disk RAM MJPEG) ----
     if (tv.playerOpen) {
         DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xFF000000);
-        if (tv.frameSeq != g_tvLastLoadedSeq && tv.frameSeq > 0) {
-            IDirect3DTexture9* fresh = NULL;
-            if (SUCCEEDED(D3DXCreateTextureFromFileExA(
-                    g_device, "game:\\Cache\\tv_frame.jpg",
-                    D3DX_DEFAULT_NONPOW2, D3DX_DEFAULT_NONPOW2, 1, 0,
-                    D3DFMT_A8R8G8B8, D3DPOOL_MANAGED,
-                    D3DX_FILTER_LINEAR, D3DX_FILTER_NONE, 0, NULL, NULL, &fresh)) && fresh) {
-                if (g_tvFrameTex) g_tvFrameTex->Release();
-                g_tvFrameTex = fresh;
-                g_tvLastLoadedSeq = tv.frameSeq;
+        if (g_tvFrameCsInit && g_tvPendingSeq != g_tvLastLoadedSeq && g_tvPendingSeq > 0) {
+            std::vector<uint8_t> localJpeg;
+            uint32_t seqSnap = 0;
+            EnterCriticalSection(&g_tvFrameCs);
+            if (!g_tvPendingJpeg.empty()) {
+                localJpeg.swap(g_tvPendingJpeg);
+                seqSnap = g_tvPendingSeq;
+            }
+            LeaveCriticalSection(&g_tvFrameCs);
+
+            if (!localJpeg.empty()) {
+                IDirect3DTexture9* fresh = NULL;
+                if (SUCCEEDED(D3DXCreateTextureFromFileInMemoryEx(
+                        g_device, &localJpeg[0], static_cast<UINT>(localJpeg.size()),
+                        D3DX_DEFAULT_NONPOW2, D3DX_DEFAULT_NONPOW2, 1, 0,
+                        D3DFMT_R5G6B5, D3DPOOL_DEFAULT,
+                        D3DX_FILTER_LINEAR, D3DX_FILTER_NONE, 0, NULL, NULL, &fresh)) && fresh) {
+                    if (g_tvFrameTex) g_tvFrameTex->Release();
+                    g_tvFrameTex = fresh;
+                    g_tvLastLoadedSeq = seqSnap;
+                }
             }
         }
 
@@ -1943,6 +1981,10 @@ bool Renderer::Init() {
     g_device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 
     if (!InitShaders()) return false;
+    if (!g_tvFrameCsInit) {
+        InitializeCriticalSection(&g_tvFrameCs);
+        g_tvFrameCsInit = true;
+    }
     g_textures.Init(g_device);
     g_fonts.Init(
         g_device,
@@ -1968,6 +2010,11 @@ void Renderer::InvalidateArtCache() {
 
 void Renderer::Shutdown() {
 #ifdef _XBOX
+    if (g_tvFrameTex) { g_tvFrameTex->Release(); g_tvFrameTex = NULL; }
+    if (g_tvFrameCsInit) {
+        DeleteCriticalSection(&g_tvFrameCs);
+        g_tvFrameCsInit = false;
+    }
     g_fonts.Shutdown();
     g_textures.Clear();
     if (g_vdeclColor)     { g_vdeclColor->Release();     g_vdeclColor = NULL; }
@@ -2125,17 +2172,17 @@ void Renderer::RenderFrame(const AppState& state) {
         std::string artId = ResolveArtId(active);
         std::string bdPath = !artId.empty() ? ("game:\\Assets\\Backdrops\\" + artId + ".jpg") : "";
         bool bdAlreadyInRam = !bdPath.empty() && (g_knownPresentFiles.find(bdPath) != g_knownPresentFiles.end());
-        if (bdAlreadyInRam || (nowTick - g_selectionChangedTick) >= 320) {
-            bool bgIsWrap = false;
-            IDirect3DTexture9* resolvedBg = ResolveGameArtwork(active, true, &bgIsWrap);
-            if (!resolvedBg && emusTab) {
-                // Emulators fallback: if an emulator artwork exists, use it subtly on the right
+        IDirect3DTexture9* activeBgTex = NULL;
+        bool activeBgIsWrap = false;
+        if (bdAlreadyInRam || (nowTick - g_selectionChangedTick) >= 240) {
+            activeBgTex = ResolveGameArtwork(active, true, &activeBgIsWrap);
+            if (!activeBgTex && emusTab) {
                 std::string emuArt = ResolveEmulatorArtPath(active.title);
-                if (!emuArt.empty()) resolvedBg = TryLoadCachedFile(emuArt);
+                if (!emuArt.empty()) activeBgTex = TryLoadCachedFile(emuArt);
             }
-            g_activeBackdropTex = resolvedBg;
-            g_activeBackdropIsWrap = bgIsWrap;
         }
+        g_activeBackdropTex = activeBgTex;
+        g_activeBackdropIsWrap = activeBgIsWrap;
         if (g_activeBackdropTex) {
             if (g_activeBackdropIsWrap) {
                 DrawTexturedRectUV(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, g_activeBackdropTex, 0.55f, 0.16f, 0.98f, 0.88f);

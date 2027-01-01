@@ -470,16 +470,15 @@ def spawn_ffmpeg_mpegts(stream_url: str) -> subprocess.Popen:
     )
 
 
-# ---- Ultra-fast Live JPEG Frame Engine for Native Xbox 360 In-App Player ----
+# ---- Ultra-fast In-Memory Live MJPEG Engine for Native Xbox 360 In-App Player ----
 
 _FRAME_LOCK = threading.Lock()
 _FRAME_WORKERS: dict[str, dict] = {}
-_FRAME_ROOT = Path("/tmp/f3nix_tv_frames")
 
 QUALITY_SCALE = {
-    "360p": "640:360",
-    "480p": "854:480",
-    "720p": "1280:720",
+    "360p": ("640:360", "15", "8"),
+    "480p": ("854:480", "14", "8"),
+    "720p": ("1280:720", "12", "9"),
 }
 
 
@@ -487,7 +486,8 @@ def _reap_idle_workers() -> None:
     now = time.time()
     for key in list(_FRAME_WORKERS.keys()):
         w = _FRAME_WORKERS[key]
-        if now - w["last_access"] > 20.0:
+        if now - w["last_access"] > 25.0:
+            w["stop"] = True
             proc = w.get("proc")
             if proc:
                 try:
@@ -501,55 +501,132 @@ def _reap_idle_workers() -> None:
             _FRAME_WORKERS.pop(key, None)
 
 
-def get_live_jpeg_frame(channel_id: str, quality: str = "480p") -> bytes | None:
+def _mjpeg_reader_loop(w: dict) -> None:
+    proc = w["proc"]
+    stdout = proc.stdout
+    buf = bytearray()
+    try:
+        while not w["stop"]:
+            chunk = stdout.read(16384)
+            if not chunk:
+                break
+            buf.extend(chunk)
+            # Extract all complete JPEG frames (\xff\xd8 ... \xff\xd9)
+            while True:
+                soi = buf.find(b"\xff\xd8")
+                if soi == -1:
+                    if len(buf) > 2:
+                        del buf[:-2]
+                    break
+                if soi > 0:
+                    del buf[:soi]
+                eoi = buf.find(b"\xff\xd9", 2)
+                if eoi == -1:
+                    if len(buf) > 524288:
+                        buf.clear()
+                    break
+                frame = bytes(buf[:eoi + 2])
+                del buf[:eoi + 2]
+                if len(frame) > 512:
+                    with w["cond"]:
+                        w["latest"] = frame
+                        w["seq"] += 1
+                        w["cond"].notify_all()
+    except Exception:
+        pass
+    finally:
+        w["alive"] = False
+        with w["cond"]:
+            w["cond"].notify_all()
+
+
+def _ensure_mjpeg_worker(channel_id: str, quality: str = "480p") -> dict | None:
     ch = get_channel(channel_id)
     if not ch:
         return None
     q = quality if quality in QUALITY_SCALE else "480p"
-    scale = QUALITY_SCALE[q]
+    scale, fps, qv = QUALITY_SCALE[q]
     key = f"{ch['id']}_{q}"
-    _FRAME_ROOT.mkdir(parents=True, exist_ok=True)
-    frame_path = _FRAME_ROOT / f"{key}.jpg"
 
     with _FRAME_LOCK:
         _reap_idle_workers()
         w = _FRAME_WORKERS.get(key)
-        if w and w["proc"].poll() is None:
+        if w and w.get("alive") and w["proc"].poll() is None:
             w["last_access"] = time.time()
-        else:
-            ffmpeg = shutil.which("ffmpeg")
-            if not ffmpeg:
-                return None
-            stream_url = resolve_stream_url(ch)
-            proc = subprocess.Popen(
-                [
-                    ffmpeg,
-                    "-loglevel", "error",
-                    "-reconnect", "1",
-                    "-reconnect_streamed", "1",
-                    "-reconnect_delay_max", "3",
-                    "-i", stream_url,
-                    "-vf", f"fps=8,scale={scale}",
-                    "-q:v", "6",
-                    "-update", "1",
-                    "-y",
-                    str(frame_path),
-                ],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            _FRAME_WORKERS[key] = {"proc": proc, "path": frame_path, "last_access": time.time()}
+            return w
 
-    # Wait briefly on cold start for first frame (up to 9s)
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            return None
+        stream_url = resolve_stream_url(ch)
+        proc = subprocess.Popen(
+            [
+                ffmpeg,
+                "-loglevel", "error",
+                "-reconnect", "1",
+                "-reconnect_streamed", "1",
+                "-reconnect_delay_max", "2",
+                "-fflags", "nobuffer",
+                "-flags", "low_delay",
+                "-i", stream_url,
+                "-vf", f"fps={fps},scale={scale}",
+                "-q:v", qv,
+                "-f", "image2pipe",
+                "-vcodec", "mjpeg",
+                "pipe:1",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            bufsize=0,
+        )
+        w = {
+            "proc": proc,
+            "latest": None,
+            "seq": 0,
+            "cond": threading.Condition(),
+            "last_access": time.time(),
+            "stop": False,
+            "alive": True,
+        }
+        t = threading.Thread(target=_mjpeg_reader_loop, args=(w,), daemon=True)
+        t.start()
+        _FRAME_WORKERS[key] = w
+        return w
+
+
+def get_live_jpeg_frame(channel_id: str, quality: str = "480p") -> bytes | None:
+    w = _ensure_mjpeg_worker(channel_id, quality)
+    if not w:
+        return None
     deadline = time.time() + 9.0
-    while time.time() < deadline:
-        if frame_path.is_file():
-            try:
-                data = frame_path.read_bytes()
-                if len(data) > 1024 and data[:2] == b"\xff\xd8" and data[-2:] == b"\xff\xd9":
-                    return data
-            except OSError:
-                pass
-        time.sleep(0.12)
-    return None
+    with w["cond"]:
+        while w["latest"] is None and w["alive"]:
+            rem = deadline - time.time()
+            if rem <= 0:
+                break
+            w["cond"].wait(timeout=min(rem, 0.5))
+        w["last_access"] = time.time()
+        return w["latest"]
+
+
+def iter_mjpeg_frames(channel_id: str, quality: str = "480p"):
+    """Yields consecutive live JPEG frames (bytes) as soon as ffmpeg produces them."""
+    w = _ensure_mjpeg_worker(channel_id, quality)
+    if not w:
+        return
+    last_seq = 0
+    while w["alive"] and not w["stop"]:
+        with w["cond"]:
+            if w["seq"] == last_seq:
+                w["cond"].wait(timeout=3.0)
+            w["last_access"] = time.time()
+            if w["seq"] != last_seq and w["latest"] is not None:
+                last_seq = w["seq"]
+                frame = w["latest"]
+            else:
+                frame = None
+        if frame is not None:
+            yield frame
+        elif not w["alive"]:
+            break
 

@@ -14,6 +14,7 @@ import os
 import platform
 import shutil
 import sys
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -84,7 +85,18 @@ def build_fenix_ini(ftp_user: str, ftp_pass: str, fan_speed: int) -> str:
     )
 
 
-def install_to_target(target: Path, boot_mode: str, ftp_user: str, ftp_pass: str, fan_speed: int, dry_run: bool, orbita_zip: Path | None = None) -> None:
+def install_to_target(
+    target: Path,
+    boot_mode: str,
+    ftp_user: str,
+    ftp_pass: str,
+    fan_speed: int,
+    dry_run: bool,
+    orbita_zip: Path | None = None,
+    abadavatar_zip: Path | None = None,
+    xeunshackle_zip: Path | None = None,
+    download_xex_url: str = "http://api.f3nix.cloud/api/update/download",
+) -> None:
     dirs = [
         target / "F3NIX" / "Assets",
         target / "F3NIX" / "Cache",
@@ -125,15 +137,53 @@ def install_to_target(target: Path, boot_mode: str, ftp_user: str, ftp_pass: str
         if not dry_run:
             shutil.copytree(assets_src, dst_assets, dirs_exist_ok=True, copy_function=shutil.copy)
 
-    # Copy compiled F3NIX.xex if present
+    # Copy compiled F3NIX.xex if present, or download latest from f3nix.cloud OTA
     built_xex = Path(__file__).resolve().parent.parent / "build" / "F3NIX.xex"
+    dst_xex = target / "F3NIX" / "F3NIX.xex"
     if built_xex.exists():
-        dst_xex = target / "F3NIX" / "F3NIX.xex"
         print(f"  [COPY] {built_xex} -> {dst_xex}")
         if not dry_run:
             shutil.copy2(built_xex, dst_xex)
+    elif download_xex_url:
+        print(f"  [GET ] {download_xex_url} -> {dst_xex}")
+        if not dry_run:
+            try:
+                urllib.request.urlretrieve(download_xex_url, dst_xex)
+            except Exception as exc:
+                print(f"  [WARN] Could not download F3NIX.xex automatically ({exc}). Place F3NIX.xex in {dst_xex} manually.")
     else:
         print("  [INFO] build/F3NIX.xex not found yet — structure & configs created cleanly.")
+
+    # Optional: Retail Xbox 360 All-in-One Exploit (ABadAvatar + XeUnshackle)
+    if abadavatar_zip:
+        if not abadavatar_zip.exists():
+            print(f"  [WARN] ABadAvatar zip not found: {abadavatar_zip}")
+        else:
+            print(f"  [EXPL] Extracting ABadAvatar exploit -> {target}")
+            if not dry_run:
+                with zipfile.ZipFile(abadavatar_zip, "r") as zf:
+                    zf.extractall(target)
+
+    if xeunshackle_zip:
+        if not xeunshackle_zip.exists():
+            print(f"  [WARN] XeUnshackle zip not found: {xeunshackle_zip}")
+        else:
+            print(f"  [EXPL] Extracting XeUnshackle payload -> {target}")
+            if not dry_run:
+                with zipfile.ZipFile(xeunshackle_zip, "r") as zf:
+                    for info in zf.infolist():
+                        if info.is_dir():
+                            continue
+                        parts = Path(info.filename).parts
+                        # Strip top-level folder (e.g. XeUnshackle-BETA-v1_03/)
+                        rel = Path(*parts[1:]) if len(parts) > 1 else Path(info.filename)
+                        # Keep our F3NIX launch.ini pointing to F3NIX.xex
+                        if rel.name.lower() in ("launch.ini", "readme - important.txt"):
+                            continue
+                        out_path = target / rel
+                        out_path.parent.mkdir(parents=True, exist_ok=True)
+                        with zf.open(info, "r") as src_f, open(out_path, "wb") as dst_f:
+                            shutil.copyfileobj(src_f, dst_f)
 
     # Optional: install user-supplied Orbita (xCloud) third-party package
     if orbita_zip:
@@ -155,6 +205,9 @@ def main() -> int:
     parser.add_argument("--ftp-pass", default="fenix", help="FTP password (default: fenix)")
     parser.add_argument("--fan", type=int, default=0, help="Initial fan speed %% (0=Auto, 40-100)")
     parser.add_argument("--orbita-zip", type=str, default="", help="Optional path to third-party orbita-*-XEX.zip to extract into Apps/")
+    parser.add_argument("--abadavatar-zip", type=str, default="", help="Optional path to ABadAvatar zip for retail/locked Xbox 360 consoles")
+    parser.add_argument("--xeunshackle-zip", type=str, default="", help="Optional path to XeUnshackle zip for retail/locked Xbox 360 consoles")
+    parser.add_argument("--xex-url", type=str, default="http://api.f3nix.cloud/api/update/download", help="Fallback URL to download F3NIX.xex if build/F3NIX.xex is missing")
     parser.add_argument("--dry-run", action="store_true", help="Preview actions without writing files")
     args = parser.parse_args()
 
@@ -181,8 +234,22 @@ def main() -> int:
         return 1
 
     orbita_path = Path(args.orbita_zip) if args.orbita_zip else None
-    print(f"\nPreparing F3NIX on: {target} (boot={args.boot.upper()}, dry_run={args.dry_run})")
-    install_to_target(target, args.boot, args.ftp_user, args.ftp_pass, args.fan, args.dry_run, orbita_path)
+    abadavatar_path = Path(args.abadavatar_zip) if args.abadavatar_zip else None
+    xeunshackle_path = Path(args.xeunshackle_zip) if args.xeunshackle_zip else None
+    boot_mode = "usb" if (abadavatar_path or xeunshackle_path) and args.boot == "hdd" else args.boot
+    print(f"\nPreparing F3NIX on: {target} (boot={boot_mode.upper()}, dry_run={args.dry_run})")
+    install_to_target(
+        target,
+        boot_mode,
+        args.ftp_user,
+        args.ftp_pass,
+        args.fan,
+        args.dry_run,
+        orbita_path,
+        abadavatar_path,
+        xeunshackle_path,
+        args.xex_url,
+    )
     print("\nDone! Safely eject your USB drive and plug it into your Xbox 360.")
     return 0
 

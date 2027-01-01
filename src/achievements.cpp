@@ -92,7 +92,7 @@ GameAchievementSummary ReadGameAchievements(const std::string& titleIdHex) {
             F3NIX_SNPRINTF(idBuf, sizeof(idBuf), "%u", static_cast<unsigned>(arr[i].dwId));
             it.id = idBuf;
             it.title = WideToUtf8Simple(arr[i].pwszLabel);
-            bool isUnlocked = ((arr[i].dwFlags & XACHIEVEMENT_DETAILS_ACHIEVED) != 0);
+            bool isUnlocked = ((arr[i].dwFlags & 0x00020000u) != 0);
             it.description = isUnlocked
                 ? WideToUtf8Simple(arr[i].pwszDescription)
                 : WideToUtf8Simple(arr[i].pwszUnachieved);

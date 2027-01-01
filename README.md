@@ -12,16 +12,22 @@
 
 ## Key Features
 
-- **Modern UI (PS5 Home UI × Liquid Glass):**
-  - Open edge-to-edge canvas for full-screen game key art, free of technical clutter (no Title IDs or raw file paths exposed to the player).
-  - Top row of 1:1 rounded tiles with a clean focus ring (4px gap), soft drop shadows, and authentic color-coded Xbox 360 button glyphs (`A`, `B`, `X`, `Y`).
-  - Bottom 16:9 quick-access strip for emulators and system tools.
+- **Modern Xbox 360 UI (Cinematic & Clean):**
+  - Open edge-to-edge canvas for full-screen vibrant 1280×720 game artwork with a 3-stop lateral dark scrim for effortless TV readability.
+  - Expressive lifted focus tile (`1.26×`) with aspect-ratio-preserving `object-fit: cover`, authentic Xbox 360 button glyphs (`A`, `B`, `X`, `Y`), and a compact **Apps & Services** strip with 1:1 minimalist icons.
+  - Dedicated **Emulators** tab with studio-grade HD covers and `1280×720` wallpapers for all 11 emulators + Orbita.
 - **Native Game & Emulator Discovery:**
   - Automatically scans **GOD** and **XBLA** packages (parsing Big-Endian STFS headers for UTF-16BE titles and embedded PNG icons), extracted **XEX** titles, and **Emulators**.
 - **Direct App Deletion:**
   - Uninstall games or emulators directly inside F3NIX (`X` → `A` Confirm / `B` Cancel) without leaving to the stock NXE Storage menu, including `.data` cleanup for GOD/XBLA and safety guards against deleting system folders.
-- **F3NIX Cloud (Google Drive / `rclone` / `gclone` Bridge):**
-  - Native lightweight C++ HTTP client (`src/cloud_client.cpp`) paired with a zero-dependency cross-platform bridge (`tools/f3nix_cloud_bridge.py`) to browse cloud folders, stream-download games/ROMs/covers directly to `Hdd1:\` in 64 KB chunks, and upload save backups — secured with Bearer token authentication.
+- **3-Column TV File Manager:**
+  - Friendly drive navigation (`Internal HDD`, `USB 0`, `Compatibility` via `LB / RB`) with live free-space meter, color-coded type badges, contextual selected-item inspector, and safe 2-step `BACK` delete confirmation.
+
+![F3NIX File Manager — Real Xbox 360 Capture](preview_f3nix_file_manager.png)
+
+- **F3NIX Cloud (Personal Cloud + QR Code Onboarding):**
+  - Clean Welcome + scannable QR Code onboarding to pair your own PC, NAS, or VPS (`tools/f3nix_cloud_bridge.py`) without exposing any pre-configured server.
+  - Native lightweight C++ HTTP client (`src/cloud_client.cpp`) to browse folders, stream-download files in 64 KB chunks, and sync cloud saves — secured with Bearer token authentication.
 
 ![F3NIX Cloud Preview](preview_f3nix_cloud.png)
 
@@ -32,9 +38,9 @@
 
 ![F3NIX Stream Play Preview](preview_f3nix_stream_play.png)
 
-- **F3NIX Homebrew Store & Automatic OTA Updates:**
-  - 1-click install catalog (`src/store.cpp`) for 10 popular Xbox 360 emulators and utilities (PCSXR-360, SNES360, RetroArch, FBA Next, Mupen64-360, XeXMenu, Dashlaunch) directly from the console.
-  - Silent background OTA update checks (`src/updater.cpp`) backed by **GitHub Releases** with atomic `XEX2` validation, automatic `.bak` backup, and self-relaunch.
+- **Netflix-Style F3NIX Store & Automatic OTA Updates:**
+  - Vertical scrollable shelves (**Free Homebrew Games**, **PT-BR Translations for Owned Games**, **Console Utilities**, and **Installed Apps & Updates** for pre-installed Orbita & Emulators) with full-bleed Hero showcase and 1-click install.
+  - Silent background OTA update checks (`src/updater.cpp`) with IEEE 802.3 CRC32 + `XEX2` validation, automatic `.bak` backup, and self-relaunch.
 
 ![F3NIX Homebrew Store Preview](preview_f3nix_store.png)
 
@@ -107,15 +113,15 @@ python3 tools/f3nix_installer.py --target /path/to/usb --orbita-zip /path/to/orb
 
 ---
 
-## Implementation Status (`v0.1.0-alpha`)
+## Implementation Status (`v0.2.0-alpha`)
 
 | Component | Status | Notes |
 | :--- | :--- | :--- |
-| Core C++ modules (`src/*.cpp`, XEDK `.vcxproj`/`.sln`) | Ready for XEDK build | Syntax-validated with `g++ -Wall -Wextra`; awaiting first Xbox 360 SDK (XEDK) hardware compile |
-| Game Scanner (GOD/XBLA STFS, XEX), Atomic Cache (`library.db`), Direct App Deletion | Implemented in C++ | Uses `Hdd1:\F3NIX\` consistently |
-| FTP Server, Web Control API (`:9999`), Cloud Client, Stream Play UDP Relay | Implemented in C++ | Shared network lifecycle initialized in `main.cpp` |
-| PC Tools (`f3nix_installer.py`, `f3nix_cloud_bridge.py`, `f3nix_stream_host.py`, `deploy_ftp.py`) | Ready & tested | Zero-dependency Python 3 (Windows & Linux) |
-| XEDK Font Rendering (`Atg::Font`) & Full Interactive Sub-Screens | In progress | `font_renderer.cpp` stubbed for XEDK `Atg::Font` hookup during hardware compile |
+| Native Xbox 360 Build (`F3NIX.xex` via XEDK 21256.3 CI) | Live on hardware | Automated `windows-latest` GitHub Actions build + OTA publish + `F3NIX-Complete-USB.zip` |
+| Modern Xbox 360 UI, 3-Col File Manager, 5-Cat Settings, Netflix Store, Cloud QR | Live on hardware | Verified on retail 2015 Xbox 360 (`ABadAvatar` + `XeUnshackle`) |
+| Game Scanner (GOD/XBLA STFS, XEX), Async Services, Direct App Deletion | Live on hardware | Includes live progress modals and safe 2-step delete confirmation |
+| FTP Server, Web Control API, Cloud Bridge, Steam + Wallhaven HD Art Pipeline | Live on hardware | Public HD artwork cache on `api.f3nix.cloud` |
+| PC Tools (`f3nix_installer.py`, `f3nix_cloud_bridge.py`, `snap_orbita.py`, `f3nix_screenshot_listener.py`) | Ready & tested | Zero-dependency Python 3 (Windows & Linux) |
 
 ---
 

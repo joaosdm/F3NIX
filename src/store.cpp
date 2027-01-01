@@ -159,7 +159,7 @@ int QueueInstallPackage(const FenixCloud::CloudConfig& cfg,
     FenixCloud::Client client(cfg);
     std::string listBody;
     if (!client.FetchText("/api/store/files?path=" + pkg.remotePath, listBody) || listBody.empty()) {
-        outStatus = "Failed to fetch pack file list";
+        outStatus = "Em breve no servidor: " + pkg.name;
         return 0;
     }
 

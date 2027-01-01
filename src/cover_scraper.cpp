@@ -92,6 +92,12 @@ int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScan
 
         std::string qTitle = UrlEncodeTitle(g.title);
         std::string suffix = qTitle.empty() ? "" : ("&title=" + qTitle);
+        if (g.isRomEntry && !g.subtitle.empty()) {
+            std::size_t dash = g.subtitle.find("  -  ");
+            std::string sysName = (dash != std::string::npos) ? g.subtitle.substr(0, dash) : g.subtitle;
+            std::string qSys = UrlEncodeTitle(sysName);
+            if (!qSys.empty()) suffix += "&system=" + qSys;
+        }
 
         std::string localCover = coverDir + "\\" + id + ".jpg";
         if (!forceRefresh && FileExists(localCover)) {

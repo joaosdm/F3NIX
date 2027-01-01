@@ -231,7 +231,7 @@ static void FetchFenixTVChannels(FenixUI::FenixTVState& tv, const FenixConfig::S
 }
 
 static void LaunchFenixTVChannel(FenixUI::FenixTVState& tv, const FenixUI::FenixTVChannel& ch) {
-    // Save clean M3U playlist for XMPlayer / FFplay / media players on Xbox 360
+    // Save clean M3U playlist for XMPlayer / FFplay on Xbox 360 (never launch Orbita!)
     FenixFileManager::CreateFolder("Hdd1:\\F3NIX");
     FILE* f = std::fopen("Hdd1:\\F3NIX\\f3nix_tv_live.m3u", "w");
     if (f) {
@@ -239,22 +239,21 @@ static void LaunchFenixTVChannel(FenixUI::FenixTVState& tv, const FenixUI::Fenix
         std::fclose(f);
     }
 #ifdef _XBOX
-    static const char* const kPlayers[4] = {
+    static const char* const kPlayers[3] = {
         "Hdd1:\\Apps\\XMPlayer\\default.xex",
         "Usb0:\\Apps\\XMPlayer\\default.xex",
-        "Hdd1:\\Apps\\FFplay\\default.xex",
-        "Usb0:\\Apps\\orbita\\default.xex"
+        "Hdd1:\\Apps\\FFplay\\default.xex"
     };
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 3; ++i) {
         DWORD attr = GetFileAttributesA(kPlayers[i]);
         if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
-            tv.statusMessage = "Abrindo " + ch.name + " no player...";
+            tv.statusMessage = "Abrindo " + ch.name + " no player de video...";
             FenixLauncher::LaunchXex(kPlayers[i]);
             return;
         }
     }
 #endif
-    tv.statusMessage = "Playlist salva em Hdd1:\\F3NIX\\f3nix_tv_live.m3u (" + ch.name + ").";
+    tv.statusMessage = "Player de video (XMPlayer/FFplay) nao instalado. Playlist salva em Hdd1:\\F3NIX\\f3nix_tv_live.m3u";
 }
 
 static void ClampListScroll(int selected, int& scroll) {
@@ -811,36 +810,36 @@ static void RefreshFiltered(FenixUI::AppState& state) {
 
     if (state.activeCategory == FenixScanner::Category::AppsAndEmus) {
         std::vector<int> visible;
-        state.emulatorGroups.push_back("Todos");
         std::set<std::string> seenGroups;
+        // Build clean per-emulator groups ONLY (never mix emulator launchers and ROMs together!)
         for (std::size_t i = 0; i < raw.size(); ++i) {
             const FenixScanner::GameEntry& g = state.games[raw[i]];
             if (g_hiddenGames.find(GameHideKey(g)) != g_hiddenGames.end()) continue;
             visible.push_back(raw[i]);
-            std::string grp = ExtractEmulatorGroupName(g);
-            if (!grp.empty() && seenGroups.find(grp) == seenGroups.end()) {
-                seenGroups.insert(grp);
-                state.emulatorGroups.push_back(grp);
+            if (g.isRomEntry) {
+                std::string grp = ExtractEmulatorGroupName(g);
+                if (!grp.empty() && seenGroups.find(grp) == seenGroups.end()) {
+                    seenGroups.insert(grp);
+                    state.emulatorGroups.push_back(grp);
+                }
             }
         }
-        if (state.activeEmulatorGroup < 0 ||
-            state.activeEmulatorGroup >= static_cast<int>(state.emulatorGroups.size())) {
-            state.activeEmulatorGroup = 0;
-        }
-        const std::string& activeGrp = state.emulatorGroups[state.activeEmulatorGroup];
-        bool hasRomsInSelection = false;
-        for (std::size_t i = 0; i < visible.size(); ++i) {
-            const FenixScanner::GameEntry& g = state.games[visible[i]];
-            if (state.activeEmulatorGroup == 0 || ExtractEmulatorGroupName(g) == activeGrp) {
-                if (g.isRomEntry) hasRomsInSelection = true;
-            }
-        }
-        for (std::size_t i = 0; i < visible.size(); ++i) {
-            const FenixScanner::GameEntry& g = state.games[visible[i]];
-            if (state.activeEmulatorGroup == 0 || ExtractEmulatorGroupName(g) == activeGrp) {
-                // When filtering a specific emulator that has ROMs, show its ROMs like the Games tab!
-                if (state.activeEmulatorGroup > 0 && hasRomsInSelection && !g.isRomEntry) continue;
+        // Fallback if no ROMs exist yet: list installed emulator launchers
+        if (state.emulatorGroups.empty()) {
+            for (std::size_t i = 0; i < visible.size(); ++i) {
                 state.filteredIndices.push_back(visible[i]);
+            }
+        } else {
+            if (state.activeEmulatorGroup < 0 ||
+                state.activeEmulatorGroup >= static_cast<int>(state.emulatorGroups.size())) {
+                state.activeEmulatorGroup = 0;
+            }
+            const std::string& activeGrp = state.emulatorGroups[state.activeEmulatorGroup];
+            for (std::size_t i = 0; i < visible.size(); ++i) {
+                const FenixScanner::GameEntry& g = state.games[visible[i]];
+                if (g.isRomEntry && ExtractEmulatorGroupName(g) == activeGrp) {
+                    state.filteredIndices.push_back(visible[i]);
+                }
             }
         }
     } else {
@@ -1604,7 +1603,7 @@ int main() {
                             if (n > 0) {
                                 row.selectedCol = (row.selectedCol + 1) % n;
                                 if (row.selectedCol < row.scrollCol) row.scrollCol = row.selectedCol;
-                                if (row.selectedCol >= row.scrollCol + 4) row.scrollCol = row.selectedCol - 3;
+                                if (row.selectedCol >= row.scrollCol + 3) row.scrollCol = row.selectedCol - 2;
                             }
                         }
                     } else if (pressed & XINPUT_GAMEPAD_DPAD_LEFT) {
@@ -1614,7 +1613,7 @@ int main() {
                             if (n > 0) {
                                 row.selectedCol = (row.selectedCol + n - 1) % n;
                                 if (row.selectedCol < row.scrollCol) row.scrollCol = row.selectedCol;
-                                if (row.selectedCol >= row.scrollCol + 4) row.scrollCol = row.selectedCol - 3;
+                                if (row.selectedCol >= row.scrollCol + 3) row.scrollCol = row.selectedCol - 2;
                             }
                         }
                     } else if (pressed & XINPUT_GAMEPAD_A) {

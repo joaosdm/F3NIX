@@ -321,32 +321,6 @@ std::vector<GameEntry> ScanAllDefaultPaths() {
     return games;
 }
 
-static bool GameHasInstalledMod(const GameEntry& g) {
-#ifdef _XBOX
-    if (!g.titleId.empty()) {
-        std::string modDir = "Hdd1:\\F3NIX\\Mods\\" + g.titleId;
-        DWORD a1 = GetFileAttributesA(modDir.c_str());
-        if (a1 != INVALID_FILE_ATTRIBUTES && (a1 & FILE_ATTRIBUTE_DIRECTORY)) return true;
-        std::string trMarker = "Hdd1:\\F3NIX\\Translations\\" + g.titleId + "\\.f3nix_ptbr_installed";
-        DWORD a2 = GetFileAttributesA(trMarker.c_str());
-        if (a2 != INVALID_FILE_ATTRIBUTES && !(a2 & FILE_ATTRIBUTE_DIRECTORY)) return true;
-    }
-    if (!g.execPath.empty()) {
-        std::size_t sl = g.execPath.find_last_of("\\/");
-        if (sl != std::string::npos) {
-            std::string dir = g.execPath.substr(0, sl);
-            DWORD a3 = GetFileAttributesA((dir + "\\.f3nix_mod_installed").c_str());
-            if (a3 != INVALID_FILE_ATTRIBUTES && !(a3 & FILE_ATTRIBUTE_DIRECTORY)) return true;
-            DWORD a4 = GetFileAttributesA((dir + "\\.f3nix_ptbr_installed").c_str());
-            if (a4 != INVALID_FILE_ATTRIBUTES && !(a4 & FILE_ATTRIBUTE_DIRECTORY)) return true;
-        }
-    }
-#else
-    (void)g;
-#endif
-    return false;
-}
-
 std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category::Value cat) {
     std::vector<int> indices;
     for (size_t i = 0; i < games.size(); ++i) {
@@ -359,15 +333,7 @@ std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category:
                          games[i].type == GameType::XboxClassic);
                 break;
             case Category::AppsAndEmus:
-                match = (games[i].type == GameType::Emulator ||
-                         games[i].type == GameType::Homebrew);
-                break;
-            case Category::Mods:
-                match = ((games[i].type == GameType::Xbox360GOD ||
-                          games[i].type == GameType::Xbox360XBLA ||
-                          games[i].type == GameType::Xbox360XEX ||
-                          games[i].type == GameType::XboxClassic) &&
-                         GameHasInstalledMod(games[i]));
+                match = (games[i].type == GameType::Emulator);
                 break;
             default:
                 break;
@@ -381,7 +347,6 @@ const char* CategoryName(Category::Value cat) {
     switch (cat) {
         case Category::Games:       return "Games";
         case Category::AppsAndEmus: return "Emulators";
-        case Category::Mods:        return "Mods";
         default:                    return "";
     }
 }

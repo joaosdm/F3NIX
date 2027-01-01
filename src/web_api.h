@@ -16,4 +16,7 @@ private:
     int m_port;
 };
 
+// Pops a pending remote screen navigation request (empty string if none)
+std::string PopRemoteNavRequest();
+
 } // namespace FenixWebAPI

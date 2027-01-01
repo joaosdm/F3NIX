@@ -1792,10 +1792,10 @@ static void RenderFenixTVScreen(const AppState& state) {
             g_fonts.DrawText(px + 102.0f, 23.0f, TruncateText(tv.playingChannelName, 34), 0xFFFFFFFF, 1.12f);
 
             // Top-right Stream Settings Pills
-            DrawBadge(FenixTheme::SCREEN_W - px - 344.0f, 24.0f, 74.0f, 26.0f, kQualLabels[tv.qualityIndex % 3], 0xCC1E293B, FenixTheme::COLOR_FOCUS);
-            DrawBadge(FenixTheme::SCREEN_W - px - 262.0f, 24.0f, 66.0f, 26.0f, kSpeedLabels[tv.speedIndex % 3], 0xCC1E293B, 0xFFFFFFFF);
-            DrawBadge(FenixTheme::SCREEN_W - px - 188.0f, 24.0f, 90.0f, 26.0f, tv.subtitlesOn ? "LEG: PT" : "LEG: OFF", 0xCC1E293B, tv.subtitlesOn ? 0xFF86EFAC : 0xFF94A3B8);
-            DrawBadge(FenixTheme::SCREEN_W - px - 90.0f,  24.0f, 90.0f, 26.0f, std::string("AUD: ") + kAudioLabels[tv.audioTrackIndex % 2], 0xCC1E293B, 0xFFFFFFFF);
+            DrawBadge(FenixTheme::SCREEN_W - px - 364.0f, 24.0f, 74.0f, 26.0f, kQualLabels[tv.qualityIndex % 3], 0xCC1E293B, FenixTheme::COLOR_FOCUS);
+            DrawBadge(FenixTheme::SCREEN_W - px - 282.0f, 24.0f, 66.0f, 26.0f, kSpeedLabels[tv.speedIndex % 3], 0xCC1E293B, 0xFFFFFFFF);
+            DrawBadge(FenixTheme::SCREEN_W - px - 208.0f, 24.0f, 92.0f, 26.0f, tv.subtitlesOn ? "LEG: PT" : "LEG: OFF", 0xCC1E293B, tv.subtitlesOn ? 0xFF86EFAC : 0xFF94A3B8);
+            DrawBadge(FenixTheme::SCREEN_W - px - 108.0f, 24.0f, 108.0f, 26.0f, std::string("AUD: ") + kAudioLabels[tv.audioTrackIndex % 2], 0xCC1E293B, 0xFFFFFFFF);
 
             // Bottom Smart TV Control Bar
             DrawRectGradient(0.0f, FenixTheme::SCREEN_H - 132.0f, FenixTheme::SCREEN_W, 132.0f, 0x0006080C, 0xEE06080C);

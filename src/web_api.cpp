@@ -15,6 +15,14 @@
 
 namespace FenixWebAPI {
 
+static std::string g_pendingNav;
+
+std::string PopRemoteNavRequest() {
+    std::string out = g_pendingNav;
+    g_pendingNav.clear();
+    return out;
+}
+
 #ifdef _XBOX
 static SOCKET g_httpSock = INVALID_SOCKET;
 static HANDLE g_httpThread = NULL;
@@ -88,6 +96,14 @@ static void HandleHttpClient(SOCKET client) {
         char body[64];
         F3NIX_SNPRINTF(body, sizeof(body), "{\"ok\":true,\"fan_percent\":%d}", pct);
         SendHttpResponse(client, "200 OK", "application/json", body);
+    } else if (std::strncmp(req, "GET /api/nav/", 13) == 0) {
+        const char* p = req + 13;
+        std::string target;
+        while (*p && *p != ' ' && *p != '?' && *p != '\r' && *p != '\n' && target.size() < 24) {
+            target.push_back(*p++);
+        }
+        g_pendingNav = target;
+        SendHttp(client, "200 OK", "application/json", "{\"nav\":\"" + target + "\"}");
     } else if (std::strncmp(req, "GET / ", 6) == 0) {
         SendHttpResponse(client, "200 OK", "text/html; charset=utf-8", BuildDashboardHtml());
 #ifdef F3NIX_DEV_CAPTURE

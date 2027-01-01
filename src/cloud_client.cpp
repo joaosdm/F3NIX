@@ -287,7 +287,10 @@ bool Client::DownloadFile(const std::string& remotePath, const std::string& loca
     SOCKET s = ConnectToBridge(m_cfg);
     if (s == INVALID_SOCKET) return false;
 
-    std::string req = "GET /api/download?path=" + remotePath + " HTTP/1.1\r\nHost: " + m_cfg.host + "\r\n" +
+    std::string urlPath = (remotePath.compare(0, 5, "/api/") == 0)
+        ? remotePath
+        : ("/api/download?path=" + remotePath);
+    std::string req = "GET " + urlPath + " HTTP/1.1\r\nHost: " + m_cfg.host + "\r\n" +
                       BuildAuthHeader(m_cfg) + "Connection: close\r\n\r\n";
     send(s, req.c_str(), static_cast<int>(req.size()), 0);
 

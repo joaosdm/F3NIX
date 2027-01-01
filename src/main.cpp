@@ -1049,6 +1049,44 @@ int main() {
         if (state.optBtnPressFrames > 0)  state.optBtnPressFrames--;
         if (state.fenixTV.osdFrames > 0)  state.fenixTV.osdFrames--;
         FenixAchievements::TickPopup(state.achievementToast);
+
+        // Remote screen navigation helper (GET http://<xbox>:9999/api/nav/<screen>)
+        std::string remoteNav = FenixWebAPI::PopRemoteNavRequest();
+        if (!remoteNav.empty()) {
+            state.splashActive = false;
+            state.quickMenuOpen = false;
+            state.achievementsModalOpen = false;
+            state.fenixTV.playerOpen = false;
+            state.focusQuickStrip = false;
+            if (remoteNav == "home") {
+                state.activeCategory = FenixScanner::Category::Games;
+                RefreshFiltered(state);
+                state.activeScreen = FenixUI::Screen::Home;
+            } else if (remoteNav == "emulators") {
+                state.activeCategory = FenixScanner::Category::AppsAndEmus;
+                RefreshFiltered(state);
+                state.activeScreen = FenixUI::Screen::Home;
+            } else if (remoteNav == "store") {
+                state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
+                BuildStoreRows(state.storeScreen, state.games);
+                state.storeScreen.detailOpen = false;
+                state.activeScreen = FenixUI::Screen::Store;
+            } else if (remoteNav == "tv") {
+                FetchFenixTVChannels(state.fenixTV, state.settings);
+                state.activeScreen = FenixUI::Screen::FenixTV;
+            } else if (remoteNav == "tvplay") {
+                if (state.fenixTV.allChannels.empty()) FetchFenixTVChannels(state.fenixTV, state.settings);
+                state.activeScreen = FenixUI::Screen::FenixTV;
+                if (!state.fenixTV.filteredIndices.empty()) {
+                    LaunchFenixTVChannel(state.fenixTV, state.settings, state.fenixTV.allChannels[state.fenixTV.filteredIndices[0]]);
+                }
+            } else if (remoteNav == "cloud") {
+                state.activeScreen = FenixUI::Screen::CloudBrowser;
+            } else if (remoteNav == "settings") {
+                state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
+                state.activeScreen = FenixUI::Screen::Settings;
+            }
+        }
         if (frameCount % 60 == 0) {
             state.temps = FenixSMC::ReadTemperatures();
         }

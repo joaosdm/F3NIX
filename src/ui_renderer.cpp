@@ -1389,7 +1389,6 @@ static void RenderEmulatorHubScreen(const AppState& state) {
     DrawScreenHeader(FenixI18n::Tr(FenixI18n::Key::TabEmulators), "");
 
     float px = FenixTheme::MARGIN_X;
-    float pw = FenixTheme::SCREEN_W - px * 2.0f;
     float py = 102.0f;
     float pw = FenixTheme::SCREEN_W - px * 2.0f;
     float ph = 516.0f;

@@ -190,6 +190,20 @@ static void UpdateProgressCb(float p) {
     }
 }
 
+struct CoverScrapeTask {
+    FenixCloud::CloudConfig cfg;
+    std::vector<FenixScanner::GameEntry> gamesCopy;
+};
+
+static DWORD WINAPI CoverScrapeThreadProc(LPVOID param) {
+    CoverScrapeTask* task = static_cast<CoverScrapeTask*>(param);
+    if (!task) return 0;
+    Sleep(2500);
+    FenixCoverScraper::FetchMissingCovers(task->cfg, task->gamesCopy);
+    delete task;
+    return 0;
+}
+
 static DWORD WINAPI UpdateInstallThreadProc(LPVOID param) {
     UpdateCheckTask* task = static_cast<UpdateCheckTask*>(param);
     if (!task) return 0;
@@ -340,6 +354,13 @@ int main() {
         HANDLE hUpd = CreateThread(NULL, 0, UpdateCheckThreadProc, checkTask, 0, NULL);
         if (hUpd) CloseHandle(hUpd);
         else delete checkTask;
+
+        CoverScrapeTask* scrapeTask = new CoverScrapeTask();
+        scrapeTask->cfg = BuildCloudConfig(state.settings);
+        scrapeTask->gamesCopy = state.games;
+        HANDLE hScr = CreateThread(NULL, 0, CoverScrapeThreadProc, scrapeTask, 0, NULL);
+        if (hScr) CloseHandle(hScr);
+        else delete scrapeTask;
     }
 #endif
 

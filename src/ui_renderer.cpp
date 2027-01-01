@@ -166,6 +166,29 @@ static void DrawLiquidGlassCard(float x, float y, float w, float h, bool focused
     }
 }
 
+static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, bool preferBg) {
+    if (preferBg && !g.bgPath.empty()) {
+        IDirect3DTexture9* t = g_textures.GetOrLoadFromFile(g.bgPath);
+        if (t) return t;
+    }
+    if (!g.coverPath.empty()) {
+        IDirect3DTexture9* t = g_textures.GetOrLoadFromFile(g.coverPath);
+        if (t) return t;
+    }
+    if (!g.titleId.empty()) {
+        std::string cachedCover = "game:\\Assets\\Covers\\" + g.titleId + ".jpg";
+        DWORD attr = GetFileAttributesA(cachedCover.c_str());
+        if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+            IDirect3DTexture9* t = g_textures.GetOrLoadFromFile(cachedCover);
+            if (t) return t;
+        }
+    }
+    if (!g.embeddedIconPng.empty()) {
+        return g_textures.GetOrLoadFromMemory(g.titleId.empty() ? g.title : g.titleId, g.embeddedIconPng);
+    }
+    return NULL;
+}
+
 static D3DCOLOR TempColor(float tempC) {
     if (tempC >= 76.0f) return FenixTheme::COLOR_TEMP_HOT;
     if (tempC >= 70.0f) return FenixTheme::COLOR_TEMP_WARN;
@@ -730,14 +753,17 @@ void Renderer::RenderFrame(const AppState& state) {
 
     if (!state.filteredIndices.empty()) {
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
-        IDirect3DTexture9* bgTex = g_textures.GetOrLoadFromFile(active.bgPath);
+        IDirect3DTexture9* bgTex = ResolveGameArtwork(active, true);
         if (bgTex) {
+            // Full-screen atmospheric Hero backdrop with cinematic dark Liquid Glass vignette
             DrawTexturedRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, bgTex);
+            DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0x99060911, 0xDD060911);
+            DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W * 0.65f, FenixTheme::SCREEN_H, 0x66060911, 0x00060911);
         }
     }
 
-    DrawRectGradient(0.0f, FenixTheme::SCREEN_H * 0.45f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H * 0.55f,
-                     0x00060911, 0xEE060911);
+    DrawRectGradient(0.0f, FenixTheme::SCREEN_H * 0.42f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H * 0.58f,
+                     0x00060911, 0xF2060911);
 
     // Top Liquid Glass Header Bar
     DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 74.0f, 0xCC0A1120, 0x440A1120);
@@ -777,12 +803,7 @@ void Renderer::RenderFrame(const AppState& state) {
         float size = focused ? FenixTheme::TILE_FOCUS_SIZE : FenixTheme::TILE_IDLE_SIZE;
         const FenixScanner::GameEntry& g = state.games[state.filteredIndices[i]];
 
-        IDirect3DTexture9* coverTex = NULL;
-        if (!g.coverPath.empty()) {
-            coverTex = g_textures.GetOrLoadFromFile(g.coverPath);
-        } else if (!g.embeddedIconPng.empty()) {
-            coverTex = g_textures.GetOrLoadFromMemory(g.titleId.empty() ? g.title : g.titleId, g.embeddedIconPng);
-        }
+        IDirect3DTexture9* coverTex = ResolveGameArtwork(g, false);
 
         DrawLiquidGlassCard(curX, FenixTheme::TOP_ROW_Y, size, size, focused, coverTex);
         if (!coverTex) {
@@ -802,9 +823,8 @@ void Renderer::RenderFrame(const AppState& state) {
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
         g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y, active.title, FenixTheme::COLOR_TEXT_PRIMARY, 1.35f);
         std::string playStr = state.playtime.FormatPlaytime(active.titleId.empty() ? active.title : active.titleId);
-        if (!active.execPath.empty()) {
-            playStr += "   |   " + active.execPath;
-        }
+        playStr += "   |   ";
+        playStr += FenixScanner::GameTypeBadge(active.type);
         g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y + 38.0f, playStr, FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
     } else {
         g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y, "F3NIX Next-Gen Dashboard", FenixTheme::COLOR_TEXT_PRIMARY, 1.35f);
@@ -843,9 +863,9 @@ void Renderer::RenderFrame(const AppState& state) {
     }
 
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(910.0f, FenixTheme::FOOTER_BAR_Y + 10.0f, 11.0f, FenixFont::XboxButton::Start);
-    g_fonts.DrawText(930.0f, FenixTheme::FOOTER_BAR_Y, FenixI18n::Tr(FenixI18n::Key::BtnSettings), FenixTheme::COLOR_TEXT_SECONDARY);
-    g_fonts.DrawText(1098.0f, FenixTheme::FOOTER_BAR_Y, state.activeUser.gamertag, FenixTheme::COLOR_TEXT_PRIMARY);
+    g_fonts.DrawXboxButtonGlyph(740.0f, FenixTheme::FOOTER_BAR_Y + 10.0f, 11.0f, FenixFont::XboxButton::Start);
+    g_fonts.DrawText(760.0f, FenixTheme::FOOTER_BAR_Y, FenixI18n::Tr(FenixI18n::Key::BtnSettings), FenixTheme::COLOR_TEXT_SECONDARY, 0.88f);
+    g_fonts.DrawText(1030.0f, FenixTheme::FOOTER_BAR_Y, state.activeUser.gamertag, FenixTheme::COLOR_TEXT_PRIMARY, 0.88f);
 
     if (state.quickMenuOpen) {
         DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0x99000000);

@@ -48,7 +48,8 @@ int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScan
     FenixCloud::Client client(cfg);
     if (!client.Ping()) return 0;
 
-    const std::string coverDir = "Hdd1:\\F3NIX\\Assets\\Covers";
+    const std::string coverDir = "game:\\Assets\\Covers";
+    FenixFileManager::CreateFolder("game:\\Assets");
     FenixFileManager::CreateFolder(coverDir);
 
     int fetched = 0;
@@ -58,17 +59,22 @@ int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScan
 
         FetchGameMetadata(client, g);
 
-        if (!g.coverPath.empty()) continue;
-
         std::string localPath = coverDir + "\\" + g.titleId + ".jpg";
         if (FileExists(localPath)) {
-            g.coverPath = localPath;
+            if (g.coverPath.empty()) g.coverPath = localPath;
+            if (g.bgPath.empty()) g.bgPath = localPath;
+            continue;
+        }
+
+        if (!g.coverPath.empty()) {
+            if (g.bgPath.empty()) g.bgPath = g.coverPath;
             continue;
         }
 
         std::string remotePath = "/Covers/" + g.titleId + ".jpg";
         if (client.DownloadFile(remotePath, localPath)) {
             g.coverPath = localPath;
+            if (g.bgPath.empty()) g.bgPath = localPath;
             fetched++;
         }
     }

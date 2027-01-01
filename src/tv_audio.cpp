@@ -9,8 +9,8 @@
 #include <winsockx.h>
 
 extern "C" {
-    NTSYSAPI DWORD NTAPI XexGetModuleHandle(LPCSTR moduleName, PHANDLE hand);
-    NTSYSAPI DWORD NTAPI XexGetProcedureAddress(HANDLE hand, DWORD dwOrdinal, PVOID* pvAddress);
+    DWORD __stdcall XexGetModuleHandle(LPCSTR moduleName, PHANDLE hand);
+    DWORD __stdcall XexGetProcedureAddress(HANDLE hand, DWORD dwOrdinal, PVOID* pvAddress);
 }
 
 typedef DWORD (__cdecl *PFN_XAudioRegisterRenderDriverClient)(DWORD* pCallbackAndArg, DWORD* pOutClientHandle);

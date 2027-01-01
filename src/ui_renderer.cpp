@@ -1398,10 +1398,31 @@ static bool IsPackageInstalledLocally(const FenixStore::StorePackage& pkg) {
     return (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY));
 }
 
+static IDirect3DTexture9* ResolveStorePackageArt(const FenixStore::StorePackage& pkg) {
+    // 1. Translations & Mods: show the actual installed game's HD backdrop or cover!
+    if (!pkg.targetTitleId.empty()) {
+        IDirect3DTexture9* t = TryLoadCachedFile("game:\\Assets\\Backdrops\\" + pkg.targetTitleId + ".jpg");
+        if (t) return t;
+        t = TryLoadCachedFile("game:\\Assets\\Covers\\" + pkg.targetTitleId + ".jpg");
+        if (t) return t;
+    }
+    // 2. Store homebrew / utility custom artwork
+    if (!pkg.id.empty()) {
+        IDirect3DTexture9* t = TryLoadCachedFile("game:\\Assets\\store\\" + pkg.id + ".jpg");
+        if (t) return t;
+    }
+    // 3. Installed Apps (Orbita & Emulators): use studio HD emulator artwork
+    std::string emuArt = ResolveEmulatorArtPath(pkg.id + " " + pkg.name, false);
+    if (!emuArt.empty()) {
+        return TryLoadCachedFile(emuArt);
+    }
+    return NULL;
+}
+
 static void RenderStoreScreen(const AppState& state) {
     const StoreScreenState& ss = state.storeScreen;
     int tabIdx = (ss.categoryFilter >= 0 && ss.categoryFilter < 5) ? ss.categoryFilter : 0;
-    DrawScreenHeader("F3NIX Store", "Emuladores, utilitarios, mods e traducoes");
+    DrawScreenHeader("F3NIX Store", "Jogos Homebrew gratuitos, Traducoes PT-BR dos seus jogos e Utilitarios");
 
     float px = FenixTheme::MARGIN_X;
     float pw = FenixTheme::SCREEN_W - px * 2.0f;
@@ -1436,8 +1457,7 @@ static void RenderStoreScreen(const AppState& state) {
     DrawPanel(px, heroY, pw, heroH, false, FenixTheme::RADIUS_LG);
     if (total > 0 && ss.selectedIndex < total) {
         const FenixStore::StorePackage& active = ss.packages[ss.selectedIndex];
-        std::string heroArtPath = ResolveEmulatorArtPath(active.id + " " + active.name);
-        IDirect3DTexture9* heroArt = !heroArtPath.empty() ? TryLoadCachedFile(heroArtPath) : NULL;
+        IDirect3DTexture9* heroArt = ResolveStorePackageArt(active);
         if (heroArt) {
             DrawRoundedTexturedRect(px + pw - 340.0f, heroY + 14.0f, 320.0f, 176.0f, FenixTheme::RADIUS_MD, heroArt);
         }
@@ -1476,8 +1496,7 @@ static void RenderStoreScreen(const AppState& state) {
         float cx = px + col * (cw + gap);
         float cy = 400.0f;
         bool focused = (idx == ss.selectedIndex);
-        std::string cardArtPath = ResolveEmulatorArtPath(pkg.id + " " + pkg.name);
-        IDirect3DTexture9* cardArt = !cardArtPath.empty() ? TryLoadCachedFile(cardArtPath) : NULL;
+        IDirect3DTexture9* cardArt = ResolveStorePackageArt(pkg);
 
         if (cardArt) {
             DrawRoundedTexturedRect(cx, cy, cw, ch, FenixTheme::RADIUS_MD, cardArt,
@@ -1527,8 +1546,7 @@ static void RenderStoreScreen(const AppState& state) {
         float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
         DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
 
-        std::string artPath = ResolveEmulatorArtPath(pkg.id + " " + pkg.name);
-        IDirect3DTexture9* artTex = !artPath.empty() ? TryLoadCachedFile(artPath) : NULL;
+        IDirect3DTexture9* artTex = ResolveStorePackageArt(pkg);
         if (artTex) {
             DrawRoundedTexturedRect(mx + 26.0f, my + 26.0f, 304.0f, 172.0f, FenixTheme::RADIUS_MD, artTex);
         }

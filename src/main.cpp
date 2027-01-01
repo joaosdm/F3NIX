@@ -31,13 +31,39 @@
 
 static const int kVisibleListRows = 10;
 
-static void ApplyStoreCategoryFilter(FenixUI::StoreScreenState& ss) {
+static bool UserOwnsTitleId(const std::vector<FenixScanner::GameEntry>& games, const std::string& targetTid) {
+    if (targetTid.empty()) return true;
+    for (std::size_t i = 0; i < games.size(); ++i) {
+        if (games[i].titleId == targetTid) return true;
+    }
+    return false;
+}
+
+static void ApplyStoreCategoryFilter(FenixUI::StoreScreenState& ss, const std::vector<FenixScanner::GameEntry>& games) {
     ss.packages.clear();
-    static const char* const kCats[5] = { "", "Emulator", "Utility", "Mod", "Translation" };
-    const char* wanted = (ss.categoryFilter >= 0 && ss.categoryFilter < 5) ? kCats[ss.categoryFilter] : "";
+    // 0=Featured (Homebrew + Utilities/Mods + owned Translations; NO redundant InstalledApps!)
+    // 1=Homebrew, 2=Translations (ONLY for games the user owns!), 3=Utilities & Mods, 4=Installed Apps (Updates)
     for (std::size_t i = 0; i < ss.allPackages.size(); ++i) {
-        if (wanted[0] == '\0' || ss.allPackages[i].category == wanted) {
-            ss.packages.push_back(ss.allPackages[i]);
+        const FenixStore::StorePackage& p = ss.allPackages[i];
+        bool isInstalledApp = (p.category == "InstalledApp" || p.category == "Emulator");
+        bool isTranslation  = (p.category == "Translation");
+        if (isTranslation && !UserOwnsTitleId(games, p.targetTitleId)) {
+            continue;
+        }
+        bool match = false;
+        if (ss.categoryFilter == 0) {
+            match = !isInstalledApp;
+        } else if (ss.categoryFilter == 1) {
+            match = (p.category == "Homebrew");
+        } else if (ss.categoryFilter == 2) {
+            match = isTranslation;
+        } else if (ss.categoryFilter == 3) {
+            match = (p.category == "Utility" || p.category == "Mod");
+        } else if (ss.categoryFilter == 4) {
+            match = isInstalledApp;
+        }
+        if (match) {
+            ss.packages.push_back(p);
         }
     }
     ss.selectedIndex = 0;
@@ -978,7 +1004,7 @@ int main() {
                     } else if (st.categoryIndex == 2 && st.selectedIndex == 2) {
                         state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
                         state.storeScreen.categoryFilter = 0;
-                        ApplyStoreCategoryFilter(state.storeScreen);
+                        ApplyStoreCategoryFilter(state.storeScreen, state.games);
                         state.storeScreen.statusMessage.clear();
                         state.activeScreen = FenixUI::Screen::Store;
                     } else if (st.categoryIndex == 3 && st.selectedIndex == 0) {
@@ -1035,10 +1061,10 @@ int main() {
                         state.activeScreen = FenixUI::Screen::Home;
                     } else if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
                         ss.categoryFilter = (ss.categoryFilter + 4) % 5;
-                        ApplyStoreCategoryFilter(ss);
+                        ApplyStoreCategoryFilter(ss, state.games);
                     } else if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
                         ss.categoryFilter = (ss.categoryFilter + 1) % 5;
-                        ApplyStoreCategoryFilter(ss);
+                        ApplyStoreCategoryFilter(ss, state.games);
                     } else if (pressed & (XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_RIGHT)) {
                         if (!ss.packages.empty()) {
                             int n = static_cast<int>(ss.packages.size());
@@ -1206,7 +1232,7 @@ int main() {
                         if (state.quickStripIndex == 0) {
                             state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
                             state.storeScreen.categoryFilter = 0;
-                            ApplyStoreCategoryFilter(state.storeScreen);
+                            ApplyStoreCategoryFilter(state.storeScreen, state.games);
                             state.storeScreen.statusMessage.clear();
                             state.activeScreen = FenixUI::Screen::Store;
                         } else if (state.quickStripIndex == 1) {

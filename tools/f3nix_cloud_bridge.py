@@ -365,16 +365,32 @@ def fetch_backdrop_for_title(title_id: str, dest: Path, title_hint: str = "") ->
 
 
 DEFAULT_STORE_CATALOG = [
-    {"id": "snes360", "name": "SNES360 Enhanced", "category": "Emulator", "remotePath": "/Store/snes360.xex", "installDir": "Hdd1:\\Emuladores\\SNES360", "fileName": "default.xex"},
-    {"id": "pcsxr360", "name": "PCSXR-360 (PS1)", "category": "Emulator", "remotePath": "/Store/pcsxr360.xex", "installDir": "Hdd1:\\Emuladores\\PCSXR-360", "fileName": "default.xex"},
-    {"id": "retroarch", "name": "RetroArch 360", "category": "Emulator", "remotePath": "/Store/retroarch.xex", "installDir": "Hdd1:\\Emuladores\\RetroArch", "fileName": "default.xex"},
-    {"id": "fbanext", "name": "FBA Next (Arcade)", "category": "Emulator", "remotePath": "/Store/fbanext.xex", "installDir": "Hdd1:\\Emuladores\\FBANext", "fileName": "default.xex"},
-    {"id": "mupen64", "name": "Mupen64-360 (N64)", "category": "Emulator", "remotePath": "/Store/mupen64.xex", "installDir": "Hdd1:\\Emuladores\\Mupen64-360", "fileName": "default.xex"},
-    {"id": "genplus", "name": "Genesis Plus GX", "category": "Emulator", "remotePath": "/Store/genplus.xex", "installDir": "Hdd1:\\Emuladores\\GenesisPlusGX", "fileName": "default.xex"},
-    {"id": "fce360", "name": "FCE360 (NES)", "category": "Emulator", "remotePath": "/Store/fce360.xex", "installDir": "Hdd1:\\Emuladores\\FCE360", "fileName": "default.xex"},
-    {"id": "vba360", "name": "VBA360 / mGBA", "category": "Emulator", "remotePath": "/Store/vba360.xex", "installDir": "Hdd1:\\Emuladores\\VBA360", "fileName": "default.xex"},
-    {"id": "xexmenu", "name": "XeXMenu 1.2", "category": "Utility", "remotePath": "/Store/xexmenu.xex", "installDir": "Hdd1:\\Apps\\XeXMenu", "fileName": "default.xex"},
-    {"id": "dashlaunch", "name": "Dashlaunch Installer", "category": "Utility", "remotePath": "/Store/dashlaunch.xex", "installDir": "Hdd1:\\Apps\\Dashlaunch", "fileName": "default.xex"},
+    # Free Open-Source Homebrew Games & Ports
+    {"id": "doom360",   "name": "DOOM 360 (PrBoom)",     "category": "Homebrew",     "remotePath": "/Store/Homebrew/doom360.xex",   "installDir": "Hdd1:\\Games\\DOOM360",       "fileName": "default.xex", "description": "Port open-source do classico FPS em 60 FPS com suporte a WADs customizados."},
+    {"id": "quake360",  "name": "Quake 360",             "category": "Homebrew",     "remotePath": "/Store/Homebrew/quake360.xex",  "installDir": "Hdd1:\\Games\\Quake360",      "fileName": "default.xex", "description": "Classico FPS 3D da id Software portado nativamente para Xbox 360."},
+    {"id": "smw360",    "name": "Super Mario War",       "category": "Homebrew",     "remotePath": "/Store/Homebrew/smw360.xex",    "installDir": "Hdd1:\\Games\\SuperMarioWar", "fileName": "default.xex", "description": "Batalha multiplayer local frenetica para ate 4 jogadores na mesma TV."},
+    {"id": "cavestory", "name": "Cave Story (NXEngine)", "category": "Homebrew",     "remotePath": "/Store/Homebrew/cavestory.xex", "installDir": "Hdd1:\\Games\\CaveStory",     "fileName": "default.xex", "description": "Aventura retro aclamada em pixel art, 100% gratuita e completa."},
+    {"id": "openbor",   "name": "OpenBOR 360",           "category": "Homebrew",     "remotePath": "/Store/Homebrew/openbor.xex",   "installDir": "Hdd1:\\Games\\OpenBOR",       "fileName": "default.xex", "description": "Motor beat 'em up open-source compativel com dezenas de jogos da comunidade."},
+    {"id": "game2048",  "name": "2048 Xbox 360",         "category": "Homebrew",     "remotePath": "/Store/Homebrew/2048.xex",      "installDir": "Hdd1:\\Games\\2048",          "fileName": "default.xex", "description": "Puzzle minimalista viciante adaptado para o controle do Xbox 360."},
+    # Smart PT-BR Translations (shown ONLY when the user owns that TitleID!)
+    {"id": "tr_gta4",   "name": "Traducao PT-BR: GTA IV",              "category": "Translation", "remotePath": "/Store/Translations/545407F2/", "installDir": ".", "fileName": "*", "targetTitleId": "545407F2", "description": "Legendas e menus completos em Portugues (BR) com backup automatico."},
+    {"id": "tr_rdr",    "name": "Traducao PT-BR: Red Dead Redemption", "category": "Translation", "remotePath": "/Store/Translations/5454082B/", "installDir": ".", "fileName": "*", "targetTitleId": "5454082B", "description": "Traducao completa da historia e menus em Portugues do Brasil."},
+    {"id": "tr_bully",  "name": "Traducao PT-BR: Bully",               "category": "Translation", "remotePath": "/Store/Translations/5454081A/", "installDir": ".", "fileName": "*", "targetTitleId": "5454081A", "description": "Legendas, missoes e menus em Portugues (BR) com restauracao segura."},
+    {"id": "tr_fable2", "name": "Traducao PT-BR: Fable II",            "category": "Translation", "remotePath": "/Store/Translations/4D5307F1/", "installDir": ".", "fileName": "*", "targetTitleId": "4D5307F1", "description": "Textos e legendas da campanha traduzidos para Portugues do Brasil."},
+    {"id": "tr_fable3", "name": "Traducao PT-BR: Fable III",           "category": "Translation", "remotePath": "/Store/Translations/4D5308D6/", "installDir": ".", "fileName": "*", "targetTitleId": "4D5308D6", "description": "Legendas e menus completos em Portugues (BR) para Fable III."},
+    {"id": "tr_ac2",    "name": "Traducao PT-BR: Assassin's Creed II", "category": "Translation", "remotePath": "/Store/Translations/5553083B/", "installDir": ".", "fileName": "*", "targetTitleId": "5553083B", "description": "Legendas da campanha de Ezio em Portugues do Brasil."},
+    {"id": "tr_re4",    "name": "Traducao PT-BR: Resident Evil 4",     "category": "Translation", "remotePath": "/Store/Translations/4343081C/", "installDir": ".", "fileName": "*", "targetTitleId": "4343081C", "description": "Menus, arquivos e legendas em Portugues do Brasil."},
+    # Essential Xbox 360 Utilities
+    {"id": "xexmenu",    "name": "XeXMenu 1.2",          "category": "Utility", "remotePath": "/Store/xexmenu.xex",    "installDir": "Hdd1:\\Apps\\XeXMenu",    "fileName": "default.xex", "description": "Gerenciador e lancador classico de emergencia para Xbox 360."},
+    {"id": "dashlaunch", "name": "Dashlaunch Installer", "category": "Utility", "remotePath": "/Store/dashlaunch.xex", "installDir": "Hdd1:\\Apps\\Dashlaunch", "fileName": "default.xex", "description": "Configurador de launch.ini, plugins e protecoes do console."},
+    {"id": "nxe2god",    "name": "NXE2GOD",              "category": "Utility", "remotePath": "/Store/nxe2god.xex",    "installDir": "Hdd1:\\Apps\\NXE2GOD",    "fileName": "default.xex", "description": "Converte jogos instalados de disco para rodar direto do HD sem DVD."},
+    {"id": "xm360",      "name": "XM360",                "category": "Utility", "remotePath": "/Store/xm360.xex",      "installDir": "Hdd1:\\Apps\\XM360",      "fileName": "default.xex", "description": "Gerenciador e desbloqueador de DLCs e jogos XBLA no HD."},
+    {"id": "xmplayer",   "name": "XMPlayer 360",         "category": "Utility", "remotePath": "/Store/xmplayer.xex",   "installDir": "Hdd1:\\Apps\\XMPlayer",   "fileName": "default.xex", "description": "Reprodutor de videos MKV, MP4 e AVI direto do pendrive ou HD."},
+    # Pre-installed Core Apps & Emulators (Discreet 'Instalados' tab for 1-click updates only!)
+    {"id": "orbita",    "name": "Orbita (v1.3.78)",       "category": "InstalledApp", "remotePath": "/Store/orbita.xex",    "installDir": "Usb0:\\Apps\\orbita",            "fileName": "default.xex", "description": "App de Cloud Gaming pre-instalado. Pressione X para atualizar ou reinstalar."},
+    {"id": "snes360",   "name": "SNES360 Enhanced (v0.40)", "category": "InstalledApp", "remotePath": "/Store/snes360.xex", "installDir": "Usb0:\\Emuladores\\SNES360",     "fileName": "default.xex", "description": "Emulador de Super Nintendo pre-instalado. Atualize em 1 clique."},
+    {"id": "pcsxr360",  "name": "PCSXR-360 (PS1)",        "category": "InstalledApp", "remotePath": "/Store/pcsxr360.xex",  "installDir": "Hdd1:\\Emuladores\\PCSXR-360",   "fileName": "default.xex", "description": "Emulador de PlayStation 1. Atualize para a versao mais recente."},
+    {"id": "retroarch", "name": "RetroArch 360",          "category": "InstalledApp", "remotePath": "/Store/retroarch.xex", "installDir": "Hdd1:\\Emuladores\\RetroArch",   "fileName": "default.xex", "description": "Multi-emulador retro (NES, SNES, Mega Drive, GBA, Arcade)."},
 ]
 
 

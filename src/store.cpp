@@ -59,16 +59,16 @@ static bool ParseCatalogLine(const std::string& line, StorePackage& out) {
 
 std::vector<StorePackage> GetCatalog() {
     std::vector<StorePackage> list;
-    list.push_back(MakePkg("snes360", "SNES360 Enhanced", "Emulator", "/Store/snes360.xex", "Hdd1:\\Emuladores\\SNES360", "default.xex"));
-    list.push_back(MakePkg("pcsxr360", "PCSXR-360 (PS1)", "Emulator", "/Store/pcsxr360.xex", "Hdd1:\\Emuladores\\PCSXR-360", "default.xex"));
-    list.push_back(MakePkg("retroarch", "RetroArch 360", "Emulator", "/Store/retroarch.xex", "Hdd1:\\Emuladores\\RetroArch", "default.xex"));
-    list.push_back(MakePkg("fbanext", "FBA Next (Arcade)", "Emulator", "/Store/fbanext.xex", "Hdd1:\\Emuladores\\FBANext", "default.xex"));
-    list.push_back(MakePkg("mupen64", "Mupen64-360 (N64)", "Emulator", "/Store/mupen64.xex", "Hdd1:\\Emuladores\\Mupen64-360", "default.xex"));
-    list.push_back(MakePkg("genplus", "Genesis Plus GX", "Emulator", "/Store/genplus.xex", "Hdd1:\\Emuladores\\GenesisPlusGX", "default.xex"));
-    list.push_back(MakePkg("fce360", "FCE360 (NES)", "Emulator", "/Store/fce360.xex", "Hdd1:\\Emuladores\\FCE360", "default.xex"));
-    list.push_back(MakePkg("vba360", "VBA360 / mGBA", "Emulator", "/Store/vba360.xex", "Hdd1:\\Emuladores\\VBA360", "default.xex"));
-    list.push_back(MakePkg("xexmenu", "XeXMenu 1.2", "Utility", "/Store/xexmenu.xex", "Hdd1:\\Apps\\XeXMenu", "default.xex"));
-    list.push_back(MakePkg("dashlaunch", "Dashlaunch Installer", "Utility", "/Store/dashlaunch.xex", "Hdd1:\\Apps\\Dashlaunch", "default.xex"));
+    list.push_back(MakePkg("doom360",   "DOOM 360 (PrBoom)",     "Homebrew",     "/Store/Homebrew/doom360.xex",   "Hdd1:\\Games\\DOOM360",       "default.xex"));
+    list.push_back(MakePkg("quake360",  "Quake 360",             "Homebrew",     "/Store/Homebrew/quake360.xex",  "Hdd1:\\Games\\Quake360",      "default.xex"));
+    list.push_back(MakePkg("smw360",    "Super Mario War",       "Homebrew",     "/Store/Homebrew/smw360.xex",    "Hdd1:\\Games\\SuperMarioWar", "default.xex"));
+    list.push_back(MakePkg("cavestory", "Cave Story (NXEngine)", "Homebrew",     "/Store/Homebrew/cavestory.xex", "Hdd1:\\Games\\CaveStory",     "default.xex"));
+    list.push_back(MakePkg("openbor",   "OpenBOR 360",           "Homebrew",     "/Store/Homebrew/openbor.xex",   "Hdd1:\\Games\\OpenBOR",       "default.xex"));
+    list.push_back(MakePkg("game2048",  "2048 Xbox 360",         "Homebrew",     "/Store/Homebrew/2048.xex",      "Hdd1:\\Games\\2048",          "default.xex"));
+    list.push_back(MakePkg("xexmenu",   "XeXMenu 1.2",           "Utility",      "/Store/xexmenu.xex",            "Hdd1:\\Apps\\XeXMenu",        "default.xex"));
+    list.push_back(MakePkg("dashlaunch","Dashlaunch Installer",  "Utility",      "/Store/dashlaunch.xex",         "Hdd1:\\Apps\\Dashlaunch",     "default.xex"));
+    list.push_back(MakePkg("orbita",    "Orbita (v1.3.78)",      "InstalledApp", "/Store/orbita.xex",             "Usb0:\\Apps\\orbita",         "default.xex"));
+    list.push_back(MakePkg("snes360",   "SNES360 Enhanced",      "InstalledApp", "/Store/snes360.xex",            "Usb0:\\Emuladores\\SNES360",  "default.xex"));
     return list;
 }
 

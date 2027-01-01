@@ -20,41 +20,7 @@ import time
 from pathlib import Path
 
 TV_CHANNELS = [
-    # ---- ESPORTES ----
-    {
-        "id": "cazetv",
-        "name": "CazeTV (Ao Vivo)",
-        "category": "Esportes",
-        "source": "https://www.youtube.com/@CazeTV/live",
-        "type": "ytdlp",
-        "description": "Transmissoes esportivas ao vivo, futebol, campeonatos e resenha gratuita no YouTube.",
-    },
-    {
-        "id": "getv",
-        "name": "GE TV / Globo Esporte",
-        "category": "Esportes",
-        "source": "https://www.youtube.com/@ge/live",
-        "type": "ytdlp",
-        "description": "Cobertura esportiva, debates, coletivas e melhores momentos ao vivo no YouTube.",
-    },
-    {
-        "id": "tntsportsbr",
-        "name": "TNT Sports Brasil",
-        "category": "Esportes",
-        "source": "https://www.youtube.com/@TNTSportsBR/live",
-        "type": "ytdlp",
-        "description": "Futebol europeu, Champions League, debates e coberturas ao vivo gratuitas no YouTube.",
-    },
-    {
-        "id": "desimpedidos",
-        "name": "Desimpedidos",
-        "category": "Esportes",
-        "source": "https://www.youtube.com/@desimpedidos/live",
-        "type": "ytdlp",
-        "description": "Futebol, entretenimento esportivo e transmissoes ao vivo em Portugues no YouTube.",
-    },
-
-    # ---- FILMES GRATIS (Pluto TV Brasil + NetMovies Oficial) ----
+    # ---- FILMES GRATIS 24H (Pluto TV Brasil — sempre ao vivo 24/7!) ----
     {
         "id": "pluto_sucessos",
         "name": "Pluto TV Cine Sucessos",
@@ -118,6 +84,40 @@ TV_CHANNELS = [
         "source": "https://jmp2.uk/plu-5f171f032cd22e0007f17f3d.m3u8",
         "type": "hls",
         "description": "Filmes leves e aventuras para toda a familia 24h gratuitamente pela Pluto TV.",
+    },
+
+    # ---- ESPORTES (Ao vivo em horarios de transmissao no YouTube) ----
+    {
+        "id": "cazetv",
+        "name": "CazeTV (Ao Vivo)",
+        "category": "Esportes",
+        "source": "https://www.youtube.com/@CazeTV/live",
+        "type": "ytdlp",
+        "description": "Transmissoes esportivas ao vivo, futebol, campeonatos e resenha gratuita no YouTube.",
+    },
+    {
+        "id": "getv",
+        "name": "GE TV / Globo Esporte",
+        "category": "Esportes",
+        "source": "https://www.youtube.com/@ge/live",
+        "type": "ytdlp",
+        "description": "Cobertura esportiva, debates, coletivas e melhores momentos ao vivo no YouTube.",
+    },
+    {
+        "id": "tntsportsbr",
+        "name": "TNT Sports Brasil",
+        "category": "Esportes",
+        "source": "https://www.youtube.com/@TNTSportsBR/live",
+        "type": "ytdlp",
+        "description": "Futebol europeu, Champions League, debates e coberturas ao vivo gratuitas no YouTube.",
+    },
+    {
+        "id": "desimpedidos",
+        "name": "Desimpedidos",
+        "category": "Esportes",
+        "source": "https://www.youtube.com/@desimpedidos/live",
+        "type": "ytdlp",
+        "description": "Futebol, entretenimento esportivo e transmissoes ao vivo em Portugues no YouTube.",
     },
     {
         "id": "pluto_classicos",

@@ -833,6 +833,40 @@ static void RenderCloudBrowserScreen(const AppState& state) {
     float rightW = FenixTheme::SCREEN_W - rightX - px;
     float panelH = 516.0f;
 
+    if (cb.pairingMode) {
+        DrawPanel(px, py, pw, panelH, true, FenixTheme::RADIUS_LG);
+        DrawBadge(px + 32.0f, py + 28.0f, 190.0f, 26.0f, "CONECTAR SUA NUVEM", 0xFF1E293B, FenixTheme::COLOR_FOCUS);
+        g_fonts.DrawText(px + 32.0f, py + 72.0f, "Pareamento Google Drive & OneDrive",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE);
+        g_fonts.DrawText(px + 32.0f, py + 118.0f, "1. Abra no celular ou PC:  " + (cb.pairUrl.empty() ? std::string("https://api.f3nix.cloud/pair") : cb.pairUrl),
+                         FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(px + 32.0f, py + 150.0f, "2. Digite o codigo abaixo e faca login na SUA conta Google Drive ou OneDrive:",
+                         FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+
+        float codeW = 360.0f, codeH = 96.0f;
+        float codeX = px + (pw - codeW) * 0.5f;
+        float codeY = py + 206.0f;
+        DrawRoundedRect(codeX, codeY, codeW, codeH, FenixTheme::RADIUS_LG, 0xFF0F172A);
+        DrawRoundedRing(codeX, codeY, codeW, codeH, FenixTheme::RADIUS_LG, 2.0f, FenixTheme::COLOR_ACCENT_FENIX);
+        g_fonts.DrawText(codeX + 86.0f, codeY + 26.0f, cb.pairCode.empty() ? "FNX-...." : cb.pairCode,
+                         FenixTheme::COLOR_TEXT_PRIMARY, 1.85f);
+
+        g_fonts.DrawText(px + 32.0f, py + 332.0f,
+                         cb.statusMessage.empty() ? "Aguardando autenticacao no celular/PC..." : TruncateText(cb.statusMessage, 82),
+                         FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(px + 32.0f, py + 366.0f,
+                         "Seus arquivos sao 100% privados e suportam extracao automatica de .zip, .7z e .rar.",
+                         FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
+
+        DrawActionPill(px + 32.0f, py + panelH - 76.0f, 224.0f, 44.0f,
+                       FenixFont::XboxButton::A, "Verificar Agora", true, true);
+        DrawActionPill(px + 274.0f, py + panelH - 76.0f, 220.0f, 44.0f,
+                       FenixFont::XboxButton::X, "Configurar Manual", false, false);
+        DrawActionPill(px + 512.0f, py + panelH - 76.0f, 160.0f, 44.0f,
+                       FenixFont::XboxButton::B, "Cancelar", false, false);
+        return;
+    }
+
     if (cb.welcomeMode) {
         // Welcome & QR Code Onboarding (clean first-time experience, never exposes internal server)
         DrawPanel(px, py, leftW, panelH, false, FenixTheme::RADIUS_LG);

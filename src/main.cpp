@@ -233,15 +233,103 @@ static void CloudDownloadProgressCb(float progress01, uint64_t, uint64_t) {
     }
 }
 
+static bool IsCloudArchiveName(const std::string& name) {
+    if (name.size() < 4) return false;
+    std::string low = name;
+    for (std::size_t i = 0; i < low.size(); ++i) {
+        if (low[i] >= 'A' && low[i] <= 'Z') low[i] = static_cast<char>(low[i] - 'A' + 'a');
+    }
+    return (low.size() >= 4 && low.compare(low.size() - 4, 4, ".zip") == 0) ||
+           (low.size() >= 3 && low.compare(low.size() - 3, 3, ".7z") == 0) ||
+           (low.size() >= 4 && low.compare(low.size() - 4, 4, ".rar") == 0);
+}
+
+static void CreateWinDirsRecursive(const std::string& path) {
+    if (path.empty()) return;
+    std::string cur;
+    for (std::size_t i = 0; i < path.size(); ++i) {
+        char c = path[i];
+        cur.push_back(c);
+        if ((c == '\\' || c == '/') && cur.size() > 3) {
+            FenixFileManager::CreateFolder(cur.substr(0, cur.size() - 1));
+        }
+    }
+    FenixFileManager::CreateFolder(path);
+}
+
 static DWORD WINAPI CloudDownloadThreadProc(LPVOID param) {
     CloudDownloadTask* task = static_cast<CloudDownloadTask*>(param);
     if (!task) return 0;
 
     g_activeDownloadState = task->uiState;
     FenixCloud::Client client(task->cfg);
-    bool ok = client.DownloadFile(task->remotePath, task->localPath, CloudDownloadProgressCb);
+    bool ok = false;
+
+    if (IsCloudArchiveName(task->fileName)) {
+        task->uiState->statusMessage = "Extraindo " + task->fileName + " na nuvem...";
+        task->uiState->downloadProgress = 0.05f;
+        std::string infoBody;
+        if (client.FetchText("/api/cloud/extract?path=" + task->remotePath, infoBody) && !infoBody.empty()) {
+            // jobId|destDir|category|fileCount|totalBytes
+            while (!infoBody.empty() && (f3nix_str_back(infoBody) == '\n' || f3nix_str_back(infoBody) == '\r')) {
+                f3nix_str_pop_back(infoBody);
+            }
+            std::size_t p1 = infoBody.find('|');
+            std::size_t p2 = (p1 != std::string::npos) ? infoBody.find('|', p1 + 1) : std::string::npos;
+            if (p1 != std::string::npos && p2 != std::string::npos && infoBody.substr(0, p1) != "ERROR") {
+                std::string jobId = infoBody.substr(0, p1);
+                std::string destDir = infoBody.substr(p1 + 1, p2 - p1 - 1);
+                std::string listBody;
+                if (client.FetchText("/api/cloud/extract/files?job=" + jobId, listBody) && !listBody.empty()) {
+                    std::vector<std::string> rels;
+                    std::size_t st = 0;
+                    while (st < listBody.size()) {
+                        std::size_t en = listBody.find('\n', st);
+                        if (en == std::string::npos) en = listBody.size();
+                        std::string line = listBody.substr(st, en - st);
+                        if (!line.empty() && f3nix_str_back(line) == '\r') f3nix_str_pop_back(line);
+                        if (!line.empty()) rels.push_back(line);
+                        st = en + 1;
+                    }
+                    CreateWinDirsRecursive(destDir);
+                    ok = !rels.empty();
+                    for (std::size_t i = 0; i < rels.size(); ++i) {
+                        std::string winRel = rels[i];
+                        for (std::size_t k = 0; k < winRel.size(); ++k) {
+                            if (winRel[k] == '/') winRel[k] = '\\';
+                        }
+                        std::string localDst = destDir + "\\" + winRel;
+                        std::size_t sl = localDst.find_last_of('\\');
+                        if (sl != std::string::npos) CreateWinDirsRecursive(localDst.substr(0, sl));
+                        task->uiState->downloadProgress =
+                            0.10f + 0.90f * (static_cast<float>(i) / static_cast<float>(rels.size()));
+                        std::string dlEndpoint = "/api/cloud/extract/download?job=" + jobId + "&file=" + rels[i];
+                        if (!client.DownloadFile(dlEndpoint, localDst, NULL)) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                std::string dummy;
+                client.FetchText("/api/cloud/extract/cleanup?job=" + jobId, dummy);
+                if (ok) {
+                    task->uiState->statusMessage = "Instalado em " + destDir + "!";
+                    task->uiState->needsRescanAfterDownload = true;
+                } else {
+                    task->uiState->statusMessage = "Falha ao baixar arquivos extraidos de " + task->fileName;
+                }
+            } else {
+                task->uiState->statusMessage = "Erro na extracao na nuvem: " + task->fileName;
+            }
+        } else {
+            task->uiState->statusMessage = "Falha ao solicitar extracao na nuvem.";
+        }
+    } else {
+        ok = client.DownloadFile(task->remotePath, task->localPath, CloudDownloadProgressCb);
+        task->uiState->statusMessage = (ok ? "Downloaded: " : "Download failed: ") + task->fileName;
+    }
+
     task->uiState->downloadProgress = ok ? 1.0f : 0.0f;
-    task->uiState->statusMessage = (ok ? "Downloaded: " : "Download failed: ") + task->fileName;
     task->uiState->downloading = false;
     g_activeDownloadState = NULL;
     delete task;
@@ -967,7 +1055,51 @@ int main() {
                 }
             } else if (state.activeScreen == FenixUI::Screen::CloudBrowser) {
                 FenixUI::CloudBrowserState& cb = state.cloudBrowser;
-                if (cb.welcomeMode) {
+                if (cb.needsRescanAfterDownload && !cb.downloading) {
+                    cb.needsRescanAfterDownload = false;
+                    state.games = FenixScanner::ScanAllDefaultPaths();
+                    FenixCache::SaveLibrary(state.games);
+                    RefreshFiltered(state);
+                }
+                if (cb.pairingMode) {
+                    static DWORD lastPollTick = 0;
+                    DWORD nowTick = GetTickCount();
+                    bool shouldPoll = ((pressed & XINPUT_GAMEPAD_A) != 0) || (nowTick - lastPollTick >= 3000);
+                    if (pressed & XINPUT_GAMEPAD_B) {
+                        cb.pairingMode = false;
+                        cb.welcomeMode = true;
+                        cb.statusMessage.clear();
+                    } else if (pressed & XINPUT_GAMEPAD_X) {
+                        cb.pairingMode = false;
+                        cb.setupMode = true;
+                        cb.setupCursor = 0;
+                        cb.statusMessage.clear();
+                    } else if (shouldPoll && !cb.pairPollToken.empty()) {
+                        lastPollTick = nowTick;
+                        FenixCloud::Client client(BuildCloudConfig(state.settings));
+                        std::string resp;
+                        if (client.FetchText("/api/pair/poll?token=" + cb.pairPollToken, resp) && !resp.empty()) {
+                            while (!resp.empty() && (f3nix_str_back(resp) == '\n' || f3nix_str_back(resp) == '\r')) {
+                                f3nix_str_pop_back(resp);
+                            }
+                            if (resp.compare(0, 7, "PAIRED|") == 0) {
+                                std::size_t p1 = resp.find('|', 7);
+                                std::string userTok = (p1 != std::string::npos) ? resp.substr(7, p1 - 7) : resp.substr(7);
+                                state.settings.cloudToken = userTok;
+                                state.settings.cloudEnabled = true;
+                                state.settings.cloudPaired = true;
+                                FenixConfig::Save(state.settings);
+                                cb.pairingMode = false;
+                                cb.welcomeMode = false;
+                                cb.currentPath = "/";
+                                RefreshCloudBrowser(cb, state.settings);
+                                cb.statusMessage = "Sua nuvem pessoal foi conectada com sucesso!";
+                            } else if (resp == "EXPIRED") {
+                                cb.statusMessage = "Codigo expirado. Pressione B e tente novamente.";
+                            }
+                        }
+                    }
+                } else if (cb.welcomeMode) {
                     if (pressed & XINPUT_GAMEPAD_B) {
                         state.activeScreen = FenixUI::Screen::Home;
                     } else if (pressed & XINPUT_GAMEPAD_X) {
@@ -976,10 +1108,32 @@ int main() {
                         cb.setupCursor = 0;
                         cb.statusMessage.clear();
                     } else if (pressed & XINPUT_GAMEPAD_A) {
-                        cb.welcomeMode = false;
-                        cb.setupMode = true;
-                        cb.setupCursor = 0;
-                        cb.statusMessage.clear();
+                        FenixCloud::Client client(BuildCloudConfig(state.settings));
+                        std::string resp;
+                        if (client.FetchText("/api/pair/start", resp) && !resp.empty()) {
+                            while (!resp.empty() && (f3nix_str_back(resp) == '\n' || f3nix_str_back(resp) == '\r')) {
+                                f3nix_str_pop_back(resp);
+                            }
+                            std::size_t p1 = resp.find('|');
+                            std::size_t p2 = (p1 != std::string::npos) ? resp.find('|', p1 + 1) : std::string::npos;
+                            if (p1 != std::string::npos && p2 != std::string::npos) {
+                                cb.pairCode = resp.substr(0, p1);
+                                cb.pairPollToken = resp.substr(p1 + 1, p2 - p1 - 1);
+                                cb.pairUrl = resp.substr(p2 + 1);
+                                cb.welcomeMode = false;
+                                cb.pairingMode = true;
+                                cb.statusMessage = "Aguardando autenticacao no celular/PC...";
+                            } else {
+                                cb.welcomeMode = false;
+                                cb.setupMode = true;
+                                cb.setupCursor = 0;
+                            }
+                        } else {
+                            cb.welcomeMode = false;
+                            cb.setupMode = true;
+                            cb.setupCursor = 0;
+                            cb.statusMessage = "Sem resposta do servidor de pareamento. Use modo manual.";
+                        }
                     }
                 } else if (cb.setupMode) {
                     if (pressed & XINPUT_GAMEPAD_B) {

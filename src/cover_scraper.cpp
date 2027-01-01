@@ -49,8 +49,10 @@ int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScan
     if (!client.Ping()) return 0;
 
     const std::string coverDir = "game:\\Assets\\Covers";
+    const std::string bgDir    = "game:\\Assets\\Backdrops";
     FenixFileManager::CreateFolder("game:\\Assets");
     FenixFileManager::CreateFolder(coverDir);
+    FenixFileManager::CreateFolder(bgDir);
 
     int fetched = 0;
     for (std::size_t i = 0; i < games.size(); ++i) {
@@ -59,23 +61,26 @@ int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScan
 
         FetchGameMetadata(client, g);
 
-        std::string localPath = coverDir + "\\" + g.titleId + ".jpg";
-        if (FileExists(localPath)) {
-            if (g.coverPath.empty()) g.coverPath = localPath;
-            if (g.bgPath.empty()) g.bgPath = localPath;
-            continue;
+        std::string localCover = coverDir + "\\" + g.titleId + ".jpg";
+        if (FileExists(localCover)) {
+            if (g.coverPath.empty()) g.coverPath = localCover;
+        } else {
+            std::string remoteCover = "/Covers/" + g.titleId + ".jpg";
+            if (client.DownloadFile(remoteCover, localCover)) {
+                g.coverPath = localCover;
+                fetched++;
+            }
         }
 
-        if (!g.coverPath.empty()) {
-            if (g.bgPath.empty()) g.bgPath = g.coverPath;
-            continue;
-        }
-
-        std::string remotePath = "/Covers/" + g.titleId + ".jpg";
-        if (client.DownloadFile(remotePath, localPath)) {
-            g.coverPath = localPath;
-            if (g.bgPath.empty()) g.bgPath = localPath;
-            fetched++;
+        std::string localBg = bgDir + "\\" + g.titleId + ".jpg";
+        if (FileExists(localBg)) {
+            g.bgPath = localBg;
+        } else {
+            std::string remoteBg = "/Backdrops/" + g.titleId + ".jpg";
+            if (client.DownloadFile(remoteBg, localBg)) {
+                g.bgPath = localBg;
+                fetched++;
+            }
         }
     }
     return fetched;

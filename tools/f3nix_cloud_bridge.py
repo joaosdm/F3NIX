@@ -30,7 +30,7 @@ ROOT_DIR = Path(".").resolve()
 AUTH_TOKEN = ""
 GITHUB_REPO = "joaosdm/F3NIX"
 PUBLIC_READONLY = False
-PUBLIC_DOWNLOAD_DIRS = ("store", "covers", "titleupdates")
+PUBLIC_DOWNLOAD_DIRS = ("store", "covers", "backdrops", "titleupdates")
 
 _AUTH_LOCK = threading.Lock()
 _AUTH_FAILURES: dict[str, list[float]] = {}
@@ -148,6 +148,57 @@ def fetch_cover_from_xboxunity(title_id: str, dest: Path) -> bool:
         tmp.write_bytes(img_bytes)
         os.replace(tmp, dest)
         return True
+    except Exception:
+        return False
+
+
+def fetch_backdrop_for_title(title_id: str, dest: Path) -> bool:
+    """Fetches a clean 16:9 HD wallpaper (library_hero) via Steam public store search using XboxUnity title metadata."""
+    tid = title_id.upper()
+    try:
+        meta_file = (ROOT_DIR / "Metadata" / f"{tid}.txt").resolve()
+        meta_txt = fetch_metadata_from_xboxunity(tid, meta_file)
+        title = ""
+        if meta_txt:
+            for line in meta_txt.splitlines():
+                if line.startswith("title="):
+                    title = line[6:].strip()
+                    break
+        if not title:
+            return False
+
+        q = urllib.parse.quote(title)
+        search_url = f"https://store.steampowered.com/api/storesearch/?term={q}&l=english&cc=US"
+        req = urllib.request.Request(search_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        items = data.get("items") or []
+        if not items:
+            return False
+        appid = str(items[0].get("id", "")).strip()
+        if not appid.isdigit():
+            return False
+
+        # Try clean 16:9 widescreen Steam hero artwork first (zero text/barcodes!)
+        candidates = [
+            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_hero.jpg",
+            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/page_bg_generated_v6b.jpg",
+            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/header.jpg",
+        ]
+        for img_url in candidates:
+            try:
+                img_req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
+                with urllib.request.urlopen(img_req, timeout=12) as img_resp:
+                    img_bytes = img_resp.read()
+                if len(img_bytes) >= 4096 and img_bytes.startswith(b"\xff\xd8"):
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = dest.with_suffix(".jpg.tmp")
+                    tmp.write_bytes(img_bytes)
+                    os.replace(tmp, dest)
+                    return True
+            except Exception:
+                continue
+        return False
     except Exception:
         return False
 
@@ -371,7 +422,7 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
         params = urllib.parse.parse_qs(parsed.query)
         rel = params.get("path", [""])[0]
 
-        is_cached_cover = (parsed.path == "/api/download" and rel.lower().startswith("/covers/"))
+        is_cached_cover = (parsed.path == "/api/download" and (rel.lower().startswith("/covers/") or rel.lower().startswith("/backdrops/")))
         if not is_cached_cover and not self._check_rate_limit():
             return
 
@@ -617,6 +668,10 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
                         m = re.fullmatch(r"([0-9A-Fa-f]{8})\.jpg", rel_parts[1])
                         if m and _allow_rate(_UPSTREAM_HITS, self._client_ip(), MAX_UPSTREAM_PER_MIN, 60.0):
                             fetch_cover_from_xboxunity(m.group(1), target)
+                    elif len(rel_parts) == 2 and rel_parts[0].lower() == "backdrops":
+                        m = re.fullmatch(r"([0-9A-Fa-f]{8})\.jpg", rel_parts[1])
+                        if m and _allow_rate(_UPSTREAM_HITS, self._client_ip(), MAX_UPSTREAM_PER_MIN, 60.0):
+                            fetch_backdrop_for_title(m.group(1), target)
                 except ValueError:
                     pass
             if not target or not target.is_file():

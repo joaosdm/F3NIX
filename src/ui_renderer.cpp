@@ -23,6 +23,9 @@ static IDirect3DVertexShader9* g_vsColor = NULL;
 static IDirect3DPixelShader9* g_psColor = NULL;
 static IDirect3DVertexShader9* g_vsTex = NULL;
 static IDirect3DPixelShader9* g_psTex = NULL;
+static IDirect3DPixelShader9* g_psRoundedColor = NULL;
+static IDirect3DPixelShader9* g_psRoundedTex = NULL;
+static IDirect3DPixelShader9* g_psRoundedRing = NULL;
 static FenixAssets::TextureCache g_textures;
 static FenixFont::FontRenderer g_fonts;
 
@@ -62,6 +65,37 @@ static const char* kShaderTexHLSL =
     "}\n"
     "float4 ps_main(VS_OUT i) : COLOR0 { return tex2D(sTex, i.uv) * i.col; }\n";
 
+// PS5-style anti-aliased SDF rounded-rectangle shaders (ps_2_0, Xbox 360 Xenos GPU)
+static const char* kShaderRoundedHLSL =
+    "sampler2D sTex : register(s0);\n"
+    "float4 rectParams : register(c0);\n"
+    "float4 uvRemap    : register(c1);\n"
+    "struct VS_OUT { float4 pos : POSITION; float4 col : COLOR0; float2 uv : TEXCOORD0; };\n"
+    "float sdRoundBox(float2 uv, float2 halfSz, float rad) {\n"
+    "  float2 p = (uv - 0.5f) * 2.0f * halfSz;\n"
+    "  float2 q = abs(p) - (halfSz - rad);\n"
+    "  return length(max(q, 0.0f)) + min(max(q.x, q.y), 0.0f) - rad;\n"
+    "}\n"
+    "float4 ps_rounded_color(VS_OUT i) : COLOR0 {\n"
+    "  float d = sdRoundBox(i.uv, rectParams.xy, rectParams.z);\n"
+    "  float a = saturate(0.5f - d);\n"
+    "  return float4(i.col.rgb, i.col.a * a);\n"
+    "}\n"
+    "float4 ps_rounded_tex(VS_OUT i) : COLOR0 {\n"
+    "  float d = sdRoundBox(i.uv, rectParams.xy, rectParams.z);\n"
+    "  float a = saturate(0.5f - d);\n"
+    "  float2 tuv = i.uv * uvRemap.zw + uvRemap.xy;\n"
+    "  float4 t = tex2D(sTex, tuv) * i.col;\n"
+    "  return float4(t.rgb, t.a * a);\n"
+    "}\n"
+    "float4 ps_rounded_ring(VS_OUT i) : COLOR0 {\n"
+    "  float d = sdRoundBox(i.uv, rectParams.xy, rectParams.z);\n"
+    "  float outerA = saturate(0.5f - d);\n"
+    "  float innerA = saturate(0.5f - (d + rectParams.w));\n"
+    "  float a = saturate(outerA - innerA);\n"
+    "  return float4(i.col.rgb, i.col.a * a);\n"
+    "}\n";
+
 static bool InitShaders() {
     ID3DXBuffer* vsBuf = NULL;
     ID3DXBuffer* psBuf = NULL;
@@ -81,6 +115,20 @@ static bool InitShaders() {
     if (FAILED(D3DXCompileShader(kShaderTexHLSL, static_cast<UINT>(std::strlen(kShaderTexHLSL)), NULL, NULL, "ps_main", "ps_2_0", 0, &psBuf, NULL, NULL))) return false;
     g_device->CreatePixelShader(static_cast<DWORD*>(psBuf->GetBufferPointer()), &g_psTex);
     psBuf->Release();
+
+    UINT rLen = static_cast<UINT>(std::strlen(kShaderRoundedHLSL));
+    if (SUCCEEDED(D3DXCompileShader(kShaderRoundedHLSL, rLen, NULL, NULL, "ps_rounded_color", "ps_2_0", 0, &psBuf, NULL, NULL))) {
+        g_device->CreatePixelShader(static_cast<DWORD*>(psBuf->GetBufferPointer()), &g_psRoundedColor);
+        psBuf->Release();
+    }
+    if (SUCCEEDED(D3DXCompileShader(kShaderRoundedHLSL, rLen, NULL, NULL, "ps_rounded_tex", "ps_2_0", 0, &psBuf, NULL, NULL))) {
+        g_device->CreatePixelShader(static_cast<DWORD*>(psBuf->GetBufferPointer()), &g_psRoundedTex);
+        psBuf->Release();
+    }
+    if (SUCCEEDED(D3DXCompileShader(kShaderRoundedHLSL, rLen, NULL, NULL, "ps_rounded_ring", "ps_2_0", 0, &psBuf, NULL, NULL))) {
+        g_device->CreatePixelShader(static_cast<DWORD*>(psBuf->GetBufferPointer()), &g_psRoundedRing);
+        psBuf->Release();
+    }
 
     static const D3DVERTEXELEMENT9 declColor[] = {
         { 0, 0, D3DDECLTYPE_FLOAT2,   D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 },
@@ -143,12 +191,85 @@ static void DrawRect(float x, float y, float w, float h, D3DCOLOR color) {
     DrawRectGradient(x, y, w, h, color, color);
 }
 
-static void DrawDropShadow(float x, float y, float w, float h, float elevation) {
-    DrawRect(x - 3.0f, y + elevation, w + 6.0f, h + 4.0f, FenixTheme::COLOR_SHADOW_SOFT);
+static void DrawRoundedRectGradient(float x, float y, float w, float h, float radius, D3DCOLOR topColor, D3DCOLOR botColor) {
+    if (!g_psRoundedColor) {
+        DrawRectGradient(x, y, w, h, topColor, botColor);
+        return;
+    }
+    TexturedVertex2D verts[4] = {
+        { x,     y,     topColor, 0.0f, 0.0f },
+        { x + w, y,     topColor, 1.0f, 0.0f },
+        { x,     y + h, botColor, 0.0f, 1.0f },
+        { x + w, y + h, botColor, 1.0f, 1.0f },
+    };
+    float params[4] = { w * 0.5f, h * 0.5f, radius, 0.0f };
+    g_device->SetTexture(0, NULL);
+    g_device->SetVertexDeclaration(g_vdeclTex);
+    g_device->SetVertexShader(g_vsTex);
+    g_device->SetPixelShader(g_psRoundedColor);
+    g_device->SetPixelShaderConstantF(0, params, 1);
+    g_device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TexturedVertex2D));
+    SetColorPipeline();
 }
 
-static void DrawFocusRing(float x, float y, float w, float h) {
+static void DrawRoundedRect(float x, float y, float w, float h, float radius, D3DCOLOR color) {
+    DrawRoundedRectGradient(x, y, w, h, radius, color, color);
+}
+
+static void DrawRoundedTexturedRect(float x, float y, float w, float h, float radius, IDirect3DTexture9* tex, float u0 = 0.0f, float v0 = 0.0f, float u1 = 1.0f, float v1 = 1.0f, D3DCOLOR tint = 0xFFFFFFFF) {
+    if (!tex) return;
+    if (!g_psRoundedTex) {
+        DrawTexturedRectUV(x, y, w, h, tex, u0, v0, u1, v1);
+        return;
+    }
+    TexturedVertex2D verts[4] = {
+        { x,     y,     tint, 0.0f, 0.0f },
+        { x + w, y,     tint, 1.0f, 0.0f },
+        { x,     y + h, tint, 0.0f, 1.0f },
+        { x + w, y + h, tint, 1.0f, 1.0f },
+    };
+    float params[4] = { w * 0.5f, h * 0.5f, radius, 0.0f };
+    float remap[4]  = { u0, v0, u1 - u0, v1 - v0 };
+    g_device->SetTexture(0, tex);
+    g_device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+    g_device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+    g_device->SetVertexDeclaration(g_vdeclTex);
+    g_device->SetVertexShader(g_vsTex);
+    g_device->SetPixelShader(g_psRoundedTex);
+    g_device->SetPixelShaderConstantF(0, params, 1);
+    g_device->SetPixelShaderConstantF(1, remap, 1);
+    g_device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TexturedVertex2D));
+    SetColorPipeline();
+}
+
+static void DrawRoundedRing(float x, float y, float w, float h, float radius, float thickness, D3DCOLOR color) {
+    if (!g_psRoundedRing) return;
+    TexturedVertex2D verts[4] = {
+        { x,     y,     color, 0.0f, 0.0f },
+        { x + w, y,     color, 1.0f, 0.0f },
+        { x,     y + h, color, 0.0f, 1.0f },
+        { x + w, y + h, color, 1.0f, 1.0f },
+    };
+    float params[4] = { w * 0.5f, h * 0.5f, radius, thickness };
+    g_device->SetTexture(0, NULL);
+    g_device->SetVertexDeclaration(g_vdeclTex);
+    g_device->SetVertexShader(g_vsTex);
+    g_device->SetPixelShader(g_psRoundedRing);
+    g_device->SetPixelShaderConstantF(0, params, 1);
+    g_device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TexturedVertex2D));
+    SetColorPipeline();
+}
+
+static void DrawDropShadow(float x, float y, float w, float h, float elevation) {
+    DrawRoundedRect(x - 2.0f, y + elevation, w + 4.0f, h + 4.0f, 16.0f, 0x55000000);
+}
+
+static void DrawFocusRing(float x, float y, float w, float h, float radius = 16.0f) {
     const float gap = 4.0f;
+    if (g_psRoundedRing) {
+        DrawRoundedRing(x - gap, y - gap, w + gap * 2.0f, h + gap * 2.0f, radius + gap, 2.5f, 0xF2FFFFFF);
+        return;
+    }
     const float t = 2.0f;
     D3DCOLOR c = FenixTheme::COLOR_BORDER_FOCUS;
     DrawRect(x - gap, y - gap, w + gap * 2.0f, t, c);
@@ -157,23 +278,23 @@ static void DrawFocusRing(float x, float y, float w, float h) {
     DrawRect(x + w + gap - t, y - gap, t, h + gap * 2.0f, c);
 }
 
-static void DrawLiquidGlassCard(float x, float y, float w, float h, bool focused, IDirect3DTexture9* coverTex = NULL, bool cropFrontBoxArt = false) {
-    DrawDropShadow(x, y, w, h, focused ? 12.0f : 6.0f);
+static void DrawLiquidGlassCard(float x, float y, float w, float h, bool focused, IDirect3DTexture9* coverTex = NULL, bool cropFrontBoxArt = false, float radius = 14.0f) {
+    DrawDropShadow(x, y, w, h, focused ? 10.0f : 5.0f);
 
     if (coverTex) {
         if (cropFrontBoxArt) {
-            // XboxUnity Cover.jpg is a full DVD wrap (back + spine + front); crop right 47% for crisp front art
-            DrawTexturedRectUV(x, y, w, h, coverTex, 0.53f, 0.0f, 1.0f, 1.0f);
+            // XboxUnity Cover.jpg is a full DVD wrap (back + spine + front); crop clean front art
+            DrawRoundedTexturedRect(x, y, w, h, radius, coverTex, 0.53f, 0.0f, 1.0f, 1.0f);
         } else {
-            DrawTexturedRect(x, y, w, h, coverTex);
+            DrawRoundedTexturedRect(x, y, w, h, radius, coverTex, 0.0f, 0.0f, 1.0f, 1.0f);
         }
-        DrawRectGradient(x, y + h * 0.55f, w, h * 0.45f, 0x00000000, 0xAA000000);
     } else {
-        DrawRectGradient(x, y, w, h, FenixTheme::COLOR_GLASS_CARD_TOP, FenixTheme::COLOR_GLASS_CARD_BOT);
+        DrawRoundedRectGradient(x, y, w, h, radius, 0xCC162238, 0xDD0B1324);
+        DrawRoundedRing(x, y, w, h, radius, 1.2f, 0x33FFFFFF);
     }
 
     if (focused) {
-        DrawFocusRing(x, y, w, h);
+        DrawFocusRing(x, y, w, h, radius);
     }
 }
 
@@ -691,8 +812,11 @@ void Renderer::Shutdown() {
     if (g_vdeclTex)   { g_vdeclTex->Release();   g_vdeclTex = NULL; }
     if (g_vsColor)    { g_vsColor->Release();    g_vsColor = NULL; }
     if (g_psColor)    { g_psColor->Release();    g_psColor = NULL; }
-    if (g_vsTex)      { g_vsTex->Release();      g_vsTex = NULL; }
-    if (g_psTex)      { g_psTex->Release();      g_psTex = NULL; }
+    if (g_vsTex)          { g_vsTex->Release();          g_vsTex = NULL; }
+    if (g_psTex)          { g_psTex->Release();          g_psTex = NULL; }
+    if (g_psRoundedColor) { g_psRoundedColor->Release(); g_psRoundedColor = NULL; }
+    if (g_psRoundedTex)   { g_psRoundedTex->Release();   g_psRoundedTex = NULL; }
+    if (g_psRoundedRing)  { g_psRoundedRing->Release();  g_psRoundedRing = NULL; }
     if (g_device)     { g_device->Release();     g_device = NULL; }
     if (g_d3d)        { g_d3d->Release();        g_d3d = NULL; }
 #endif
@@ -767,127 +891,164 @@ void Renderer::RenderFrame(const AppState& state) {
         return;
     }
 
-    // Ambient Liquid Glass background gradient (always visible even without a game backdrop)
-    DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xFF0D172B, 0xFF060911);
-    DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 240.0f, 0x2638BDF8, 0x00060911);
-    DrawRectGradient(0.0f, 0.0f, 520.0f, 180.0f, 0x1CFF6B2B, 0x00060911);
+    // Ambient vibrant Liquid Glass fallback backdrop (when no game wallpaper is available)
+    DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xFF14213D, 0xFF060911);
+    DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 320.0f, 0x4438BDF8, 0x00060911);
+    DrawRectGradient(0.0f, 0.0f, 640.0f, 260.0f, 0x33A855F7, 0x00060911);
 
     if (!state.filteredIndices.empty()) {
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
-        IDirect3DTexture9* bgTex = ResolveGameArtwork(active, true);
+        // Prefer clean 16:9 HD backdrop in game:\Assets\Backdrops\<TitleID>.jpg
+        IDirect3DTexture9* bgTex = NULL;
+        bool bgIsWrap = false;
+        if (!active.titleId.empty()) {
+            std::string bdPath = "game:\\Assets\\Backdrops\\" + active.titleId + ".jpg";
+            DWORD attr = GetFileAttributesA(bdPath.c_str());
+            if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+                bgTex = g_textures.GetOrLoadFromFile(bdPath);
+            }
+        }
+        if (!bgTex) {
+            bgTex = ResolveGameArtwork(active, true, &bgIsWrap);
+        }
         if (bgTex) {
-            // Full-screen atmospheric Hero backdrop with cinematic dark Liquid Glass vignette
-            DrawTexturedRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, bgTex);
-            DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0x99060911, 0xDD060911);
-            DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W * 0.65f, FenixTheme::SCREEN_H, 0x66060911, 0x00060911);
+            if (bgIsWrap) {
+                // Crop only the clean HD front artwork (no back-cover text or barcode!)
+                DrawTexturedRectUV(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, bgTex, 0.54f, 0.14f, 0.99f, 0.86f);
+            } else {
+                DrawTexturedRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, bgTex);
+            }
+            // Light PS5-style cinematic vignette (keeps wallpaper bright & vibrant!)
+            DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 170.0f, 0x77050811, 0x00050811);
+            DrawRectGradient(0.0f, FenixTheme::SCREEN_H * 0.42f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H * 0.58f,
+                             0x00050811, 0xD8050811);
+            DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W * 0.55f, FenixTheme::SCREEN_H, 0x44050811, 0x00050811);
         }
     }
 
-    DrawRectGradient(0.0f, FenixTheme::SCREEN_H * 0.42f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H * 0.58f,
-                     0x00060911, 0xF2060911);
-
-    // Top Liquid Glass Header Bar
-    DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 74.0f, 0xCC0A1120, 0x440A1120);
-    DrawRect(0.0f, 73.0f, FenixTheme::SCREEN_W, 1.0f, 0x3338BDF8);
-
-    // Left: F3NIX Wordmark Logo
-    IDirect3DTexture9* wordmarkTex = g_textures.GetOrLoadFromFile("game:\\Assets\\f3nix_wordmark.png");
-    if (!wordmarkTex) wordmarkTex = g_textures.GetOrLoadFromFile("Usb0:\\F3NIX\\Assets\\f3nix_wordmark.png");
-    if (wordmarkTex) {
-        DrawTexturedRect(FenixTheme::MARGIN_X, 14.0f, 168.0f, 44.0f, wordmarkTex);
-    } else {
-        g_fonts.DrawText(FenixTheme::MARGIN_X, 20.0f, "F3NIX", 0xFFFF6B2B, 1.25f);
-    }
-
-    // Center: Category Tabs ([LB] Games | Emulators [RB])
+    // Floating PS5-style Top Bar (no heavy dark box — clean typography over wallpaper)
     bool gamesTab = (state.activeCategory == FenixScanner::Category::Games);
-    g_fonts.DrawText(420.0f, 24.0f, "[LB]", FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
-    g_fonts.DrawText(490.0f, 22.0f, "GAMES", gamesTab ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY, 1.0f);
-    g_fonts.DrawText(610.0f, 22.0f, "EMULATORS", !gamesTab ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY, 1.0f);
-    g_fonts.DrawText(785.0f, 24.0f, "[RB]", FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
-    if (gamesTab) {
-        DrawRect(486.0f, 54.0f, 88.0f, 3.0f, 0xFF38BDF8);
-    } else {
-        DrawRect(606.0f, 54.0f, 142.0f, 3.0f, 0xFFFF6B2B);
-    }
+    g_fonts.DrawText(60.0f, 26.0f, "Games", gamesTab ? 0xFFFFFFFF : 0x99FFFFFF, gamesTab ? 1.15f : 1.05f);
+    g_fonts.DrawText(162.0f, 26.0f, "Emulators", !gamesTab ? 0xFFFFFFFF : 0x99FFFFFF, !gamesTab ? 1.15f : 1.05f);
 
-    // Right: Live CPU/GPU Telemetry Pill
-    char tempBuf[64];
-    std::sprintf(tempBuf, "CPU %dC  GPU %dC", static_cast<int>(state.temps.cpu), static_cast<int>(state.temps.gpu));
-    DrawRect(956.0f, 18.0f, 256.0f, 36.0f, 0x66152238);
-    DrawRect(956.0f, 18.0f, 4.0f, 36.0f, TempColor(state.temps.cpu));
-    g_fonts.DrawText(972.0f, 25.0f, tempBuf, FenixTheme::COLOR_TEXT_PRIMARY, 0.82f);
+    // Subtle right-side status: CPU/GPU temp + real console clock (PS5 top-right layout)
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    char clockBuf[32];
+    std::sprintf(clockBuf, "%02d:%02d", static_cast<int>(st.wHour), static_cast<int>(st.wMinute));
+    char tempBuf[48];
+    std::sprintf(tempBuf, "CPU %dC", static_cast<int>(state.temps.cpu));
 
-    float curX = FenixTheme::MARGIN_X;
+    DrawRoundedRect(962.0f, 22.0f, 118.0f, 30.0f, 15.0f, 0x55060911);
+    DrawRoundedRect(972.0f, 32.0f, 10.0f, 10.0f, 5.0f, TempColor(state.temps.cpu));
+    g_fonts.DrawText(990.0f, 26.0f, tempBuf, 0xEEFFFFFF, 0.85f);
+    g_fonts.DrawText(1136.0f, 24.0f, clockBuf, 0xFFFFFFFF, 1.10f);
+
+    // PS5 Rounded Game Tile Carousel (114px focused, 78px idle, smooth rounded corners)
+    const float kTileRowY = 82.0f;
+    const float kFocusSz  = 114.0f;
+    const float kIdleSz   = 78.0f;
+    const float kTileGap  = 14.0f;
+    float curX = 60.0f;
     for (int i = state.selectedIndex; i < static_cast<int>(state.filteredIndices.size()) && curX < FenixTheme::SCREEN_W - 60.0f; ++i) {
         bool focused = (!state.focusQuickStrip) && (i == state.selectedIndex);
-        float size = focused ? FenixTheme::TILE_FOCUS_SIZE : FenixTheme::TILE_IDLE_SIZE;
+        float size = focused ? kFocusSz : kIdleSz;
+        float rad  = focused ? 18.0f : 14.0f;
         const FenixScanner::GameEntry& g = state.games[state.filteredIndices[i]];
 
         bool isWrapCover = false;
         IDirect3DTexture9* coverTex = ResolveGameArtwork(g, false, &isWrapCover);
 
-        DrawLiquidGlassCard(curX, FenixTheme::TOP_ROW_Y, size, size, focused, coverTex, isWrapCover);
+        DrawLiquidGlassCard(curX, kTileRowY, size, size, focused, coverTex, isWrapCover, rad);
         if (!coverTex) {
-            // Styled fallback tile with top accent stripe, type badge, and game title
-            DrawRect(curX, FenixTheme::TOP_ROW_Y, size, 4.0f, focused ? 0xFF38BDF8 : 0x66FF6B2B);
-            g_fonts.DrawText(curX + 12.0f, FenixTheme::TOP_ROW_Y + 14.0f,
+            g_fonts.DrawText(curX + 10.0f, kTileRowY + 12.0f,
                              FenixScanner::GameTypeBadge(g.type),
-                             focused ? 0xFF38BDF8 : FenixTheme::COLOR_TEXT_SECONDARY, 0.72f);
-            std::string shortTitle = g.title.size() > 14 ? (g.title.substr(0, 13) + ".") : g.title;
-            g_fonts.DrawText(curX + 12.0f, FenixTheme::TOP_ROW_Y + size - 36.0f,
-                             shortTitle, FenixTheme::COLOR_TEXT_PRIMARY, 0.76f);
+                             focused ? 0xFF38BDF8 : 0xAAFFFFFF, 0.70f);
+            std::string shortTitle = g.title.size() > 11 ? (g.title.substr(0, 10) + ".") : g.title;
+            g_fonts.DrawText(curX + 10.0f, kTileRowY + size - 26.0f,
+                             shortTitle, 0xFFFFFFFF, 0.72f);
         }
-        curX += size + FenixTheme::TILE_GAP;
+        curX += size + kTileGap;
     }
 
+    // Subtle focused game label tucked under the idle tiles (exact PS5 placement)
     if (!state.filteredIndices.empty()) {
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
-        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y, active.title, FenixTheme::COLOR_TEXT_PRIMARY, 1.35f);
+        g_fonts.DrawText(60.0f + kFocusSz + kTileGap + 2.0f, kTileRowY + kIdleSz + 12.0f,
+                         active.title, 0xDDFFFFFF, 0.92f);
+    }
+
+    // Hero Title & Clean Subtitle (with soft drop shadow for bright wallpapers)
+    const float kHeroY = 326.0f;
+    if (!state.filteredIndices.empty()) {
+        const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
+        g_fonts.DrawText(62.0f, kHeroY + 2.0f, active.title, 0x99000000, 1.85f);
+        g_fonts.DrawText(60.0f, kHeroY, active.title, 0xFFFFFFFF, 1.85f);
         std::string playStr = state.playtime.FormatPlaytime(active.titleId.empty() ? active.title : active.titleId);
         playStr += "   |   ";
         playStr += FenixScanner::GameTypeBadge(active.type);
-        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y + 38.0f, playStr, FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
+        g_fonts.DrawText(62.0f, kHeroY + 52.0f, playStr, 0xDDFFFFFF, 0.92f);
     } else {
-        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y, "F3NIX Next-Gen Dashboard", FenixTheme::COLOR_TEXT_PRIMARY, 1.35f);
-        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y + 38.0f, "Press LB/RB to switch category or open File Manager / Store", FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
+        g_fonts.DrawText(60.0f, kHeroY, "F3NIX Next-Gen", 0xFFFFFFFF, 1.85f);
+        g_fonts.DrawText(60.0f, kHeroY + 52.0f, "Press LB/RB to switch category", 0xCCFFFFFF, 0.92f);
     }
 
-    DrawLiquidGlassCard(FenixTheme::HERO_X, FenixTheme::HERO_CTA_Y, 168.0f, 48.0f, !state.focusQuickStrip);
-    DrawRect(FenixTheme::HERO_X, FenixTheme::HERO_CTA_Y, 168.0f, 3.0f, 0xFFFF6B2B);
+    // PS5 Rounded Pill CTA Buttons
+    const float kCtaY = 418.0f;
+    bool playFocused = !state.focusQuickStrip;
+    DrawRoundedRect(60.0f, kCtaY, 184.0f, 46.0f, 23.0f, playFocused ? 0xF0FFFFFF : 0x55FFFFFF);
+    if (playFocused) {
+        DrawRoundedRing(56.0f, kCtaY - 4.0f, 192.0f, 54.0f, 27.0f, 2.0f, 0xCCFFFFFF);
+    }
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(FenixTheme::HERO_X + 32.0f, FenixTheme::HERO_CTA_Y + 24.0f, 13.0f, FenixFont::XboxButton::A);
-    g_fonts.DrawText(FenixTheme::HERO_X + 56.0f, FenixTheme::HERO_CTA_Y + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnPlay), FenixTheme::COLOR_TEXT_PRIMARY);
+    g_fonts.DrawXboxButtonGlyph(88.0f, kCtaY + 23.0f, 12.0f, FenixFont::XboxButton::A);
+    g_fonts.DrawText(112.0f, kCtaY + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnPlay),
+                     playFocused ? 0xFF0A0F1C : 0xFFFFFFFF, 1.0f);
 
-    DrawLiquidGlassCard(FenixTheme::HERO_X + 186.0f, FenixTheme::HERO_CTA_Y, 170.0f, 48.0f, false);
+    DrawRoundedRect(260.0f, kCtaY, 148.0f, 46.0f, 23.0f, 0x44FFFFFF);
+    DrawRoundedRing(260.0f, kCtaY, 148.0f, 46.0f, 23.0f, 1.2f, 0x44FFFFFF);
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(FenixTheme::HERO_X + 218.0f, FenixTheme::HERO_CTA_Y + 24.0f, 13.0f, FenixFont::XboxButton::Y);
-    g_fonts.DrawText(FenixTheme::HERO_X + 242.0f, FenixTheme::HERO_CTA_Y + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnFan), FenixTheme::COLOR_TEXT_SECONDARY);
+    g_fonts.DrawXboxButtonGlyph(286.0f, kCtaY + 23.0f, 12.0f, FenixFont::XboxButton::Y);
+    g_fonts.DrawText(310.0f, kCtaY + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnFan), 0xFFFFFFFF, 0.95f);
 
-    DrawLiquidGlassCard(FenixTheme::HERO_X + 374.0f, FenixTheme::HERO_CTA_Y, 164.0f, 48.0f, false);
+    DrawRoundedRect(424.0f, kCtaY, 152.0f, 46.0f, 23.0f, 0x44FFFFFF);
+    DrawRoundedRing(424.0f, kCtaY, 152.0f, 46.0f, 23.0f, 1.2f, 0x44FFFFFF);
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(FenixTheme::HERO_X + 406.0f, FenixTheme::HERO_CTA_Y + 24.0f, 13.0f, FenixFont::XboxButton::X);
-    g_fonts.DrawText(FenixTheme::HERO_X + 430.0f, FenixTheme::HERO_CTA_Y + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnOptions), FenixTheme::COLOR_TEXT_SECONDARY);
+    g_fonts.DrawXboxButtonGlyph(450.0f, kCtaY + 23.0f, 12.0f, FenixFont::XboxButton::X);
+    g_fonts.DrawText(474.0f, kCtaY + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnOptions), 0xFFFFFFFF, 0.95f);
+
+    // Bottom PS5-style "Quick Access" Rounded Card Row (mirrors "Must see" strip in PS5-UX)
+    g_fonts.DrawText(60.0f, 514.0f, "Quick Access", 0xCCFFFFFF, 0.92f);
 
     static const char* kQuickLabels[6] = {
         "File Manager", "F3NIX Cloud", "Stream Play", "Orbita", "Emulators", "Settings"
     };
-    static const D3DCOLOR kQuickAccents[6] = {
-        0xFF38BDF8, 0xFFA855F7, 0xFF22C55E, 0xFF10B981, 0xFFFF6B2B, 0xFF94A3B8
+    static const D3DCOLOR kQuickTop[6] = {
+        0xDD0284C7, 0xDD7C3AED, 0xDD16A34A, 0xDD0D9488, 0xDDEA580C, 0xDD334155
     };
+    static const D3DCOLOR kQuickBot[6] = {
+        0xEE0C4A6E, 0xEE4C1D95, 0xEE14532D, 0xEE115E59, 0xEE9A3412, 0xEE0F172A
+    };
+    const float kStripY = 546.0f;
+    const float kCardW  = 182.0f;
+    const float kCardH  = 94.0f;
+    const float kCardGap = 14.0f;
     for (int i = 0; i < 6; ++i) {
-        float x = FenixTheme::MARGIN_X + i * (FenixTheme::QUICK_CARD_W + FenixTheme::QUICK_CARD_GAP);
+        float x = 60.0f + i * (kCardW + kCardGap);
         bool focused = state.focusQuickStrip && (i == state.quickStripIndex);
-        DrawLiquidGlassCard(x, FenixTheme::BOTTOM_ROW_Y, FenixTheme::QUICK_CARD_W, FenixTheme::QUICK_CARD_H, focused);
-        DrawRect(x, FenixTheme::BOTTOM_ROW_Y, FenixTheme::QUICK_CARD_W, 4.0f, kQuickAccents[i]);
-        g_fonts.DrawText(x + 14.0f, FenixTheme::BOTTOM_ROW_Y + 34.0f, kQuickLabels[i],
-                         focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY, 0.86f);
+        DrawDropShadow(x, kStripY, kCardW, kCardH, focused ? 10.0f : 5.0f);
+        DrawRoundedRectGradient(x, kStripY, kCardW, kCardH, 14.0f, kQuickTop[i], kQuickBot[i]);
+        DrawRoundedRing(x, kStripY, kCardW, kCardH, 14.0f, 1.2f, 0x44FFFFFF);
+        if (focused) {
+            DrawFocusRing(x, kStripY, kCardW, kCardH, 14.0f);
+        }
+        g_fonts.DrawText(x + 16.0f, kStripY + 36.0f, kQuickLabels[i], 0xFFFFFFFF, 0.96f);
     }
 
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(740.0f, FenixTheme::FOOTER_BAR_Y + 10.0f, 11.0f, FenixFont::XboxButton::Start);
-    g_fonts.DrawText(760.0f, FenixTheme::FOOTER_BAR_Y, FenixI18n::Tr(FenixI18n::Key::BtnSettings), FenixTheme::COLOR_TEXT_SECONDARY, 0.88f);
-    g_fonts.DrawText(1030.0f, FenixTheme::FOOTER_BAR_Y, state.activeUser.gamertag, FenixTheme::COLOR_TEXT_PRIMARY, 0.88f);
+    g_fonts.DrawXboxButtonGlyph(740.0f, 668.0f, 11.0f, FenixFont::XboxButton::Start);
+    g_fonts.DrawText(760.0f, 658.0f, FenixI18n::Tr(FenixI18n::Key::BtnSettings), 0xCCFFFFFF, 0.88f);
+    g_fonts.DrawText(1030.0f, 658.0f, state.activeUser.gamertag, 0xFFFFFFFF, 0.88f);
 
     if (state.quickMenuOpen) {
         DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0x99000000);

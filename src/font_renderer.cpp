@@ -198,11 +198,25 @@ void FontRenderer::Shutdown() {
 void FontRenderer::DrawText(float x, float y, const std::string& text, uint32_t color, float scale) {
     if (!m_loaded || !m_device || text.empty()) return;
 
-    // Smooth anti-aliased 16x6 PNG font atlas path
+    // Smooth anti-aliased 16x6 proportional PNG font atlas path (Ubuntu Regular — PS5 SST style)
     if (m_atlasTex && m_vdeclTex && m_vsTex && m_psTex) {
-        const float cellH = 26.0f * scale;
-        const float cellW = 26.0f * scale;
-        const float stepX = 14.5f * scale;
+        static const float kGlyphAdv[95] = {
+            0.229f, 0.275f, 0.400f, 0.658f, 0.564f, 0.841f, 0.654f, 0.241f,
+            0.315f, 0.315f, 0.475f, 0.564f, 0.246f, 0.289f, 0.246f, 0.368f,
+            0.564f, 0.564f, 0.564f, 0.564f, 0.564f, 0.564f, 0.564f, 0.564f,
+            0.564f, 0.564f, 0.246f, 0.246f, 0.564f, 0.564f, 0.564f, 0.389f,
+            0.944f, 0.650f, 0.635f, 0.613f, 0.706f, 0.561f, 0.526f, 0.663f,
+            0.697f, 0.256f, 0.492f, 0.609f, 0.509f, 0.869f, 0.714f, 0.776f,
+            0.598f, 0.776f, 0.624f, 0.524f, 0.556f, 0.683f, 0.635f, 0.924f,
+            0.616f, 0.579f, 0.566f, 0.317f, 0.368f, 0.317f, 0.564f, 0.491f,
+            0.366f, 0.514f, 0.585f, 0.465f, 0.585f, 0.552f, 0.381f, 0.575f,
+            0.571f, 0.243f, 0.243f, 0.505f, 0.262f, 0.863f, 0.571f, 0.585f,
+            0.585f, 0.585f, 0.379f, 0.434f, 0.393f, 0.571f, 0.488f, 0.776f,
+            0.505f, 0.482f, 0.460f, 0.325f, 0.269f, 0.325f, 0.564f
+        };
+
+        const float emPx = 22.0f * scale;
+        const float cellPx = emPx * (64.0f / 40.0f);
         const float invCols = 1.0f / 16.0f;
         const float invRows = 1.0f / 6.0f;
         float curX = x;
@@ -213,8 +227,9 @@ void FontRenderer::DrawText(float x, float y, const std::string& text, uint32_t 
         for (std::size_t i = 0; i < text.size(); ++i) {
             unsigned char c = static_cast<unsigned char>(text[i]);
             if (c < 0x20 || c > 0x7E) c = '?';
+            int idx = static_cast<int>(c - 0x20);
+            float advPx = kGlyphAdv[idx] * emPx;
             if (c != ' ') {
-                int idx = static_cast<int>(c - 0x20);
                 int col = idx % 16;
                 int row = idx / 16;
                 float u0 = col * invCols;
@@ -222,18 +237,18 @@ void FontRenderer::DrawText(float x, float y, const std::string& text, uint32_t 
                 float u1 = (col + 1) * invCols;
                 float v1 = (row + 1) * invRows;
 
-                float gx = curX - (cellW - stepX) * 0.5f;
-                float gy = y - 2.0f * scale;
+                float gx = curX - (cellPx - advPx) * 0.5f;
+                float gy = y - emPx * 0.22f;
                 D3DCOLOR dcol = static_cast<D3DCOLOR>(color);
 
-                AtlasGlyphVertex vtx0 = { gx,         gy,         dcol, u0, v0 };
-                AtlasGlyphVertex vtx1 = { gx + cellW, gy,         dcol, u1, v0 };
-                AtlasGlyphVertex vtx2 = { gx,         gy + cellH, dcol, u0, v1 };
-                AtlasGlyphVertex vtx3 = { gx + cellW, gy + cellH, dcol, u1, v1 };
+                AtlasGlyphVertex vtx0 = { gx,          gy,          dcol, u0, v0 };
+                AtlasGlyphVertex vtx1 = { gx + cellPx, gy,          dcol, u1, v0 };
+                AtlasGlyphVertex vtx2 = { gx,          gy + cellPx, dcol, u0, v1 };
+                AtlasGlyphVertex vtx3 = { gx + cellPx, gy + cellPx, dcol, u1, v1 };
                 qv.push_back(vtx0); qv.push_back(vtx1); qv.push_back(vtx2);
                 qv.push_back(vtx1); qv.push_back(vtx3); qv.push_back(vtx2);
             }
-            curX += (c == ' ') ? (stepX * 0.65f) : stepX;
+            curX += advPx + 0.6f * scale;
         }
 
         if (!qv.empty()) {

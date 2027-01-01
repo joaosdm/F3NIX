@@ -6,7 +6,7 @@
 
 namespace FenixUpdater {
 
-static const char* const CURRENT_VERSION = "0.1.0-alpha";
+static const char* const CURRENT_VERSION = "0.2.0-alpha";
 
 struct UpdateInfo {
     bool available;

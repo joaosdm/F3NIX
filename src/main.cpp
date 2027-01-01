@@ -380,8 +380,29 @@ int main() {
         XINPUT_STATE pad;
         if (XInputGetState(0, &pad) == ERROR_SUCCESS) {
             static WORD prevButtons = 0;
-            WORD pressed = pad.Gamepad.wButtons & ~prevButtons;
-            prevButtons = pad.Gamepad.wButtons;
+            static WORD heldDir = 0;
+            static DWORD nextRepeatTick = 0;
+
+            // Merge Left Analog Stick into virtual D-Pad bits for natural PS5-style navigation
+            WORD curButtons = pad.Gamepad.wButtons;
+            if (pad.Gamepad.sThumbLX > 15000)  curButtons |= XINPUT_GAMEPAD_DPAD_RIGHT;
+            if (pad.Gamepad.sThumbLX < -15000) curButtons |= XINPUT_GAMEPAD_DPAD_LEFT;
+            if (pad.Gamepad.sThumbLY > 15000)  curButtons |= XINPUT_GAMEPAD_DPAD_UP;
+            if (pad.Gamepad.sThumbLY < -15000) curButtons |= XINPUT_GAMEPAD_DPAD_DOWN;
+
+            WORD pressed = curButtons & ~prevButtons;
+            WORD dirMask = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN |
+                           XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_DPAD_RIGHT;
+            WORD curDir = curButtons & dirMask;
+            DWORD nowInputTick = GetTickCount();
+            if (curDir != heldDir) {
+                heldDir = curDir;
+                nextRepeatTick = nowInputTick + 260;
+            } else if (curDir != 0 && nowInputTick >= nextRepeatTick) {
+                pressed |= curDir;
+                nextRepeatTick = nowInputTick + 100;
+            }
+            prevButtons = curButtons;
 
             if (state.updateModal.open) {
                 if (!state.updateModal.installing && (pressed & XINPUT_GAMEPAD_B)) {

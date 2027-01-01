@@ -195,8 +195,53 @@ void FontRenderer::Shutdown() {
     m_loaded = false;
 }
 
-void FontRenderer::DrawText(float x, float y, const std::string& text, uint32_t color, float scale) {
-    if (!m_loaded || !m_device || text.empty()) return;
+static std::string SanitizeUtf8ToAscii(const std::string& input) {
+    std::string out;
+    out.reserve(input.size());
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(input[i]);
+        if (c >= 0x20 && c <= 0x7E) {
+            out.push_back(static_cast<char>(c));
+        } else if (c == 0xC2 && i + 1 < input.size()) {
+            // Strip ® (C2 AE), © (C2 A9), NBSP (C2 A0) -> space
+            unsigned char n = static_cast<unsigned char>(input[++i]);
+            if (n == 0xA0) out.push_back(' ');
+        } else if (c == 0xC3 && i + 1 < input.size()) {
+            unsigned char n = static_cast<unsigned char>(input[++i]);
+            switch (n) {
+                case 0x80: case 0x81: case 0x82: case 0x83: case 0x84: out.push_back('A'); break;
+                case 0x87: out.push_back('C'); break;
+                case 0x88: case 0x89: case 0x8A: case 0x8B: out.push_back('E'); break;
+                case 0x8C: case 0x8D: case 0x8E: case 0x8F: out.push_back('I'); break;
+                case 0x91: out.push_back('N'); break;
+                case 0x92: case 0x93: case 0x94: case 0x95: case 0x96: out.push_back('O'); break;
+                case 0x99: case 0x9A: case 0x9B: case 0x9C: out.push_back('U'); break;
+                case 0xA0: case 0xA1: case 0xA2: case 0xA3: case 0xA4: out.push_back('a'); break;
+                case 0xA7: out.push_back('c'); break;
+                case 0xA8: case 0xA9: case 0xAA: case 0xAB: out.push_back('e'); break;
+                case 0xAC: case 0xAD: case 0xAE: case 0xAF: out.push_back('i'); break;
+                case 0xB1: out.push_back('n'); break;
+                case 0xB2: case 0xB3: case 0xB4: case 0xB5: case 0xB6: out.push_back('o'); break;
+                case 0xB9: case 0xBA: case 0xBB: case 0xBC: out.push_back('u'); break;
+                default: break;
+            }
+        } else if (c == 0xE2 && i + 2 < input.size()) {
+            // Strip ™ (E2 84 A2), convert smart dashes/quotes to ASCII
+            unsigned char n1 = static_cast<unsigned char>(input[i + 1]);
+            unsigned char n2 = static_cast<unsigned char>(input[i + 2]);
+            i += 2;
+            if (n1 == 0x80 && (n2 == 0x93 || n2 == 0x94)) out.push_back('-');
+            else if (n1 == 0x80 && (n2 == 0x98 || n2 == 0x99)) out.push_back('\'');
+            else if (n1 == 0x80 && (n2 == 0x9C || n2 == 0x9D)) out.push_back('"');
+        }
+    }
+    return out;
+}
+
+void FontRenderer::DrawText(float x, float y, const std::string& rawText, uint32_t color, float scale) {
+    if (!m_loaded || !m_device || rawText.empty()) return;
+    std::string text = SanitizeUtf8ToAscii(rawText);
+    if (text.empty()) return;
 
     // Smooth anti-aliased 16x6 proportional PNG font atlas path (Ubuntu Regular — PS5 SST style)
     if (m_atlasTex && m_vdeclTex && m_vsTex && m_psTex) {

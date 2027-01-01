@@ -694,7 +694,9 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
                     if len(rel_parts) == 2 and rel_parts[0].lower() == "covers":
                         m = re.fullmatch(r"([0-9A-Fa-f]{8})\.jpg", rel_parts[1])
                         if m and _allow_rate(_UPSTREAM_HITS, self._client_ip(), MAX_UPSTREAM_PER_MIN, 60.0):
-                            fetch_cover_from_xboxunity(m.group(1), target)
+                            if not fetch_cover_from_xboxunity(m.group(1), target):
+                                # Fallback for homebrew/ports (e.g. Cuphead) or titles missing on XboxUnity
+                                fetch_backdrop_for_title(m.group(1), target)
                     elif len(rel_parts) == 2 and rel_parts[0].lower() == "backdrops":
                         m = re.fullmatch(r"([0-9A-Fa-f]{8})\.jpg", rel_parts[1])
                         if m and _allow_rate(_UPSTREAM_HITS, self._client_ip(), MAX_UPSTREAM_PER_MIN, 60.0):

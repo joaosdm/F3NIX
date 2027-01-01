@@ -32,6 +32,10 @@ static FenixAssets::TextureCache g_textures;
 static FenixFont::FontRenderer g_fonts;
 static std::set<std::string> g_knownPresentFiles;
 static std::map<std::string, DWORD> g_missingFileNextCheck;
+static int g_lastSelectedIdx = -1;
+static DWORD g_selectionChangedTick = 0;
+static IDirect3DTexture9* g_activeBackdropTex = NULL;
+static bool g_activeBackdropIsWrap = false;
 
 static IDirect3DTexture9* TryLoadCachedFile(const std::string& path) {
     if (path.empty()) return NULL;
@@ -926,15 +930,30 @@ void Renderer::RenderFrame(const AppState& state) {
     DrawRectGradient(0.0f, 0.0f, 540.0f, 220.0f, 0x22FF6B2B, 0x00060911);
 
     if (!state.filteredIndices.empty()) {
-        const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
-        bool bgIsWrap = false;
-        IDirect3DTexture9* bgTex = ResolveGameArtwork(active, true, &bgIsWrap);
-        if (bgTex) {
-            if (bgIsWrap) {
+        int selIdx = state.selectedIndex;
+        DWORD nowTick = GetTickCount();
+        if (selIdx != g_lastSelectedIdx) {
+            g_lastSelectedIdx = selIdx;
+            g_selectionChangedTick = nowTick;
+        }
+        const FenixScanner::GameEntry& active = state.games[state.filteredIndices[selIdx]];
+        // Debounce new USB backdrop decode by 160ms so rapid Left/Right scrolling stays locked at 60 FPS!
+        std::string bdPath = !active.titleId.empty() ? ("game:\\Assets\\Backdrops\\" + active.titleId + ".jpg") : "";
+        bool bdAlreadyInRam = !bdPath.empty() && (g_knownPresentFiles.find(bdPath) != g_knownPresentFiles.end());
+        if (bdAlreadyInRam || (nowTick - g_selectionChangedTick) >= 160 || !g_activeBackdropTex) {
+            bool bgIsWrap = false;
+            IDirect3DTexture9* resolvedBg = ResolveGameArtwork(active, true, &bgIsWrap);
+            if (resolvedBg || (nowTick - g_selectionChangedTick) >= 160) {
+                g_activeBackdropTex = resolvedBg;
+                g_activeBackdropIsWrap = bgIsWrap;
+            }
+        }
+        if (g_activeBackdropTex) {
+            if (g_activeBackdropIsWrap) {
                 // Clean bannerless HD front artwork crop (zero back-cover text or green Xbox bar!)
-                DrawTexturedRectUV(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, bgTex, 0.55f, 0.16f, 0.98f, 0.88f);
+                DrawTexturedRectUV(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, g_activeBackdropTex, 0.55f, 0.16f, 0.98f, 0.88f);
             } else {
-                DrawTexturedRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, bgTex);
+                DrawTexturedRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, g_activeBackdropTex);
             }
             // Light cinematic vignette so the full-screen wallpaper shines vibrantly
             DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 140.0f, 0x88060911, 0x00060911);

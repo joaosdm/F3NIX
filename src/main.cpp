@@ -466,6 +466,11 @@ int main() {
         if (state.splashActive && frameCount >= 54) {
             state.splashActive = false;
         }
+        if (state.screenshotFlashDelay > 0) {
+            state.screenshotFlashDelay--;
+        } else if (state.screenshotFlashFrames > 0) {
+            state.screenshotFlashFrames--;
+        }
         if (frameCount % 60 == 0) {
             state.temps = FenixSMC::ReadTemperatures();
         }
@@ -487,9 +492,9 @@ int main() {
                     snapHoldStart = nowSnapTick;
                 } else if (nowSnapTick - snapHoldStart >= 1200 && nowSnapTick >= snapCooldownUntil) {
                     BroadcastScreenshotTrigger();
-                    // Delay visual shutter flash by 450ms so the saved PNG is 100% clean, then glow borders for 1s!
-                    state.screenshotFlashStart = nowSnapTick + 450;
-                    state.screenshotFlashEnd   = nowSnapTick + 1450;
+                    // Frame-counted delay (8 frames) + 90 rendered frames (~1.5s) so XBDM transfer pause never skips the flash!
+                    state.screenshotFlashDelay  = 8;
+                    state.screenshotFlashFrames = 90;
                     snapCooldownUntil = nowSnapTick + 3500;
                     snapHoldStart = 0;
                 }

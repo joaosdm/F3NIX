@@ -1056,25 +1056,24 @@ void Renderer::Shutdown() {
 }
 
 static void DrawScreenshotFeedbackOverlay(const AppState& state) {
-    DWORD now = GetTickCount();
-    if (state.screenshotFlashEnd == 0 || now < state.screenshotFlashStart || now > state.screenshotFlashEnd) {
+    if (state.screenshotFlashDelay > 0 || state.screenshotFlashFrames <= 0) {
         return;
     }
-    // Crisp glowing camera-shutter border frame around all 4 edges + top-center toast pill
-    const float b = 8.0f;
+    // Crisp glowing camera-shutter border frame around all 4 edges + top-center toast pill on TV!
+    const float b = 10.0f;
     DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, b, 0xEE38BDF8);
     DrawRect(0.0f, FenixTheme::SCREEN_H - b, FenixTheme::SCREEN_W, b, 0xEE38BDF8);
     DrawRect(0.0f, 0.0f, b, FenixTheme::SCREEN_H, 0xEE38BDF8);
     DrawRect(FenixTheme::SCREEN_W - b, 0.0f, b, FenixTheme::SCREEN_H, 0xEE38BDF8);
-    DrawRoundedRing(6.0f, 6.0f, FenixTheme::SCREEN_W - 12.0f, FenixTheme::SCREEN_H - 12.0f, 14.0f, 3.0f, 0xFFFFFFFF);
+    DrawRoundedRing(8.0f, 8.0f, FenixTheme::SCREEN_W - 16.0f, FenixTheme::SCREEN_H - 16.0f, 14.0f, 3.0f, 0xFFFFFFFF);
 
-    float pw = 292.0f, ph = 42.0f;
+    float pw = 310.0f, ph = 44.0f;
     float px = (FenixTheme::SCREEN_W - pw) * 0.5f;
     float py = 20.0f;
-    DrawRoundedRectGradient(px, py, pw, ph, 21.0f, 0xEE0E172B, 0xF5070B14);
-    DrawRoundedRing(px, py, pw, ph, 21.0f, 1.5f, 0xEE38BDF8);
-    DrawRoundedRect(px + 16.0f, py + 15.0f, 12.0f, 12.0f, 6.0f, 0xFF4ADE80);
-    g_fonts.DrawText(px + 38.0f, py + 10.0f, "Screenshot salvo no PC!", 0xFFFFFFFF, 0.90f);
+    DrawRoundedRectGradient(px, py, pw, ph, 22.0f, 0xF00E172B, 0xF8070B14);
+    DrawRoundedRing(px, py, pw, ph, 22.0f, 1.8f, 0xFF38BDF8);
+    DrawRoundedRect(px + 16.0f, py + 16.0f, 12.0f, 12.0f, 6.0f, 0xFF4ADE80);
+    g_fonts.DrawText(px + 38.0f, py + 11.0f, "Screenshot salvo no PC!", 0xFFFFFFFF, 0.92f);
 }
 
 void Renderer::RenderFrame(const AppState& state) {

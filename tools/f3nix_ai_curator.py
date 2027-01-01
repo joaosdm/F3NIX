@@ -25,8 +25,10 @@ from pathlib import Path
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("F3NIX_CURATOR_MODEL", "gemini-2.5-flash").strip()
 IMAGEN_MODEL = os.environ.get("F3NIX_IMAGEN_MODEL", "gemini-2.5-flash-image").strip()
-MAX_AI_REVIEWS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_AI", "20"))
-MAX_AI_GENS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_GEN", "15"))
+MAX_AI_REVIEWS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_AI", "12"))
+MAX_AI_GENS_PER_RUN = int(os.environ.get("F3NIX_CURATOR_MAX_GEN", "5"))
+AI_COOLDOWN_SECONDS = float(os.environ.get("F3NIX_CURATOR_SLEEP", "6.0"))
+_HIT_RATE_LIMIT = False
 
 
 def jpeg_dimensions(path: Path) -> tuple[int, int]:
@@ -183,8 +185,10 @@ def fetch_hd_cover(title: str, dest: Path) -> bool:
 
 def generate_ai_artwork(title: str, dest: Path, is_backdrop: bool) -> bool:
     """Fallback: generates faithful high-resolution key art via Gemini Flash Image when no official HD art is available."""
-    if not GEMINI_API_KEY:
+    global _HIT_RATE_LIMIT
+    if not GEMINI_API_KEY or _HIT_RATE_LIMIT:
         return False
+    time.sleep(AI_COOLDOWN_SECONDS)
     if is_backdrop:
         prompt = (
             f'Generate a 16:9 widescreen cinematic high-resolution key art wallpaper faithfully inspired by the video game "{title}". '
@@ -226,14 +230,20 @@ def generate_ai_artwork(title: str, dest: Path, is_backdrop: bool) -> bool:
                     return True
         return False
     except Exception as exc:
-        print(f"  [AI-GEN-WARN] AI art generation failed for {title}: {exc}")
+        if "429" in str(exc):
+            _HIT_RATE_LIMIT = True
+            print(f"  [AI-GEN-LIMIT] Hit Gemini 429 rate limit — pausing image generation until next cron run.")
+        else:
+            print(f"  [AI-GEN-WARN] AI art generation failed for {title}: {exc}")
         return False
 
 
 def review_with_gemini(title: str, img_path: Path) -> dict | None:
     """Uses Gemini Vision REST API to verify wallpaper quality and game match."""
-    if not GEMINI_API_KEY:
+    global _HIT_RATE_LIMIT
+    if not GEMINI_API_KEY or _HIT_RATE_LIMIT:
         return None
+    time.sleep(AI_COOLDOWN_SECONDS)
     b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
     prompt = (
         f'You are a strict QA curator for a PS5-style Xbox 360 dashboard. '
@@ -267,7 +277,11 @@ def review_with_gemini(title: str, img_path: Path) -> dict | None:
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         return json.loads(text)
     except Exception as exc:
-        print(f"  [AI-WARN] Gemini review failed for {title}: {exc}")
+        if "429" in str(exc):
+            _HIT_RATE_LIMIT = True
+            print(f"  [AI-LIMIT] Hit Gemini 429 rate limit — stopping AI reviews for this run.")
+        else:
+            print(f"  [AI-WARN] Gemini review failed for {title}: {exc}")
         return None
 
 

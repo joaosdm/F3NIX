@@ -245,8 +245,48 @@ static void ShutdownNetworkStack() {
 #endif
 }
 
+#include <fstream>
+#include <set>
+
+static std::set<std::string> g_hiddenGames;
+
+static std::string GameHideKey(const FenixScanner::GameEntry& g) {
+    return !g.titleId.empty() ? g.titleId : g.title;
+}
+
+static void LoadHiddenGames() {
+    g_hiddenGames.clear();
+    std::ifstream in("game:\\hidden.txt");
+    if (!in.is_open()) return;
+    std::string line;
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line[line.size() - 1] == '\r' || line[line.size() - 1] == '\n')) {
+            line.erase(line.size() - 1);
+        }
+        if (!line.empty()) g_hiddenGames.insert(line);
+    }
+}
+
+static void HideGameForever(const FenixScanner::GameEntry& g) {
+    std::string key = GameHideKey(g);
+    if (key.empty()) return;
+    g_hiddenGames.insert(key);
+    std::ofstream out("game:\\hidden.txt", std::ios::trunc);
+    if (!out.is_open()) return;
+    for (std::set<std::string>::const_iterator it = g_hiddenGames.begin(); it != g_hiddenGames.end(); ++it) {
+        out << *it << "\n";
+    }
+}
+
 static void RefreshFiltered(FenixUI::AppState& state) {
-    state.filteredIndices = FenixScanner::FilterByCategory(state.games, state.activeCategory);
+    std::vector<int> raw = FenixScanner::FilterByCategory(state.games, state.activeCategory);
+    state.filteredIndices.clear();
+    for (std::size_t i = 0; i < raw.size(); ++i) {
+        const FenixScanner::GameEntry& g = state.games[raw[i]];
+        if (g_hiddenGames.find(GameHideKey(g)) == g_hiddenGames.end()) {
+            state.filteredIndices.push_back(raw[i]);
+        }
+    }
     if (state.selectedIndex >= static_cast<int>(state.filteredIndices.size())) {
         state.selectedIndex = 0;
     }
@@ -335,6 +375,7 @@ int main() {
         state.settings.lastCategory % static_cast<int>(FenixScanner::Category::Count)
     );
 
+    LoadHiddenGames();
     state.games = FenixCache::LoadLibrary();
     if (state.games.empty()) {
         state.games = FenixScanner::ScanAllDefaultPaths();
@@ -717,9 +758,9 @@ int main() {
                 if (pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START)) {
                     state.quickMenuOpen = false;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
-                    state.quickMenuCursor = (state.quickMenuCursor + 1) % 4;
+                    state.quickMenuCursor = (state.quickMenuCursor + 1) % 5;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
-                    state.quickMenuCursor = (state.quickMenuCursor + 3) % 4;
+                    state.quickMenuCursor = (state.quickMenuCursor + 4) % 5;
                 } else if (pressed & XINPUT_GAMEPAD_A) {
                     if (state.quickMenuCursor == 0 && !state.filteredIndices.empty()) {
                         // Edit game name via native Xbox 360 Virtual Keyboard
@@ -747,14 +788,20 @@ int main() {
                         if (hOne) CloseHandle(hOne);
                         else delete oneTask;
                         state.quickMenuOpen = false;
-                    } else if (state.quickMenuCursor == 2) {
+                    } else if (state.quickMenuCursor == 2 && !state.filteredIndices.empty()) {
+                        // Hide game/app persistently (game:\hidden.txt)
+                        int idx = state.filteredIndices[state.selectedIndex];
+                        HideGameForever(state.games[idx]);
+                        RefreshFiltered(state);
+                        state.quickMenuOpen = false;
+                    } else if (state.quickMenuCursor == 3) {
                         // Open System Settings screen
                         state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
                         state.settingsScreen.selectedIndex = 0;
                         state.settingsScreen.statusMessage.clear();
                         state.quickMenuOpen = false;
                         state.activeScreen = FenixUI::Screen::Settings;
-                    } else if (state.quickMenuCursor == 3 && !state.filteredIndices.empty()) {
+                    } else if (state.quickMenuCursor == 4 && !state.filteredIndices.empty()) {
                         // Uninstall game (confirmation dialog)
                         state.quickMenuOpen = false;
                         state.deleteConfirmOpen = true;
@@ -766,11 +813,11 @@ int main() {
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
                     state.focusQuickStrip = false;
                 } else if (state.focusQuickStrip) {
-                    if ((pressed & XINPUT_GAMEPAD_DPAD_RIGHT) && state.quickStripIndex < 5) {
-                        state.quickStripIndex++;
+                    if (pressed & XINPUT_GAMEPAD_DPAD_RIGHT) {
+                        state.quickStripIndex = (state.quickStripIndex + 1) % 6;
                     }
-                    if ((pressed & XINPUT_GAMEPAD_DPAD_LEFT) && state.quickStripIndex > 0) {
-                        state.quickStripIndex--;
+                    if (pressed & XINPUT_GAMEPAD_DPAD_LEFT) {
+                        state.quickStripIndex = (state.quickStripIndex + 5) % 6;
                     }
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (state.quickStripIndex == 0) {
@@ -800,12 +847,12 @@ int main() {
                         }
                     }
                 } else {
-                    if ((pressed & XINPUT_GAMEPAD_DPAD_RIGHT) &&
-                        state.selectedIndex + 1 < static_cast<int>(state.filteredIndices.size())) {
-                        state.selectedIndex++;
+                    if ((pressed & XINPUT_GAMEPAD_DPAD_RIGHT) && !state.filteredIndices.empty()) {
+                        state.selectedIndex = (state.selectedIndex + 1) % static_cast<int>(state.filteredIndices.size());
                     }
-                    if ((pressed & XINPUT_GAMEPAD_DPAD_LEFT) && state.selectedIndex > 0) {
-                        state.selectedIndex--;
+                    if ((pressed & XINPUT_GAMEPAD_DPAD_LEFT) && !state.filteredIndices.empty()) {
+                        int n = static_cast<int>(state.filteredIndices.size());
+                        state.selectedIndex = (state.selectedIndex + n - 1) % n;
                     }
                     if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
                         int next = (static_cast<int>(state.activeCategory) + 1) %

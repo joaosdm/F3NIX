@@ -72,27 +72,50 @@ def save_jpeg(dest: Path, img_bytes: bytes, min_w: int = 0, min_h: int = 0, requ
     return True
 
 
+def _norm_tokens(text: str) -> list[str]:
+    s = re.sub(r"[™®©'’:,.\-_/()]", " ", text.lower())
+    roman = {"ii": "2", "iii": "3", "iv": "4", "vi": "6", "vii": "7"}
+    return [roman.get(t, t) for t in s.split() if t and t not in ("the", "edition", "xbox", "360", "hd")]
+
+
 def steam_find_appid(query: str) -> str:
     clean = re.sub(r"[™®©]", "", query)
     clean = re.sub(r"\s*\([^)]*\)", "", clean).strip()
-    queries = [clean]
-    if ":" in clean:
-        queries.append(clean.split(":", 1)[0].strip())
-    for q_text in queries:
-        if not q_text:
+    q_toks = _norm_tokens(clean)
+    q_set = set(q_toks)
+    q_nums = {t for t in q_toks if t.isdigit()}
+    if not q_set:
+        return ""
+    url = f"https://store.steampowered.com/api/storesearch/?term={urllib.parse.quote(clean)}&l=english&cc=US"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "F3NIX-Curator/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            items = (json.loads(resp.read().decode("utf-8", errors="ignore")).get("items") or [])
+    except Exception:
+        return ""
+    best_id, best_score = "", 0.0
+    for item in items[:12]:
+        name = str(item.get("name", ""))
+        cand_id = str(item.get("id", "")).strip()
+        if not cand_id.isdigit() or not name:
             continue
-        url = f"https://store.steampowered.com/api/storesearch/?term={urllib.parse.quote(q_text)}&l=english&cc=US"
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "F3NIX-Curator/1.0"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                items = (json.loads(resp.read().decode("utf-8", errors="ignore")).get("items") or [])
-            if items:
-                cand = str(items[0].get("id", "")).strip()
-                if cand.isdigit():
-                    return cand
-        except Exception:
+        c_toks = _norm_tokens(name)
+        c_set = set(c_toks)
+        c_nums = {t for t in c_toks if t.isdigit()}
+        if q_nums != c_nums:
             continue
-    return ""
+        extra = c_set - q_set
+        missing = q_set - c_set
+        overlap = len(q_set & c_set)
+        if overlap == 0:
+            continue
+        score = (2.0 * overlap) / (len(q_set) + len(c_set))
+        if extra and not missing and len(q_set) <= 3:
+            score -= 0.25 * len(extra)
+        if score > best_score:
+            best_score = score
+            best_id = cand_id
+    return best_id if best_score >= 0.72 else ""
 
 
 def fetch_hd_backdrop(title: str, dest: Path, skip_urls: set[str] | None = None) -> bool:
@@ -111,9 +134,6 @@ def fetch_hd_backdrop(title: str, dest: Path, skip_urls: set[str] | None = None)
                 app_obj = (json.loads(resp.read().decode("utf-8", errors="ignore")).get(appid) or {}).get("data") or {}
             if app_obj.get("background_raw"):
                 candidates.insert(1, str(app_obj["background_raw"]))
-            for shot in (app_obj.get("screenshots") or [])[:3]:
-                if shot.get("path_full"):
-                    candidates.append(str(shot["path_full"]))
         except Exception:
             pass
 
@@ -155,12 +175,14 @@ def review_with_gemini(title: str, img_path: Path) -> dict | None:
         return None
     b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
     prompt = (
-        f'You are a strict QA curator for a PS5-style game console dashboard. '
-        f'Evaluate this wallpaper image for the video game "{title}". '
+        f'You are a strict QA curator for a PS5-style Xbox 360 dashboard. '
+        f'Evaluate this wallpaper image for the EXACT game "{title}" (Xbox 360 era). '
         f'Return ONLY valid JSON with keys: '
-        f'"ok" (boolean: true ONLY if this is high-quality, sharp, clean artwork that clearly belongs to "{title}" without watermarks or wrong-game art), '
+        f'"ok" (boolean: true ONLY if this is clean, high-resolution, text-free key artwork belonging specifically to "{title}" — '
+        f'MUST return false if it is a DIFFERENT sequel/game in the same franchise like Watch Dogs Legion instead of Watch Dogs 1 or wrong Call of Duty, '
+        f'OR if it is a gameplay screenshot with HUD/menus, OR a zoomed-in DVD box cover with giant title text, OR blurry/low-res), '
         f'"reason" (short string), '
-        f'"better_query" (clean English game name to search on Steam if ok is false, else "").'
+        f'"better_query" (exact English title to search if ok is false, else "").'
     )
     payload = {
         "contents": [{
@@ -254,6 +276,11 @@ def main() -> int:
                             fixed_bgs += 1
                             digest = sha256_file(bg_path)
                             print(f"  [AI-FIX] Replaced backdrop for {tid} using query '{alt_q}'")
+                        else:
+                            # Remove mismatched/ugly backdrop rather than showing wrong game art!
+                            bg_path.unlink(missing_ok=True)
+                            digest = ""
+                            print(f"  [AI-DEL] Removed mismatched/low-quality backdrop for {tid} ({title})")
                     state[tid] = {"title": title, "bg_sha256": digest, "ok": ok, "reason": reason, "ts": int(time.time())}
                     state_file.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
 

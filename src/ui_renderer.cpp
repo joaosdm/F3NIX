@@ -36,12 +36,17 @@ static int g_lastSelectedIdx = -1;
 static DWORD g_selectionChangedTick = 0;
 static IDirect3DTexture9* g_activeBackdropTex = NULL;
 static bool g_activeBackdropIsWrap = false;
+static int g_frameTexLoads = 0;
 
 static IDirect3DTexture9* TryLoadCachedFile(const std::string& path) {
     if (path.empty()) return NULL;
     // Fast RAM path: already known on disk -> TextureCache returns RAM pointer in O(log N) with ZERO USB I/O!
     if (g_knownPresentFiles.find(path) != g_knownPresentFiles.end()) {
         return g_textures.GetOrLoadFromFile(path);
+    }
+    // Budget: decode at most 1 new image from USB per frame so scrolling stays locked at 60 FPS!
+    if (g_frameTexLoads >= 1) {
+        return NULL;
     }
     // Missing file cooldown: never hit USB more than once every 6 seconds per missing file!
     DWORD now = GetTickCount();
@@ -51,6 +56,7 @@ static IDirect3DTexture9* TryLoadCachedFile(const std::string& path) {
     }
     DWORD attr = GetFileAttributesA(path.c_str());
     if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+        g_frameTexLoads++;
         g_knownPresentFiles.insert(path);
         g_missingFileNextCheck.erase(path);
         return g_textures.GetOrLoadFromFile(path);
@@ -344,17 +350,16 @@ static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, b
     if (outIsWrapCover) *outIsWrapCover = false;
     std::string artId = ResolveArtId(g);
     if (preferBg) {
-        if (!g.bgPath.empty()) {
+        if (!g.bgPath.empty() && g.bgPath.find("Covers\\") == std::string::npos) {
             IDirect3DTexture9* t = TryLoadCachedFile(g.bgPath);
-            if (t) {
-                if (outIsWrapCover && g.bgPath.find("Covers\\") != std::string::npos) *outIsWrapCover = true;
-                return t;
-            }
+            if (t) return t;
         }
         if (!artId.empty()) {
             IDirect3DTexture9* t = TryLoadCachedFile("game:\\Assets\\Backdrops\\" + artId + ".jpg");
             if (t) return t;
         }
+        // Never stretch a box cover or 64x64 icon as a full-screen wallpaper!
+        return NULL;
     }
     if (!g.coverPath.empty()) {
         IDirect3DTexture9* t = TryLoadCachedFile(g.coverPath);
@@ -873,6 +878,7 @@ void Renderer::RenderFrame(const AppState& state) {
 #ifdef _XBOX
     if (!g_device) return;
 
+    g_frameTexLoads = 0;
     g_device->Clear(0, NULL, D3DCLEAR_TARGET, FenixTheme::COLOR_BG_BASE, 1.0f, 0);
     g_device->BeginScene();
     SetColorPipeline();
@@ -951,16 +957,15 @@ void Renderer::RenderFrame(const AppState& state) {
             g_selectionChangedTick = nowTick;
         }
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[selIdx]];
-        // Debounce new USB backdrop decode by 160ms so rapid Left/Right scrolling stays locked at 60 FPS!
-        std::string bdPath = !active.titleId.empty() ? ("game:\\Assets\\Backdrops\\" + active.titleId + ".jpg") : "";
+        // Debounce new USB backdrop decode by 320ms so rapid Left/Right scrolling stays 100% fluid!
+        std::string artId = ResolveArtId(active);
+        std::string bdPath = !artId.empty() ? ("game:\\Assets\\Backdrops\\" + artId + ".jpg") : "";
         bool bdAlreadyInRam = !bdPath.empty() && (g_knownPresentFiles.find(bdPath) != g_knownPresentFiles.end());
-        if (bdAlreadyInRam || (nowTick - g_selectionChangedTick) >= 160 || !g_activeBackdropTex) {
+        if (bdAlreadyInRam || (nowTick - g_selectionChangedTick) >= 320) {
             bool bgIsWrap = false;
             IDirect3DTexture9* resolvedBg = ResolveGameArtwork(active, true, &bgIsWrap);
-            if (resolvedBg || (nowTick - g_selectionChangedTick) >= 160) {
-                g_activeBackdropTex = resolvedBg;
-                g_activeBackdropIsWrap = bgIsWrap;
-            }
+            g_activeBackdropTex = resolvedBg;
+            g_activeBackdropIsWrap = bgIsWrap;
         }
         if (g_activeBackdropTex) {
             if (g_activeBackdropIsWrap) {
@@ -1007,14 +1012,16 @@ void Renderer::RenderFrame(const AppState& state) {
     g_fonts.DrawText(990.0f, 24.0f, tempBuf, 0xEEFFFFFF, 0.85f);
     g_fonts.DrawText(1136.0f, 22.0f, clockBuf, 0xFFFFFFFF, 1.10f);
 
-    // Larger, Bannerless PS5-style Rounded Game Carousel (132px focused, 96px idle)
+    // Larger, Bannerless PS5-style Rounded Game Carousel (infinite wrap-around display!)
     const float kTileRowY = 76.0f;
     const float kFocusSz  = 132.0f;
     const float kIdleSz   = 96.0f;
     const float kTileGap  = 16.0f;
     float curX = 56.0f;
-    for (int i = state.selectedIndex; i < static_cast<int>(state.filteredIndices.size()) && curX < FenixTheme::SCREEN_W - 56.0f; ++i) {
-        bool focused = (!state.focusQuickStrip) && (i == state.selectedIndex);
+    int totalGames = static_cast<int>(state.filteredIndices.size());
+    for (int step = 0; step < totalGames && curX < FenixTheme::SCREEN_W - 56.0f; ++step) {
+        int i = (state.selectedIndex + step) % totalGames;
+        bool focused = (!state.focusQuickStrip) && (step == 0);
         float size = focused ? kFocusSz : kIdleSz;
         float rad  = focused ? 18.0f : 14.0f;
         const FenixScanner::GameEntry& g = state.games[state.filteredIndices[i]];
@@ -1024,25 +1031,20 @@ void Renderer::RenderFrame(const AppState& state) {
 
         DrawLiquidGlassCard(curX, kTileRowY, size, size, focused, coverTex, isWrapCover, rad);
         if (!coverTex) {
-            g_fonts.DrawText(curX + 10.0f, kTileRowY + 12.0f,
-                             FenixScanner::GameTypeBadge(g.type),
-                             focused ? 0xFFFF6B2B : 0xAA38BDF8, 0.72f);
             std::string shortTitle = g.title.size() > 13 ? (g.title.substr(0, 12) + ".") : g.title;
-            g_fonts.DrawText(curX + 10.0f, kTileRowY + size - 28.0f,
-                             shortTitle, 0xFFFFFFFF, 0.76f);
+            g_fonts.DrawText(curX + 10.0f, kTileRowY + size - 30.0f,
+                             shortTitle, 0xFFFFFFFF, 0.78f);
         }
         curX += size + kTileGap;
     }
 
-    // Hero Title & Clean Subtitle (with soft drop shadow)
+    // Hero Title & Clean Subtitle (without GOD/XBLA/XEX technical badges)
     const float kHeroY = 334.0f;
     if (!state.filteredIndices.empty()) {
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
         g_fonts.DrawText(58.0f, kHeroY + 2.0f, active.title, 0xAA000000, 1.85f);
         g_fonts.DrawText(56.0f, kHeroY, active.title, 0xFFFFFFFF, 1.85f);
         std::string playStr = state.playtime.FormatPlaytime(active.titleId.empty() ? active.title : active.titleId);
-        playStr += "   |   ";
-        playStr += FenixScanner::GameTypeBadge(active.type);
         g_fonts.DrawText(58.0f, kHeroY + 52.0f, playStr, 0xCCFFFFFF, 0.92f);
     } else {
         g_fonts.DrawText(56.0f, kHeroY, "F3NIX Next-Gen", 0xFFFFFFFF, 1.85f);
@@ -1103,7 +1105,7 @@ void Renderer::RenderFrame(const AppState& state) {
 
     if (state.quickMenuOpen) {
         DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xAA04070E);
-        float mw = 480.0f, mh = 340.0f;
+        float mw = 480.0f, mh = 392.0f;
         float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
         float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
         DrawRoundedRectGradient(mx, my, mw, mh, 18.0f, 0xEE10192D, 0xF5070B14);
@@ -1116,24 +1118,25 @@ void Renderer::RenderFrame(const AppState& state) {
         g_fonts.DrawText(mx + 26.0f, my + 24.0f, hdrTitle, 0xFFFFFFFF, 1.15f);
         DrawRect(mx + 26.0f, my + 60.0f, mw - 52.0f, 1.0f, 0x33FFFFFF);
 
-        static const char* kOptItems[4] = {
+        static const char* kOptItems[5] = {
             "Editar Nome do Jogo",
             "Atualizar Capa e Wallpaper",
+            "Ocultar Jogo",
             "Configuracoes do Sistema",
             "Desinstalar Jogo"
         };
-        for (int i = 0; i < 4; ++i) {
-            float ry = my + 78.0f + i * 52.0f;
+        for (int i = 0; i < 5; ++i) {
+            float ry = my + 76.0f + i * 52.0f;
             bool sel = (i == state.quickMenuCursor);
             if (sel) {
                 DrawRoundedRectGradient(mx + 20.0f, ry, mw - 40.0f, 44.0f, 12.0f,
-                    (i == 3) ? 0xCCEF4444 : 0xDDFF6B2B,
-                    (i == 3) ? 0xCC991B1B : 0xDDE04E14);
+                    (i == 4) ? 0xCCEF4444 : 0xDDFF6B2B,
+                    (i == 4) ? 0xCC991B1B : 0xDDE04E14);
             } else {
                 DrawRoundedRect(mx + 20.0f, ry, mw - 40.0f, 44.0f, 12.0f, 0x44152238);
             }
             g_fonts.DrawText(mx + 38.0f, ry + 11.0f, kOptItems[i],
-                sel ? 0xFFFFFFFF : ((i == 3) ? 0xFFFCA5A5 : 0xDDFFFFFF), 0.95f);
+                sel ? 0xFFFFFFFF : ((i == 4) ? 0xFFFCA5A5 : 0xDDFFFFFF), 0.95f);
         }
 
         SetColorPipeline();

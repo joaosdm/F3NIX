@@ -183,26 +183,59 @@ def _resolve_title_for_id(title_id: str, title_hint: str = "") -> str:
     return title
 
 
+def _norm_tokens(text: str) -> list[str]:
+    s = re.sub(r"[™®©'’:,.\-_/()]", " ", text.lower())
+    roman = {"ii": "2", "iii": "3", "iv": "4", "vi": "6", "vii": "7"}
+    toks = [roman.get(t, t) for t in s.split() if t and t not in ("the", "edition", "xbox", "360", "hd")]
+    return toks
+
+
 def _steam_find_appid(title: str) -> str:
     clean = re.sub(r"[™®©]", "", title)
     clean = re.sub(r"\s*\([^)]*\)", "", clean).strip()
-    queries = [clean]
-    if ":" in clean:
-        queries.append(clean.split(":", 1)[0].strip())
-    for q_text in queries:
-        if not q_text:
-            continue
-        q = urllib.parse.quote(q_text)
-        search_url = f"https://store.steampowered.com/api/storesearch/?term={q}&l=english&cc=US"
-        req = urllib.request.Request(search_url, headers={"User-Agent": "F3NIX-ArtCache/1.0"})
+    if not clean:
+        return ""
+    q_toks = _norm_tokens(clean)
+    q_set = set(q_toks)
+    q_nums = {t for t in q_toks if t.isdigit()}
+    if not q_set:
+        return ""
+
+    url = f"https://store.steampowered.com/api/storesearch/?term={urllib.parse.quote(clean)}&l=english&cc=US"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "F3NIX-ArtCache/1.0"})
         with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        items = data.get("items") or []
-        if items:
-            cand = str(items[0].get("id", "")).strip()
-            if cand.isdigit():
-                return cand
-    return ""
+            items = (json.loads(resp.read().decode("utf-8", errors="ignore")).get("items") or [])
+    except Exception:
+        return ""
+
+    best_id = ""
+    best_score = 0.0
+    for item in items[:12]:
+        name = str(item.get("name", ""))
+        cand_id = str(item.get("id", "")).strip()
+        if not cand_id.isdigit() or not name:
+            continue
+        c_toks = _norm_tokens(name)
+        c_set = set(c_toks)
+        c_nums = {t for t in c_toks if t.isdigit()}
+        # Strict sequel number match (prevents Watch Dogs 1 -> Watch Dogs 2/Legion, COD 4 -> BO3, etc.)
+        if q_nums != c_nums:
+            continue
+        # Reject extra sequel/spinoff subtitles when query has none (e.g. "Watch Dogs" vs "Watch Dogs: Legion")
+        extra = c_set - q_set
+        missing = q_set - c_set
+        overlap = len(q_set & c_set)
+        if overlap == 0:
+            continue
+        score = (2.0 * overlap) / (len(q_set) + len(c_set))
+        if extra and not missing and len(q_set) <= 3:
+            score -= 0.25 * len(extra)
+        if score > best_score:
+            best_score = score
+            best_id = cand_id
+
+    return best_id if best_score >= 0.72 else ""
 
 
 def fetch_steam_cover(title_id: str, dest: Path, title_hint: str = "") -> bool:
@@ -217,7 +250,6 @@ def fetch_steam_cover(title_id: str, dest: Path, title_hint: str = "") -> bool:
         candidates = [
             f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900_2x.jpg",
             f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900.jpg",
-            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/header.jpg",
         ]
         for img_url in candidates:
             try:
@@ -233,7 +265,7 @@ def fetch_steam_cover(title_id: str, dest: Path, title_hint: str = "") -> bool:
 
 
 def fetch_backdrop_for_title(title_id: str, dest: Path, title_hint: str = "") -> bool:
-    """Fetches a clean 16:9 HD wallpaper (library_hero or 1080p screenshot) via Steam public store API."""
+    """Fetches ONLY clean 16:9 HD hero artwork (never HUD screenshots or text-heavy headers)."""
     try:
         title = _resolve_title_for_id(title_id, title_hint)
         if not title:
@@ -253,9 +285,6 @@ def fetch_backdrop_for_title(title_id: str, dest: Path, title_hint: str = "") ->
             with urllib.request.urlopen(det_req, timeout=8) as det_resp:
                 det_data = json.loads(det_resp.read().decode("utf-8", errors="ignore"))
             app_obj = (det_data.get(appid) or {}).get("data") or {}
-            shots = app_obj.get("screenshots") or []
-            if shots and shots[0].get("path_full"):
-                candidates.append(str(shots[0]["path_full"]))
             if app_obj.get("background_raw"):
                 candidates.insert(1, str(app_obj["background_raw"]))
         except Exception:
@@ -265,7 +294,7 @@ def fetch_backdrop_for_title(title_id: str, dest: Path, title_hint: str = "") ->
             try:
                 img_req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
                 with urllib.request.urlopen(img_req, timeout=12) as img_resp:
-                    if _save_jpeg(dest, img_resp.read(), min_bytes=8192):
+                    if _save_jpeg(dest, img_resp.read(), min_bytes=12000):
                         return True
             except Exception:
                 continue

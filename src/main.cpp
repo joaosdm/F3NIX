@@ -487,7 +487,10 @@ int main() {
                     snapHoldStart = nowSnapTick;
                 } else if (nowSnapTick - snapHoldStart >= 1200 && nowSnapTick >= snapCooldownUntil) {
                     BroadcastScreenshotTrigger();
-                    snapCooldownUntil = nowSnapTick + 3000;
+                    // Delay visual shutter flash by 450ms so the saved PNG is 100% clean, then glow borders for 1s!
+                    state.screenshotFlashStart = nowSnapTick + 450;
+                    state.screenshotFlashEnd   = nowSnapTick + 1450;
+                    snapCooldownUntil = nowSnapTick + 3500;
                     snapHoldStart = 0;
                 }
             } else {

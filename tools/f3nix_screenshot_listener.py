@@ -40,6 +40,8 @@ def main() -> int:
             ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
             out_file = str(OUT_DIR / f"f3nix_{ts}.png")
             print(f"[F3NIX-SNAP] Trigger received from {xbox_ip} -> capturing {out_file} ...")
+            import time
+            time.sleep(0.18)
             capture_screenshot(out_file, xbox_ip)
             print(f"[F3NIX-SNAP] Saved {out_file}!")
             if shutil.which("notify-send"):

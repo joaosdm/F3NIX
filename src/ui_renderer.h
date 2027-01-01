@@ -131,6 +131,8 @@ struct AppState {
     bool splashActive;
     bool launchIniFound;
     bool liveblockActive;
+    uint32_t screenshotFlashStart;
+    uint32_t screenshotFlashEnd;
 
     FileManagerState fileManager;
     CloudBrowserState cloudBrowser;
@@ -147,7 +149,8 @@ struct AppState {
           activeCategory(FenixScanner::Category::Games), selectedIndex(0), scrollOffset(0.0f),
           quickMenuOpen(false), quickMenuCursor(0), deleteConfirmOpen(false),
           deleteInProgress(false), deleteDone(false), deleteSuccess(false), deleteProgress(0.0f),
-          splashActive(true), launchIniFound(false), liveblockActive(false) {
+          splashActive(true), launchIniFound(false), liveblockActive(false),
+          screenshotFlashStart(0), screenshotFlashEnd(0) {
         temps.cpu = 0.0f; temps.gpu = 0.0f; temps.edram = 0.0f; temps.chassis = 0.0f;
     }
 };

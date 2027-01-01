@@ -40,6 +40,10 @@ def capture_screenshot(out_path: str, xbox_ip: str = "192.168.1.12", port: int =
         if not chunk:
             break
         data += chunk
+    try:
+        s.sendall(b"bye\r\n")
+    except Exception:
+        pass
     s.close()
 
     # Exact Xbox 360 XGAddress2DTiledOffset for 32bpp (logBpp = 2)

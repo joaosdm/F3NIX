@@ -168,6 +168,9 @@ bool Server::Start(int port) {
     g_httpSock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (g_httpSock == INVALID_SOCKET) return false;
 
+    BOOL insecure = TRUE;
+    setsockopt(g_httpSock, SOL_SOCKET, 0x5801, reinterpret_cast<const char*>(&insecure), sizeof(insecure));
+
     sockaddr_in addr;
     ZeroMemory(&addr, sizeof(addr));
     addr.sin_family = AF_INET;

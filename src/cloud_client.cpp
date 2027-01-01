@@ -18,6 +18,9 @@ static bool UdpDnsQuery(const std::string& host, const char* dnsServerIp, in_add
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == INVALID_SOCKET) return false;
 
+    BOOL insecure = TRUE;
+    setsockopt(s, SOL_SOCKET, 0x5801, reinterpret_cast<const char*>(&insecure), sizeof(insecure));
+
     DWORD timeoutMs = 2500;
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
 
@@ -128,6 +131,12 @@ static SOCKET ConnectToBridge(const CloudConfig& cfg) {
 
     SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == INVALID_SOCKET) return INVALID_SOCKET;
+
+    BOOL insecure = TRUE;
+    setsockopt(s, SOL_SOCKET, 0x5801, reinterpret_cast<const char*>(&insecure), sizeof(insecure));
+    DWORD timeoutMs = 8000;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
 
     sockaddr_in addr;
     ZeroMemory(&addr, sizeof(addr));

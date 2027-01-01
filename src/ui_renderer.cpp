@@ -1077,6 +1077,14 @@ void Renderer::RenderFrame(const AppState& state) {
     static const char* kQuickLabels[6] = {
         "File Manager", "F3NIX Cloud", "Stream Play", "Orbita", "Emulators", "Settings"
     };
+    static const char* kQuickIcons[6] = {
+        "game:\\Assets\\icons\\icon_files.png",
+        "game:\\Assets\\icons\\icon_cloud.png",
+        "game:\\Assets\\icons\\icon_stream.png",
+        "game:\\Assets\\icons\\icon_orbita.png",
+        "game:\\Assets\\icons\\icon_emus.png",
+        "game:\\Assets\\icons\\icon_settings.png"
+    };
     const float kStripY = 544.0f;
     const float kCardW  = 184.0f;
     const float kCardH  = 94.0f;
@@ -1087,15 +1095,20 @@ void Renderer::RenderFrame(const AppState& state) {
         DrawDropShadow(x, kStripY, kCardW, kCardH, focused ? 10.0f : 5.0f);
         if (focused) {
             DrawRoundedRectGradient(x, kStripY, kCardW, kCardH, 14.0f, 0xDD1A2742, 0xEE0B1222);
-            DrawRoundedRect(x + 16.0f, kStripY + 12.0f, 32.0f, 3.0f, 1.5f, 0xFFFF6B2B);
             DrawFocusRing(x, kStripY, kCardW, kCardH, 14.0f);
         } else {
             DrawRoundedRectGradient(x, kStripY, kCardW, kCardH, 14.0f, 0xBA0E1628, 0xD8070B14);
-            DrawRoundedRect(x + 16.0f, kStripY + 12.0f, 24.0f, 3.0f, 1.5f, (i % 2 == 0) ? 0x9938BDF8 : 0x99FF6B2B);
             DrawRoundedRing(x, kStripY, kCardW, kCardH, 14.0f, 1.1f, 0x2AFFFFFF);
         }
-        g_fonts.DrawText(x + 16.0f, kStripY + 42.0f, kQuickLabels[i],
-                         focused ? 0xFFFFFFFF : 0xCCFFFFFF, 0.94f);
+        IDirect3DTexture9* ico = TryLoadCachedFile(kQuickIcons[i]);
+        if (ico) {
+            DrawTexturedRect(x + 14.0f, kStripY + 14.0f, 34.0f, 34.0f, ico);
+            g_fonts.DrawText(x + 14.0f, kStripY + 58.0f, kQuickLabels[i],
+                             focused ? 0xFFFFFFFF : 0xCCFFFFFF, 0.88f);
+        } else {
+            g_fonts.DrawText(x + 16.0f, kStripY + 42.0f, kQuickLabels[i],
+                             focused ? 0xFFFFFFFF : 0xCCFFFFFF, 0.94f);
+        }
     }
 
     SetColorPipeline();

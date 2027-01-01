@@ -377,7 +377,15 @@ int main() {
 
     LoadHiddenGames();
     state.games = FenixCache::LoadLibrary();
-    if (state.games.empty()) {
+    bool needsRescan = state.games.empty();
+    for (std::size_t i = 0; !needsRescan && i < state.games.size(); ++i) {
+        if (state.games[i].titleId == "FFFE07D1" || state.games[i].titleId == "FFFE07D2" ||
+            state.games[i].title.find("Progress Cache") != std::string::npos ||
+            state.games[i].title.find('_') != std::string::npos) {
+            needsRescan = true;
+        }
+    }
+    if (needsRescan) {
         state.games = FenixScanner::ScanAllDefaultPaths();
         FenixCache::SaveLibrary(state.games);
     }

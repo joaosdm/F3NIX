@@ -48,6 +48,43 @@ static std::string ReadXexTitleId(const std::string& xexPath) {
     return result;
 }
 
+static std::string CleanGameTitle(const std::string& raw) {
+    std::string out;
+    out.reserve(raw.size());
+    bool capNext = true;
+    for (std::size_t i = 0; i < raw.size(); ++i) {
+        char c = raw[i];
+        if (c == '_' || c == '.') c = ' ';
+        if (c == ' ') {
+            if (!out.empty() && out[out.size() - 1] != ' ') {
+                out.push_back(' ');
+                capNext = true;
+            }
+        } else {
+            if (capNext && c >= 'a' && c <= 'z') {
+                c = static_cast<char>(c - 'a' + 'A');
+            }
+            out.push_back(c);
+            capNext = false;
+        }
+    }
+    while (!out.empty() && out[out.size() - 1] == ' ') out.erase(out.size() - 1);
+    return out;
+}
+
+static bool IsSystemOrCacheTitle(const std::string& titleId, const std::string& title) {
+    if (titleId == "FFFE07D1" || titleId == "FFFE07D2" || titleId == "00000000") return true;
+    std::string low = title;
+    for (std::size_t i = 0; i < low.size(); ++i) {
+        if (low[i] >= 'A' && low[i] <= 'Z') low[i] = static_cast<char>(low[i] - 'A' + 'a');
+    }
+    if (low.find("progress cache") != std::string::npos) return true;
+    if (low.find("title context") != std::string::npos) return true;
+    if (low.find("system update") != std::string::npos) return true;
+    if (low.find("avatar item") != std::string::npos) return true;
+    return false;
+}
+
 static bool CompareGamesByTitle(const GameEntry& a, const GameEntry& b) {
     return a.title < b.title;
 }
@@ -67,11 +104,13 @@ void ScanXexDirectory(const std::string& rootPath, GameType::Value type, std::ve
             DWORD attr = GetFileAttributesA(xexPath.c_str());
             if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
                 GameEntry entry;
-                entry.title = fd.cFileName;
+                entry.title = CleanGameTitle(fd.cFileName);
                 entry.execPath = xexPath;
                 entry.titleId = ReadXexTitleId(xexPath);
                 entry.type = type;
-                out.push_back(entry);
+                if (!IsSystemOrCacheTitle(entry.titleId, entry.title)) {
+                    out.push_back(entry);
+                }
             }
         }
     } while (FindNextFileA(hFind, &fd));
@@ -95,13 +134,16 @@ static void ScanStfsSubfolder(const std::string& folder, GameType::Value type, s
             FenixSTFS::PackageInfo pkg = FenixSTFS::ReadPackageHeader(filePath);
             if (pkg.valid) {
                 GameEntry entry;
-                entry.title = !pkg.displayName.empty() ? pkg.displayName : pkg.titleName;
-                if (entry.title.empty()) entry.title = fd.cFileName;
+                std::string rawTitle = !pkg.displayName.empty() ? pkg.displayName : pkg.titleName;
+                if (rawTitle.empty()) rawTitle = fd.cFileName;
+                entry.title = CleanGameTitle(rawTitle);
                 entry.execPath = filePath;
                 entry.titleId = FenixSTFS::FormatTitleId(pkg.titleId);
                 entry.type = type;
                 entry.embeddedIconPng = pkg.thumbnailPng;
-                out.push_back(entry);
+                if (!IsSystemOrCacheTitle(entry.titleId, entry.title)) {
+                    out.push_back(entry);
+                }
             }
         }
     } while (FindNextFileA(hFind, &fd));

@@ -74,13 +74,23 @@ def save_jpeg(dest: Path, img_bytes: bytes, min_w: int = 0, min_h: int = 0, requ
 
 def _norm_tokens(text: str) -> list[str]:
     s = re.sub(r"[™®©'’:,.\-_/()]", " ", text.lower())
+    s = re.sub(r"\bfortnite\s*s\d+\b", "fortnite", s)
+    s = re.sub(r"\bgta\b", "grand theft auto", s)
     roman = {"ii": "2", "iii": "3", "iv": "4", "vi": "6", "vii": "7"}
-    return [roman.get(t, t) for t in s.split() if t and t not in ("the", "edition", "xbox", "360", "hd")]
+    stop = {"the", "edition", "xbox", "360", "hd", "ptbr", "pt", "br", "dublado", "legendado", "scholarship"}
+    return [roman.get(t, t) for t in s.split() if t and t not in stop]
 
 
 def steam_find_appid(query: str) -> str:
     clean = re.sub(r"[™®©]", "", query)
-    clean = re.sub(r"\s*\([^)]*\)", "", clean).strip()
+    clean = re.sub(r"\s*\([^)]*\)", "", clean)
+    clean = re.sub(r"[_\-]+", " ", clean)
+    clean = re.sub(r"\b(PTBR|PT-BR|DUBLADO|LEGENDADO)\b", "", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bFortniteS\d+\b", "Fortnite", clean, flags=re.IGNORECASE)
+    clean = re.sub(r"\bGTA\b", "Grand Theft Auto", clean, flags=re.IGNORECASE)
+    if "bomba patch" in clean.lower():
+        clean = "Pro Evolution Soccer 2013"
+    clean = " ".join(clean.split()).strip()
     q_toks = _norm_tokens(clean)
     q_set = set(q_toks)
     q_nums = {t for t in q_toks if t.isdigit()}
@@ -115,7 +125,7 @@ def steam_find_appid(query: str) -> str:
         if score > best_score:
             best_score = score
             best_id = cand_id
-    return best_id if best_score >= 0.72 else ""
+    return best_id if best_score >= 0.58 else ""
 
 
 def fetch_hd_backdrop(title: str, dest: Path, skip_urls: set[str] | None = None) -> bool:

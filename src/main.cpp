@@ -1,3 +1,4 @@
+#include "achievements.h"
 #include "app_manager.h"
 #include "cloud_client.h"
 #include "cloud_saves.h"
@@ -865,6 +866,12 @@ int main() {
     RefreshFiltered(state);
     state.temps = FenixSMC::ReadTemperatures();
     state.activeUser = FenixProfile::ReadActiveUser();
+    FenixAchievements::LoadFenixAchievements();
+    FenixAchievements::UnlockFenixAchievement("first_boot", state.achievementToast);
+    if (state.games.size() >= 10) {
+        FenixAchievements::UnlockFenixAchievement("collector_10", state.achievementToast);
+    }
+    state.profileGamerscore = FenixAchievements::ReadProfileGamerscore() + FenixAchievements::GetFenixBonusGamerscore();
     state.streamPlay.config.hostIp = state.settings.cloudHost.empty() ? "192.168.1.10" : state.settings.cloudHost;
     state.streamPlay.statusMessage = FenixI18n::Tr(FenixI18n::Key::StreamIdle);
 
@@ -901,6 +908,7 @@ int main() {
         }
         if (state.playBtnPressFrames > 0) state.playBtnPressFrames--;
         if (state.optBtnPressFrames > 0)  state.optBtnPressFrames--;
+        FenixAchievements::TickPopup(state.achievementToast);
         if (frameCount % 60 == 0) {
             state.temps = FenixSMC::ReadTemperatures();
         }
@@ -1100,6 +1108,8 @@ int main() {
                                 cb.currentPath = "/";
                                 RefreshCloudBrowser(cb, state.settings);
                                 cb.statusMessage = "Sua nuvem pessoal foi conectada com sucesso!";
+                                FenixAchievements::UnlockFenixAchievement("cloud_paired", state.achievementToast);
+                                state.profileGamerscore = FenixAchievements::ReadProfileGamerscore() + FenixAchievements::GetFenixBonusGamerscore();
                             } else if (resp == "EXPIRED") {
                                 cb.statusMessage = "Codigo expirado. Pressione B e tente novamente.";
                             }
@@ -1429,6 +1439,8 @@ int main() {
                 } else if (ss.installDone) {
                     if (pressed & (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B)) {
                         if (ss.installSuccess) {
+                            FenixAchievements::UnlockFenixAchievement("store_install", state.achievementToast);
+                            state.profileGamerscore = FenixAchievements::ReadProfileGamerscore() + FenixAchievements::GetFenixBonusGamerscore();
                             state.games = FenixScanner::ScanAllDefaultPaths();
                             FenixCache::SaveLibrary(state.games);
                             RefreshFiltered(state);
@@ -1613,13 +1625,22 @@ int main() {
                         state.deleteConfirmOpen = false;
                     }
                 }
+            } else if (state.achievementsModalOpen) {
+                if (pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_A)) {
+                    state.achievementsModalOpen = false;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
+                    int total = static_cast<int>(state.achievementsModalData.items.size());
+                    if (state.achievementsScroll + 6 < total) state.achievementsScroll++;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+                    if (state.achievementsScroll > 0) state.achievementsScroll--;
+                }
             } else if (state.quickMenuOpen) {
                 if (pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START)) {
                     state.quickMenuOpen = false;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
-                    state.quickMenuCursor = (state.quickMenuCursor + 1) % 5;
+                    state.quickMenuCursor = (state.quickMenuCursor + 1) % 6;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
-                    state.quickMenuCursor = (state.quickMenuCursor + 4) % 5;
+                    state.quickMenuCursor = (state.quickMenuCursor + 5) % 6;
                 } else if (pressed & XINPUT_GAMEPAD_A) {
                     if (state.quickMenuCursor == 0 && !state.filteredIndices.empty()) {
                         // Edit game name via native Xbox 360 Virtual Keyboard
@@ -1661,7 +1682,33 @@ int main() {
                         state.settingsScreen.statusMessage.clear();
                         state.quickMenuOpen = false;
                         state.activeScreen = FenixUI::Screen::Settings;
-                    } else if (state.quickMenuCursor == 4 && !state.filteredIndices.empty()) {
+                    } else if (state.quickMenuCursor == 4) {
+                        // Open Achievements modal (real offline Xbox 360 profile GPD or F3NIX achievements)
+                        state.quickMenuOpen = false;
+                        state.achievementsScroll = 0;
+                        FenixAchievements::GameAchievementSummary sum;
+                        if (!state.filteredIndices.empty()) {
+                            const FenixScanner::GameEntry& g = state.games[state.filteredIndices[state.selectedIndex]];
+                            state.achievementsModalTitle = g.title;
+                            if (!g.titleId.empty()) {
+                                sum = FenixAchievements::ReadGameAchievements(g.titleId);
+                            }
+                        }
+                        if (sum.items.empty()) {
+                            state.achievementsModalTitle = "F3NIX Dashboard";
+                            sum.items = FenixAchievements::GetFenixAchievements();
+                            sum.totalCount = static_cast<int>(sum.items.size());
+                            for (std::size_t ai = 0; ai < sum.items.size(); ++ai) {
+                                sum.totalG += sum.items[ai].gamerscore;
+                                if (sum.items[ai].unlocked) {
+                                    sum.unlockedCount++;
+                                    sum.earnedG += sum.items[ai].gamerscore;
+                                }
+                            }
+                        }
+                        state.achievementsModalData = sum;
+                        state.achievementsModalOpen = true;
+                    } else if (state.quickMenuCursor == 5 && !state.filteredIndices.empty()) {
                         // Uninstall game (confirmation dialog)
                         state.quickMenuOpen = false;
                         state.deleteConfirmOpen = true;

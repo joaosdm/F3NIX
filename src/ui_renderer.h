@@ -1,5 +1,6 @@
 #pragma once
 
+#include "achievements.h"
 #include "cloud_client.h"
 #include "config.h"
 #include "emulator_hub.h"
@@ -183,6 +184,13 @@ struct AppState {
     int playBtnPressFrames;
     int optBtnPressFrames;
 
+    int profileGamerscore;
+    bool achievementsModalOpen;
+    std::string achievementsModalTitle;
+    FenixAchievements::GameAchievementSummary achievementsModalData;
+    int achievementsScroll;
+    FenixAchievements::ToastPopup achievementToast;
+
     FileManagerState fileManager;
     CloudBrowserState cloudBrowser;
     StreamPlayState streamPlay;
@@ -201,7 +209,8 @@ struct AppState {
           deleteInProgress(false), deleteDone(false), deleteSuccess(false), deleteProgress(0.0f),
           splashActive(true), launchIniFound(false), liveblockActive(false),
           screenshotFlashDelay(0), screenshotFlashFrames(0),
-          playBtnPressFrames(0), optBtnPressFrames(0) {
+          playBtnPressFrames(0), optBtnPressFrames(0),
+          profileGamerscore(0), achievementsModalOpen(false), achievementsScroll(0) {
         temps.cpu = 0.0f; temps.gpu = 0.0f; temps.edram = 0.0f; temps.chassis = 0.0f;
     }
 };

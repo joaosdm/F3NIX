@@ -1829,6 +1829,35 @@ void Renderer::Shutdown() {
 }
 
 #ifdef _XBOX
+static void DrawAchievementToastOverlay(const FenixAchievements::ToastPopup& toast) {
+    if (!toast.active || toast.framesRemaining <= 0) return;
+    int elapsed = toast.totalFrames - toast.framesRemaining;
+    float slide = 1.0f;
+    if (elapsed < 18) {
+        slide = static_cast<float>(elapsed) / 18.0f;
+    } else if (toast.framesRemaining < 18) {
+        slide = static_cast<float>(toast.framesRemaining) / 18.0f;
+    }
+
+    float tw = 490.0f, th = 76.0f;
+    float tx = (FenixTheme::SCREEN_W - tw) * 0.5f;
+    float targetY = FenixTheme::SCREEN_H - th - 46.0f;
+    float ty = targetY + (1.0f - slide) * 110.0f;
+
+    DrawRoundedRect(tx + 3.0f, ty + 6.0f, tw, th, 38.0f, 0xAA000000);
+    DrawRoundedRect(tx, ty, tw, th, 38.0f, 0xEE11161D);
+    DrawRoundedRing(tx, ty, tw, th, 38.0f, 2.5f, 0xFF22C55E);
+
+    DrawRoundedRect(tx + 12.0f, ty + 12.0f, 52.0f, 52.0f, 26.0f, 0xFF16A34A);
+    DrawRoundedRing(tx + 12.0f, ty + 12.0f, 52.0f, 52.0f, 26.0f, 2.0f, 0xFF86EFAC);
+    g_fonts.DrawText(tx + 28.0f, ty + 23.0f, "G", 0xFFFFFFFF, 1.32f);
+
+    g_fonts.DrawText(tx + 80.0f, ty + 15.0f, "CONQUISTA DESBLOQUEADA", 0xFF86EFAC, 0.78f);
+    char lineBuf[128];
+    F3NIX_SNPRINTF(lineBuf, sizeof(lineBuf), "%dG  -  %s", toast.gamerscore, TruncateText(toast.title, 30).c_str());
+    g_fonts.DrawText(tx + 80.0f, ty + 40.0f, lineBuf, 0xFFFFFFFF, 0.94f);
+}
+
 static void DrawScreenshotFeedbackOverlay(const AppState& state) {
     if (state.screenshotFlashDelay > 0 || state.screenshotFlashFrames <= 0) {
         return;
@@ -1910,6 +1939,7 @@ void Renderer::RenderFrame(const AppState& state) {
         else if (state.activeScreen == Screen::Store) RenderStoreScreen(state);
 
         DrawScreenTransitionFade(state.activeScreen);
+        DrawAchievementToastOverlay(state.achievementToast);
         DrawScreenshotFeedbackOverlay(state);
         g_device->EndScene();
         g_device->Present(NULL, NULL, NULL, NULL);
@@ -2014,13 +2044,16 @@ void Renderer::RenderFrame(const AppState& state) {
     char clockBuf[32];
     std::sprintf(clockBuf, "%02d:%02d", static_cast<int>(st.wHour), static_cast<int>(st.wMinute));
 
-    // Only show CPU temperature in HUD when Advanced Mode is active
-    if (state.settings.advancedMode) {
+    bool isOfflineUser = (state.activeUser.gamertag.find("Offline") != std::string::npos);
+    if (state.profileGamerscore > 0) {
+        char gsBuf[24];
+        F3NIX_SNPRINTF(gsBuf, sizeof(gsBuf), "%dG", state.profileGamerscore);
+        DrawBadge(862.0f, 22.0f, 94.0f, 26.0f, gsBuf, 0xCC14532D, 0xFF86EFAC);
+    } else if (state.settings.advancedMode) {
         char tempBuf[32];
         std::sprintf(tempBuf, "CPU %dC", static_cast<int>(state.temps.cpu));
         DrawBadge(860.0f, 22.0f, 96.0f, 26.0f, tempBuf, 0xAA12161F, TempColor(state.temps.cpu));
     }
-    bool isOfflineUser = (state.activeUser.gamertag.find("Offline") != std::string::npos);
     DrawRoundedRect(976.0f, 30.0f, 9.0f, 9.0f, 4.5f, isOfflineUser ? FenixTheme::COLOR_TEXT_MUTED : FenixTheme::COLOR_SUCCESS);
     g_fonts.DrawText(992.0f, 24.0f, TruncateText(state.activeUser.gamertag, 14),
                      FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
@@ -2223,7 +2256,7 @@ void Renderer::RenderFrame(const AppState& state) {
 
     if (state.quickMenuOpen) {
         DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xCC06080C);
-        float mw = 460.0f, mh = 380.0f;
+        float mw = 460.0f, mh = 432.0f;
         float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
         float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
         DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
@@ -2234,21 +2267,22 @@ void Renderer::RenderFrame(const AppState& state) {
         g_fonts.DrawText(mx + 24.0f, my + 22.0f, TruncateText(hdrTitle, 28), FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE);
         DrawRect(mx + 24.0f, my + 56.0f, mw - 48.0f, 1.0f, FenixTheme::COLOR_DIVIDER);
 
-        const FenixI18n::Key::Value optKeys[5] = {
-            FenixI18n::Key::OptEditName,
-            FenixI18n::Key::OptRefreshArt,
-            FenixI18n::Key::OptHideGame,
-            FenixI18n::Key::OptSystemSettings,
-            FenixI18n::Key::OptUninstall
+        const char* optLabels[6] = {
+            FenixI18n::Tr(FenixI18n::Key::OptEditName),
+            FenixI18n::Tr(FenixI18n::Key::OptRefreshArt),
+            FenixI18n::Tr(FenixI18n::Key::OptHideGame),
+            FenixI18n::Tr(FenixI18n::Key::OptSystemSettings),
+            "Conquistas (Gamerscore)",
+            FenixI18n::Tr(FenixI18n::Key::OptUninstall)
         };
-        for (int i = 0; i < 5; ++i) {
+        for (int i = 0; i < 6; ++i) {
             float ry = my + 72.0f + i * 50.0f;
             bool sel = (i == state.quickMenuCursor);
-            D3DCOLOR bg = sel ? ((i == 4) ? FenixTheme::COLOR_DANGER : FenixTheme::COLOR_SURFACE_FOCUS) : FenixTheme::COLOR_SURFACE_ALT;
+            D3DCOLOR bg = sel ? ((i == 5) ? FenixTheme::COLOR_DANGER : FenixTheme::COLOR_SURFACE_FOCUS) : FenixTheme::COLOR_SURFACE_ALT;
             DrawRoundedRect(mx + 20.0f, ry, mw - 40.0f, 42.0f, FenixTheme::RADIUS_SM, bg);
-            if (sel && i != 4) DrawFocusBarLeft(mx + 20.0f, ry + 7.0f, 28.0f);
-            g_fonts.DrawText(mx + 36.0f, ry + 10.0f, FenixI18n::Tr(optKeys[i]),
-                             sel ? 0xFFFFFFFF : ((i == 4) ? 0xFFFCA5A5 : FenixTheme::COLOR_TEXT_SECONDARY),
+            if (sel && i != 5) DrawFocusBarLeft(mx + 20.0f, ry + 7.0f, 28.0f);
+            g_fonts.DrawText(mx + 36.0f, ry + 10.0f, optLabels[i],
+                             sel ? 0xFFFFFFFF : ((i == 5) ? 0xFFFCA5A5 : FenixTheme::COLOR_TEXT_SECONDARY),
                              FenixTheme::FONT_BODY);
         }
 
@@ -2258,6 +2292,56 @@ void Renderer::RenderFrame(const AppState& state) {
         SetColorPipeline();
         g_fonts.DrawXboxButtonGlyph(mx + 196.0f, my + mh - 28.0f, 11.0f, FenixFont::XboxButton::B);
         g_fonts.DrawText(mx + 216.0f, my + mh - 38.0f, FenixI18n::Tr(FenixI18n::Key::BtnClose), FenixTheme::COLOR_TEXT_SECONDARY, 0.84f);
+    }
+
+    if (state.achievementsModalOpen) {
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xD806080C);
+        float mw = 840.0f, mh = 540.0f;
+        float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
+        float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
+        DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
+
+        const FenixAchievements::GameAchievementSummary& sum = state.achievementsModalData;
+        g_fonts.DrawText(mx + 28.0f, my + 24.0f, "Conquistas  -  " + TruncateText(state.achievementsModalTitle, 32),
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE);
+        char sumBuf[64];
+        F3NIX_SNPRINTF(sumBuf, sizeof(sumBuf), "%d / %d  (%dG / %dG)",
+                       sum.unlockedCount, sum.totalCount, sum.earnedG, sum.totalG);
+        DrawBadge(mx + mw - 236.0f, my + 24.0f, 208.0f, 28.0f, sumBuf, 0xCC14532D, 0xFF86EFAC);
+
+        float prog = (sum.totalCount > 0) ? (static_cast<float>(sum.unlockedCount) / static_cast<float>(sum.totalCount)) : 0.0f;
+        DrawProgressBar(mx + 28.0f, my + 66.0f, mw - 56.0f, 10.0f, prog, 0xFF22C55E);
+
+        int maxVis = 6;
+        int totalIt = static_cast<int>(sum.items.size());
+        if (totalIt == 0) {
+            g_fonts.DrawText(mx + 28.0f, my + 120.0f, "Nenhuma conquista registrada ainda para este titulo.",
+                             FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+        } else {
+            for (int row = 0; row < maxVis; ++row) {
+                int idx = state.achievementsScroll + row;
+                if (idx >= totalIt) break;
+                const FenixAchievements::AchievementItem& it = sum.items[idx];
+                float ry = my + 92.0f + row * 64.0f;
+                DrawRoundedRect(mx + 24.0f, ry, mw - 48.0f, 56.0f, 10.0f,
+                                it.unlocked ? 0xCC11261A : 0xAA12161F);
+                DrawRoundedRing(mx + 24.0f, ry, mw - 48.0f, 56.0f, 10.0f, 1.0f,
+                                it.unlocked ? 0xFF22C55E : FenixTheme::COLOR_BORDER_SUBTLE);
+                char gBuf[16];
+                F3NIX_SNPRINTF(gBuf, sizeof(gBuf), "%dG", it.gamerscore);
+                DrawBadge(mx + 36.0f, ry + 15.0f, 64.0f, 26.0f, gBuf,
+                          it.unlocked ? 0xFF16A34A : 0xFF1E293B, 0xFFFFFFFF);
+                g_fonts.DrawText(mx + 114.0f, ry + 8.0f, TruncateText(it.title, 44),
+                                 it.unlocked ? 0xFFFFFFFF : FenixTheme::COLOR_TEXT_SECONDARY, 0.88f);
+                g_fonts.DrawText(mx + 114.0f, ry + 32.0f, TruncateText(it.description, 64),
+                                 FenixTheme::COLOR_TEXT_MUTED, 0.72f);
+                g_fonts.DrawText(mx + mw - 146.0f, ry + 18.0f,
+                                 it.unlocked ? "DESBLOQUEADA" : "BLOQUEADA",
+                                 it.unlocked ? 0xFF86EFAC : FenixTheme::COLOR_TEXT_MUTED, 0.70f);
+            }
+        }
+        g_fonts.DrawText(mx + 28.0f, my + mh - 36.0f, "[Cima/Baixo] Rolar     [B] Fechar",
+                         FenixTheme::COLOR_TEXT_MUTED, 0.76f);
     }
 
     if (state.deleteConfirmOpen || state.deleteInProgress || state.deleteDone) {
@@ -2316,6 +2400,7 @@ void Renderer::RenderFrame(const AppState& state) {
     }
 
     DrawScreenTransitionFade(state.activeScreen);
+    DrawAchievementToastOverlay(state.achievementToast);
     DrawScreenshotFeedbackOverlay(state);
     g_device->EndScene();
 #ifdef F3NIX_DEV_CAPTURE

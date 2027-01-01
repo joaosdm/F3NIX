@@ -115,10 +115,20 @@ static bool TryResolveTranslationOverride(const char* rawPath, char* outDevicePa
     if (!ExtractGameRelativePath(rawPath, rel, sizeof(rel))) return false;
 
     char winPath[320];
+    // 1. Check Mods overlay first (Hdd1:\F3NIX\Mods\<TitleID>\<rel>)
+    _snprintf(winPath, sizeof(winPath), "Hdd1:\\F3NIX\\Mods\\%08X\\%s", tid, rel);
+    winPath[sizeof(winPath) - 1] = '\0';
+    DWORD attr = GetFileAttributesA(winPath);
+    if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+        _snprintf(outDevicePath, outSize, "\\Device\\Harddisk0\\Partition1\\F3NIX\\Mods\\%08X\\%s", tid, rel);
+        outDevicePath[outSize - 1] = '\0';
+        return true;
+    }
+
+    // 2. Check Translations overlay (Hdd1:\F3NIX\Translations\<TitleID>\<rel>)
     _snprintf(winPath, sizeof(winPath), "Hdd1:\\F3NIX\\Translations\\%08X\\%s", tid, rel);
     winPath[sizeof(winPath) - 1] = '\0';
-
-    DWORD attr = GetFileAttributesA(winPath);
+    attr = GetFileAttributesA(winPath);
     if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY)) {
         return false;
     }

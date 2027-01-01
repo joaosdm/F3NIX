@@ -315,7 +315,8 @@ bool InstallTranslationPackage(const FenixCloud::CloudConfig& cfg,
     }
 
     // Universal VFS overlay directory (works for GOD, XEX, XBLA, and Disc via f3nix_vfs.xex!)
-    std::string vfsRoot = "Hdd1:\\F3NIX\\Translations\\" + targetUpper;
+    bool isMod = (pkg.category == "Mod");
+    std::string vfsRoot = std::string(isMod ? "Hdd1:\\F3NIX\\Mods\\" : "Hdd1:\\F3NIX\\Translations\\") + targetUpper;
     CreateFoldersRecursive(vfsRoot);
 
     MultiFileCbCtx ctx;
@@ -363,14 +364,14 @@ bool InstallTranslationPackage(const FenixCloud::CloudConfig& cfg,
     }
     g_multiCbCtx = NULL;
 
-    // Write universal PT-BR installed marker
-    std::string marker = vfsRoot + "\\.f3nix_ptbr_installed";
+    // Write universal installed marker
+    std::string marker = vfsRoot + (isMod ? "\\.f3nix_mod_installed" : "\\.f3nix_ptbr_installed");
     FILE* mf = std::fopen(marker.c_str(), "w");
     if (mf) {
         std::fprintf(mf, "id=%s\ntitleId=%s\nmode=universal_vfs\n", pkg.id.c_str(), targetUpper.c_str());
         std::fclose(mf);
     }
-    outStatus = pkg.name + " instalada em Hdd1:\\F3NIX\\Translations\\" + targetUpper + " (modo universal).";
+    outStatus = pkg.name + (isMod ? " instalado na aba Mods (" : " instalada em ") + vfsRoot + ").";
     return okCount > 0;
 }
 

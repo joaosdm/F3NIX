@@ -1924,7 +1924,9 @@ void Renderer::RenderFrame(const AppState& state) {
     // ========================================================================
 
     bool gamesTab = (state.activeCategory == FenixScanner::Category::Games);
-    DrawCategoryFallbackBackdrop(!gamesTab);
+    bool emusTab  = (state.activeCategory == FenixScanner::Category::AppsAndEmus);
+    bool modsTab  = (state.activeCategory == FenixScanner::Category::Mods);
+    DrawCategoryFallbackBackdrop(emusTab);
 
     if (!state.filteredIndices.empty()) {
         int selIdx = state.selectedIndex;
@@ -1940,7 +1942,7 @@ void Renderer::RenderFrame(const AppState& state) {
         if (bdAlreadyInRam || (nowTick - g_selectionChangedTick) >= 320) {
             bool bgIsWrap = false;
             IDirect3DTexture9* resolvedBg = ResolveGameArtwork(active, true, &bgIsWrap);
-            if (!resolvedBg && !gamesTab) {
+            if (!resolvedBg && emusTab) {
                 // Emulators fallback: if an emulator artwork exists, use it subtly on the right
                 std::string emuArt = ResolveEmulatorArtPath(active.title);
                 if (!emuArt.empty()) resolvedBg = TryLoadCachedFile(emuArt);
@@ -1994,12 +1996,17 @@ void Renderer::RenderFrame(const AppState& state) {
                      gamesTab ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY,
                      gamesTab ? 1.06f : 0.96f);
     g_fonts.DrawText(324.0f, 25.0f, FenixI18n::Tr(FenixI18n::Key::TabEmulators),
-                     !gamesTab ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY,
-                     !gamesTab ? 1.06f : 0.96f);
+                     emusTab ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY,
+                     emusTab ? 1.06f : 0.96f);
+    g_fonts.DrawText(458.0f, 25.0f, "Mods",
+                     modsTab ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY,
+                     modsTab ? 1.06f : 0.96f);
     if (gamesTab) {
         DrawRoundedRect(224.0f, 54.0f, 64.0f, 3.0f, 1.5f, FenixTheme::COLOR_ACCENT_FENIX);
-    } else {
+    } else if (emusTab) {
         DrawRoundedRect(324.0f, 54.0f, 96.0f, 3.0f, 1.5f, FenixTheme::COLOR_FOCUS);
+    } else {
+        DrawRoundedRect(458.0f, 54.0f, 56.0f, 3.0f, 1.5f, FenixTheme::COLOR_ACCENT_FENIX);
     }
 
     SYSTEMTIME st;
@@ -2027,12 +2034,14 @@ void Renderer::RenderFrame(const AppState& state) {
         std::string playStr = state.playtime.FormatPlaytime(playKey);
         bool hasPlaytime = !playStr.empty() && playStr.find("0m") == std::string::npos && playStr.find("Never") == std::string::npos;
 
-        if (!gamesTab) {
+        if (emusTab) {
             if (active.isRomEntry && !active.subtitle.empty()) {
                 g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f, active.subtitle, FenixTheme::COLOR_FOCUS, 0.80f);
             } else {
                 g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f, "EMULADOR INSTALADO", FenixTheme::COLOR_FOCUS, 0.78f);
             }
+        } else if (modsTab) {
+            g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f, "MOD / TRADUCAO ATIVA", FenixTheme::COLOR_ACCENT_FENIX, 0.78f);
         } else if (hasPlaytime) {
             g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f,
                              FenixI18n::Tr(FenixI18n::Key::HomeContinuePlaying),
@@ -2042,7 +2051,7 @@ void Renderer::RenderFrame(const AppState& state) {
         g_fonts.DrawText(FenixTheme::MARGIN_X + 2.0f, heroY + 2.0f, TruncateText(active.title, 34), 0xBB000000, FenixTheme::FONT_HERO);
         g_fonts.DrawText(FenixTheme::MARGIN_X, heroY, TruncateText(active.title, 34), FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_HERO);
 
-        if (!gamesTab) {
+        if (emusTab) {
             if (active.isRomEntry && !active.subtitle.empty()) {
                 g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 56.0f, active.subtitle,
                                  FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
@@ -2052,6 +2061,10 @@ void Renderer::RenderFrame(const AppState& state) {
                 g_fonts.DrawText(FenixTheme::MARGIN_X + 128.0f, heroY + 58.0f,
                                  "Pronto para executar", FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
             }
+        } else if (modsTab) {
+            DrawBadge(FenixTheme::MARGIN_X, heroY + 56.0f, 116.0f, 24.0f, "MOD ATIVO", FenixTheme::COLOR_SUCCESS);
+            g_fonts.DrawText(FenixTheme::MARGIN_X + 128.0f, heroY + 58.0f,
+                             "Pressione A para jogar com mod/traducao", FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
         } else if (hasPlaytime) {
             g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 56.0f, playStr, FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
         }
@@ -2080,15 +2093,17 @@ void Renderer::RenderFrame(const AppState& state) {
         g_fonts.DrawText(optX + 36.0f, ctaY + 7.0f,
                          FenixI18n::Tr(FenixI18n::Key::BtnOptions), FenixTheme::COLOR_TEXT_SECONDARY, 0.84f);
     } else {
-        g_fonts.DrawText(FenixTheme::MARGIN_X, heroY, FenixI18n::Tr(FenixI18n::Key::HomeEmptyTitle),
+        g_fonts.DrawText(FenixTheme::MARGIN_X, heroY,
+                         modsTab ? "Nenhum mod instalado ainda" : FenixI18n::Tr(FenixI18n::Key::HomeEmptyTitle),
                          FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE);
-        g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 46.0f, FenixI18n::Tr(FenixI18n::Key::HomeEmptyHint),
+        g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 46.0f,
+                         modsTab ? "Abra a F3NIX Store para instalar Mods e Traducoes para seus jogos." : FenixI18n::Tr(FenixI18n::Key::HomeEmptyHint),
                          FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
     }
 
     // --- 2. Horizontal Game / Emulator Row ---
     // On Emulators tab, show sleek Emulator Filter Pills right above the infinite game tile carousel!
-    if (!gamesTab && state.emulatorGroups.size() > 1) {
+    if (emusTab && state.emulatorGroups.size() > 1) {
         float pillBarY = 356.0f;
         float gx = FenixTheme::MARGIN_X;
         int maxPills = static_cast<int>(state.emulatorGroups.size());
@@ -2119,10 +2134,10 @@ void Renderer::RenderFrame(const AppState& state) {
     float curX = FenixTheme::MARGIN_X;
     int totalGames = static_cast<int>(state.filteredIndices.size());
     bool hasAnyRom = false;
-    for (int k = 0; !gamesTab && k < totalGames; ++k) {
+    for (int k = 0; emusTab && k < totalGames; ++k) {
         if (state.games[state.filteredIndices[k]].isRomEntry) { hasAnyRom = true; break; }
     }
-    bool useSquareTiles = gamesTab || hasAnyRom;
+    bool useSquareTiles = gamesTab || modsTab || hasAnyRom;
     int maxVisible = useSquareTiles ? ((totalGames < 7) ? totalGames : 7) : ((totalGames < 5) ? totalGames : 5);
 
     for (int step = 0; step < maxVisible; ++step) {

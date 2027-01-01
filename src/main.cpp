@@ -121,6 +121,7 @@ static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<Feni
     FenixUI::StoreRow rowHomebrew;     rowHomebrew.title     = "Jogos Xbox 360 Gratuitos";
     FenixUI::StoreRow rowRetro;        rowRetro.title        = "Jogos Retro (Emuladores)";
     FenixUI::StoreRow rowTranslations; rowTranslations.title = "Traducoes PT-BR para Seus Jogos";
+    FenixUI::StoreRow rowMods;         rowMods.title         = "Mods para Seus Jogos";
     FenixUI::StoreRow rowUtilities;    rowUtilities.title    = "Utilitarios & Streaming";
     FenixUI::StoreRow rowInstalled;    rowInstalled.title    = "Emuladores & Apps Instalados";
 
@@ -138,7 +139,11 @@ static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<Feni
                 !HasNativeOrInstalledPortuguese(games, p.targetTitleId)) {
                 rowTranslations.items.push_back(p);
             }
-        } else if (p.category == "Utility" || p.category == "Mod") {
+        } else if (p.category == "Mod") {
+            if (UserOwnsTitleId(games, p.targetTitleId)) {
+                rowMods.items.push_back(p);
+            }
+        } else if (p.category == "Utility") {
             rowUtilities.items.push_back(p);
         }
     }
@@ -146,6 +151,7 @@ static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<Feni
     if (!rowHomebrew.items.empty())     ss.rows.push_back(rowHomebrew);
     if (!rowRetro.items.empty())        ss.rows.push_back(rowRetro);
     if (!rowTranslations.items.empty()) ss.rows.push_back(rowTranslations);
+    if (!rowMods.items.empty())         ss.rows.push_back(rowMods);
     if (!rowUtilities.items.empty())    ss.rows.push_back(rowUtilities);
     if (!rowInstalled.items.empty())    ss.rows.push_back(rowInstalled);
 
@@ -560,7 +566,7 @@ static DWORD WINAPI StoreInstallThreadProc(LPVOID param) {
     ss.installStatusDetail = "Conectando a F3NIX Store...";
 
     bool ok = false;
-    if (task->pkg.category == "Translation" && !task->pkg.targetTitleId.empty()) {
+    if ((task->pkg.category == "Translation" || task->pkg.category == "Mod") && !task->pkg.targetTitleId.empty()) {
         std::string msg;
         ok = FenixStore::InstallTranslationPackage(task->cfg, task->pkg, task->state->games, StoreInstallProgressCb, msg);
         ss.installProgress = 1.0f;

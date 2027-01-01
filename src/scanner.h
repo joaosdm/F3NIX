@@ -21,6 +21,7 @@ struct Category {
     enum Value {
         Games = 0,
         AppsAndEmus,
+        Mods,
         Count
     };
 };

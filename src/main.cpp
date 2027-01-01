@@ -249,6 +249,25 @@ static DWORD WINAPI UpdateInstallThreadProc(LPVOID param) {
 }
 #endif
 
+static void BroadcastScreenshotTrigger() {
+#ifdef _XBOX
+    SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s == INVALID_SOCKET) return;
+    BOOL insecure = TRUE;
+    BOOL bcast = TRUE;
+    setsockopt(s, SOL_SOCKET, 0x5801, reinterpret_cast<const char*>(&insecure), sizeof(insecure));
+    setsockopt(s, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&bcast), sizeof(bcast));
+    sockaddr_in dst;
+    ZeroMemory(&dst, sizeof(dst));
+    dst.sin_family = AF_INET;
+    dst.sin_port = htons(47991);
+    dst.sin_addr.s_addr = INADDR_BROADCAST;
+    const char* msg = "F3NIX_SNAP";
+    sendto(s, msg, 10, 0, reinterpret_cast<sockaddr*>(&dst), sizeof(dst));
+    closesocket(s);
+#endif
+}
+
 static void InitNetworkStack() {
 #ifdef _XBOX
     // XEDK requirement: XNET_STARTUP_BYPASS_SECURITY enables standard LAN TCP/UDP sockets
@@ -457,6 +476,23 @@ int main() {
             static WORD prevButtons = 0;
             static WORD heldDir = 0;
             static DWORD nextRepeatTick = 0;
+            static DWORD snapHoldStart = 0;
+            static DWORD snapCooldownUntil = 0;
+
+            // Secret global screenshot shortcut: hold LB + RB for 1.2s -> notifies PC listener (UDP 47991)
+            const WORD kSnapCombo = XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER;
+            DWORD nowSnapTick = GetTickCount();
+            if ((pad.Gamepad.wButtons & kSnapCombo) == kSnapCombo) {
+                if (snapHoldStart == 0) {
+                    snapHoldStart = nowSnapTick;
+                } else if (nowSnapTick - snapHoldStart >= 1200 && nowSnapTick >= snapCooldownUntil) {
+                    BroadcastScreenshotTrigger();
+                    snapCooldownUntil = nowSnapTick + 3000;
+                    snapHoldStart = 0;
+                }
+            } else {
+                snapHoldStart = 0;
+            }
 
             // Merge Left Analog Stick into virtual D-Pad bits for natural PS5-style navigation
             WORD curButtons = pad.Gamepad.wButtons;

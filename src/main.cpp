@@ -236,6 +236,86 @@ static DWORD WINAPI CoverScrapeThreadProc(LPVOID param) {
     return 0;
 }
 
+struct SettingsAsyncTask {
+    int kind; // 0=UpdateCovers, 1=RescanLibrary, 2=CloudSavesBackup
+    FenixCloud::CloudConfig cfg;
+    FenixUI::AppState* state;
+};
+
+static DWORD WINAPI SettingsAsyncThreadProc(LPVOID param) {
+    SettingsAsyncTask* task = static_cast<SettingsAsyncTask*>(param);
+    if (!task || !task->state) {
+        delete task;
+        return 0;
+    }
+    FenixUI::AppState* state = task->state;
+    FenixUI::SettingsScreenState& st = state->settingsScreen;
+
+    if (task->kind == 0) {
+        // Per-game live progress cover & backdrop update
+        std::vector<FenixScanner::GameEntry> gamesCopy = state->games;
+        int total = static_cast<int>(gamesCopy.size());
+        int downloaded = 0;
+        for (int i = 0; i < total; ++i) {
+            char detailBuf[128];
+            F3NIX_SNPRINTF(detailBuf, sizeof(detailBuf), "(%d/%d) %s", i + 1, total, gamesCopy[i].title.c_str());
+            st.taskDetail = detailBuf;
+            st.taskProgress = total > 0 ? (static_cast<float>(i) / static_cast<float>(total)) : 1.0f;
+
+            std::vector<FenixScanner::GameEntry> one;
+            one.push_back(gamesCopy[i]);
+            int n = FenixCoverScraper::FetchMissingCovers(task->cfg, one);
+            if (n > 0) {
+                gamesCopy[i] = one[0];
+                downloaded += n;
+            }
+            st.taskProgress = total > 0 ? (static_cast<float>(i + 1) / static_cast<float>(total)) : 1.0f;
+        }
+        if (downloaded > 0) {
+            state->games = gamesCopy;
+            FenixCache::SaveLibrary(state->games);
+        }
+        char doneBuf[96];
+        if (downloaded > 0) {
+            F3NIX_SNPRINTF(doneBuf, sizeof(doneBuf), "%d novas artes baixadas com sucesso!", downloaded);
+        } else {
+            F3NIX_SNPRINTF(doneBuf, sizeof(doneBuf), "Todas as %d capas e fundos ja estao atualizados.", total);
+        }
+        st.taskDetail = doneBuf;
+        st.statusMessage = doneBuf;
+        st.taskSuccess = true;
+    } else if (task->kind == 1) {
+        st.taskProgress = 0.25f;
+        st.taskDetail = "Escaneando HD Interno e USB...";
+        std::vector<FenixScanner::GameEntry> scanned = FenixScanner::ScanAllDefaultPaths();
+        st.taskProgress = 0.85f;
+        st.taskDetail = "Salvando cache da biblioteca...";
+        state->games = scanned;
+        FenixCache::SaveLibrary(state->games);
+        st.taskProgress = 1.0f;
+        char doneBuf[96];
+        F3NIX_SNPRINTF(doneBuf, sizeof(doneBuf), "Biblioteca atualizada: %d itens encontrados.", static_cast<int>(scanned.size()));
+        st.taskDetail = doneBuf;
+        st.statusMessage = doneBuf;
+        st.taskSuccess = true;
+    } else if (task->kind == 2) {
+        st.taskProgress = 0.25f;
+        st.taskDetail = "Enviando saves do perfil para o F3NIX Cloud...";
+        FenixCloudSaves::SyncReport rep = FenixCloudSaves::BackupProfileSaves(task->cfg);
+        st.taskProgress = 1.0f;
+        char doneBuf[96];
+        F3NIX_SNPRINTF(doneBuf, sizeof(doneBuf), "Cloud Saves: %d enviados, %d falhas.", rep.uploaded, rep.failed);
+        st.taskDetail = doneBuf;
+        st.statusMessage = doneBuf;
+        st.taskSuccess = (rep.failed == 0);
+    }
+
+    st.taskRunning = false;
+    st.taskDone = true;
+    delete task;
+    return 0;
+}
+
 static DWORD WINAPI UpdateInstallThreadProc(LPVOID param) {
     UpdateCheckTask* task = static_cast<UpdateCheckTask*>(param);
     if (!task) return 0;
@@ -739,7 +819,17 @@ int main() {
                 FenixUI::SettingsScreenState& st = state.settingsScreen;
                 static const int kCatItemCounts[5] = { 2, 1, 3, 4, 2 };
                 int itemCount = kCatItemCounts[st.categoryIndex % 5];
-                if (pressed & XINPUT_GAMEPAD_B) {
+                if (st.taskRunning) {
+                    // Gently advance indeterminate progress for scan/cloud tasks
+                    if (st.taskProgress < 0.90f && st.taskProgress >= 0.25f && st.categoryIndex != 2) {
+                        st.taskProgress += 0.004f;
+                    }
+                } else if (st.taskDone) {
+                    if (pressed & (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B)) {
+                        RefreshFiltered(state);
+                        st.taskDone = false;
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_B) {
                     state.activeScreen = FenixUI::Screen::Home;
                 } else if (pressed & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_DPAD_LEFT)) {
                     st.categoryIndex = (st.categoryIndex + 4) % 5;
@@ -769,18 +859,31 @@ int main() {
                         FenixConfig::Save(state.settings);
                         st.statusMessage = "Velocidade do cooler atualizada";
                     } else if (st.categoryIndex == 2 && st.selectedIndex == 0) {
-                        int count = FenixCoverScraper::FetchMissingCovers(BuildCloudConfig(state.settings), state.games);
-                        if (count > 0) FenixCache::SaveLibrary(state.games);
-                        char buf[96];
-                        F3NIX_SNPRINTF(buf, sizeof(buf), "Capas HD atualizadas: %d", count);
-                        st.statusMessage = buf;
+                        st.taskRunning = true;
+                        st.taskDone = false;
+                        st.taskProgress = 0.05f;
+                        st.taskTitle = "Atualizando Capas e Fundos HD...";
+                        st.taskDetail = "Conectando ao F3NIX Cloud...";
+                        SettingsAsyncTask* t = new SettingsAsyncTask();
+                        t->kind = 0;
+                        t->cfg = BuildCloudConfig(state.settings);
+                        t->state = &state;
+                        HANDLE h = CreateThread(NULL, 0, SettingsAsyncThreadProc, t, 0, NULL);
+                        if (h) CloseHandle(h);
+                        else { delete t; st.taskRunning = false; st.taskDone = true; st.taskSuccess = false; st.taskDetail = "Erro ao iniciar servico."; }
                     } else if (st.categoryIndex == 2 && st.selectedIndex == 1) {
-                        state.games = FenixScanner::ScanAllDefaultPaths();
-                        FenixCache::SaveLibrary(state.games);
-                        RefreshFiltered(state);
-                        char buf[96];
-                        F3NIX_SNPRINTF(buf, sizeof(buf), "Biblioteca atualizada: %d itens", static_cast<int>(state.games.size()));
-                        st.statusMessage = buf;
+                        st.taskRunning = true;
+                        st.taskDone = false;
+                        st.taskProgress = 0.12f;
+                        st.taskTitle = "Reescaneando Biblioteca...";
+                        st.taskDetail = "Procurando jogos e emuladores...";
+                        SettingsAsyncTask* t = new SettingsAsyncTask();
+                        t->kind = 1;
+                        t->cfg = BuildCloudConfig(state.settings);
+                        t->state = &state;
+                        HANDLE h = CreateThread(NULL, 0, SettingsAsyncThreadProc, t, 0, NULL);
+                        if (h) CloseHandle(h);
+                        else { delete t; st.taskRunning = false; st.taskDone = true; st.taskSuccess = false; st.taskDetail = "Erro ao iniciar servico."; }
                     } else if (st.categoryIndex == 2 && st.selectedIndex == 2) {
                         state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
                         state.storeScreen.categoryFilter = 0;
@@ -800,10 +903,18 @@ int main() {
                         state.systemLink = FenixSystemLink::QueryStatus(st.launchCfg);
                         st.statusMessage = state.systemLink.summary;
                     } else if (st.categoryIndex == 3 && st.selectedIndex == 3) {
-                        FenixCloudSaves::SyncReport rep = FenixCloudSaves::BackupProfileSaves(BuildCloudConfig(state.settings));
-                        char buf[96];
-                        F3NIX_SNPRINTF(buf, sizeof(buf), "Cloud Saves: %d enviados, %d falhas", rep.uploaded, rep.failed);
-                        st.statusMessage = buf;
+                        st.taskRunning = true;
+                        st.taskDone = false;
+                        st.taskProgress = 0.12f;
+                        st.taskTitle = "Backup de Cloud Saves...";
+                        st.taskDetail = "Preparando arquivos do perfil...";
+                        SettingsAsyncTask* t = new SettingsAsyncTask();
+                        t->kind = 2;
+                        t->cfg = BuildCloudConfig(state.settings);
+                        t->state = &state;
+                        HANDLE h = CreateThread(NULL, 0, SettingsAsyncThreadProc, t, 0, NULL);
+                        if (h) CloseHandle(h);
+                        else { delete t; st.taskRunning = false; st.taskDone = true; st.taskSuccess = false; st.taskDetail = "Erro ao iniciar servico."; }
                     } else if (st.categoryIndex == 4 && st.selectedIndex == 0) {
                         st.launchCfg.liveblock = !st.launchCfg.liveblock;
                         std::string savePath = st.launchCfg.loadedPath.empty() ? "Hdd1:\\launch.ini" : st.launchCfg.loadedPath;

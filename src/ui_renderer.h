@@ -57,7 +57,17 @@ struct SettingsScreenState {
     FenixDashlaunch::LaunchConfig launchCfg;
     std::string statusMessage;
 
-    SettingsScreenState() : categoryIndex(0), selectedIndex(0) {}
+    // Async background service task feedback (zero UI freeze!)
+    bool taskRunning;
+    bool taskDone;
+    bool taskSuccess;
+    float taskProgress;
+    std::string taskTitle;
+    std::string taskDetail;
+
+    SettingsScreenState()
+        : categoryIndex(0), selectedIndex(0),
+          taskRunning(false), taskDone(false), taskSuccess(true), taskProgress(0.0f) {}
 };
 
 struct FileManagerState {

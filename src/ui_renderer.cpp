@@ -1110,6 +1110,35 @@ static void RenderSettingsScreen(const AppState& state) {
     g_fonts.DrawXboxButtonGlyph(sx + 194.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::B);
     g_fonts.DrawText(sx + 214.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
     g_fonts.DrawText(sx + 360.0f, fy, "[LB / RB] Categoria", FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
+
+    // Async Service Progress / Result Modal (never freezes the console!)
+    if (st.taskRunning || st.taskDone) {
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xCC06080C);
+        float mw = 540.0f, mh = 236.0f;
+        float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
+        float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
+        DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
+
+        if (st.taskRunning) {
+            g_fonts.DrawText(mx + 28.0f, my + 26.0f, st.taskTitle, FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE);
+            g_fonts.DrawText(mx + 28.0f, my + 66.0f, TruncateText(st.taskDetail, 46), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
+            float p = st.taskProgress;
+            if (p < 0.06f) p = 0.06f;
+            if (p > 1.0f) p = 1.0f;
+            DrawProgressBar(mx + 28.0f, my + 120.0f, mw - 56.0f, 16.0f, p, FenixTheme::COLOR_FOCUS);
+            char pctBuf[32];
+            F3NIX_SNPRINTF(pctBuf, sizeof(pctBuf), "%d%%", static_cast<int>(p * 100.0f));
+            g_fonts.DrawText(mx + 28.0f, my + 150.0f, pctBuf, FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY);
+            g_fonts.DrawText(mx + 100.0f, my + 152.0f, "Processando em segundo plano...", FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
+        } else {
+            g_fonts.DrawText(mx + 28.0f, my + 26.0f,
+                             st.taskSuccess ? "Servico concluido" : "Aviso do servico",
+                             st.taskSuccess ? FenixTheme::COLOR_SUCCESS : FenixTheme::COLOR_WARNING,
+                             FenixTheme::FONT_SUBTITLE);
+            g_fonts.DrawText(mx + 28.0f, my + 68.0f, TruncateText(st.taskDetail, 48), FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+            DrawActionPill(mx + 180.0f, my + 158.0f, 180.0f, 44.0f, FenixFont::XboxButton::A, "OK", true, true);
+        }
+    }
 }
 
 // ============================================================================

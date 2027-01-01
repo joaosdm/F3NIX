@@ -1112,36 +1112,42 @@ void Renderer::RenderFrame(const AppState& state) {
 
     if (state.activeScreen == Screen::FileManager) {
         RenderFileManagerScreen(state);
+        DrawScreenshotFeedbackOverlay(state);
         g_device->EndScene();
         g_device->Present(NULL, NULL, NULL, NULL);
         return;
     }
     if (state.activeScreen == Screen::CloudBrowser) {
         RenderCloudBrowserScreen(state);
+        DrawScreenshotFeedbackOverlay(state);
         g_device->EndScene();
         g_device->Present(NULL, NULL, NULL, NULL);
         return;
     }
     if (state.activeScreen == Screen::StreamPlay) {
         RenderStreamPlayScreen(state);
+        DrawScreenshotFeedbackOverlay(state);
         g_device->EndScene();
         g_device->Present(NULL, NULL, NULL, NULL);
         return;
     }
     if (state.activeScreen == Screen::Settings) {
         RenderSettingsScreen(state);
+        DrawScreenshotFeedbackOverlay(state);
         g_device->EndScene();
         g_device->Present(NULL, NULL, NULL, NULL);
         return;
     }
     if (state.activeScreen == Screen::EmulatorHub) {
         RenderEmulatorHubScreen(state);
+        DrawScreenshotFeedbackOverlay(state);
         g_device->EndScene();
         g_device->Present(NULL, NULL, NULL, NULL);
         return;
     }
     if (state.activeScreen == Screen::Store) {
         RenderStoreScreen(state);
+        DrawScreenshotFeedbackOverlay(state);
         g_device->EndScene();
         g_device->Present(NULL, NULL, NULL, NULL);
         return;
@@ -1437,6 +1443,7 @@ void Renderer::RenderFrame(const AppState& state) {
         }
     }
 
+    DrawScreenshotFeedbackOverlay(state);
     g_device->EndScene();
 #ifdef F3NIX_DEV_CAPTURE
     FenixDevCapture::CaptureFrame(g_device);

@@ -417,10 +417,12 @@ bool Client::StreamLengthPrefixedFrames(const std::string& endpoint,
     SOCKET s = ConnectToBridge(m_cfg);
     if (s == INVALID_SOCKET) return false;
 
-    DWORD rcvTimeout = 10000;
+    DWORD rcvTimeout = 15000;
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&rcvTimeout), sizeof(rcvTimeout));
 
-    std::string req = "GET " + endpoint + " HTTP/1.1\r\nHost: " + m_cfg.host + "\r\n" +
+    // HTTP/1.0 forbids Transfer-Encoding: chunked from reverse proxies (Caddy/nginx),
+    // ensuring raw unchunked [uint32_be len][JPEG] frames stream straight into RAM!
+    std::string req = "GET " + endpoint + " HTTP/1.0\r\nHost: " + m_cfg.host + "\r\n" +
                       BuildAuthHeader(m_cfg) + "Connection: close\r\n\r\n";
     if (send(s, req.c_str(), static_cast<int>(req.size()), 0) <= 0) {
         closesocket(s);

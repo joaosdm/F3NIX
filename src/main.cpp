@@ -673,8 +673,9 @@ int main() {
                     snapHoldStart = nowSnapTick;
                 } else if (nowSnapTick - snapHoldStart >= 1200 && nowSnapTick >= snapCooldownUntil) {
                     BroadcastScreenshotTrigger();
-                    // Frame-counted delay (8 frames) + 90 rendered frames (~1.5s) so XBDM transfer pause never skips the flash!
-                    state.screenshotFlashDelay  = 8;
+                    // Wait 30 rendered frames (~500ms) so the PC captures a 100% clean framebuffer (at 180ms)
+                    // BEFORE the on-TV border + "Screenshot salvo" confirmation toast appears!
+                    state.screenshotFlashDelay  = 30;
                     state.screenshotFlashFrames = 90;
                     snapCooldownUntil = nowSnapTick + 3500;
                     snapHoldStart = 0;

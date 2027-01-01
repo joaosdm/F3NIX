@@ -717,22 +717,47 @@ int main() {
                 if (pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START)) {
                     state.quickMenuOpen = false;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
-                    state.quickMenuCursor = (state.quickMenuCursor + 1) % 3;
+                    state.quickMenuCursor = (state.quickMenuCursor + 1) % 4;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
-                    state.quickMenuCursor = (state.quickMenuCursor + 2) % 3;
+                    state.quickMenuCursor = (state.quickMenuCursor + 3) % 4;
                 } else if (pressed & XINPUT_GAMEPAD_A) {
-                    if (state.quickMenuCursor == 0) {
-                        state.settings.fanSpeedPercent = NextFanPreset(state.settings.fanSpeedPercent);
-                        FenixSMC::SetFanSpeed(state.settings.fanSpeedPercent);
-                        FenixConfig::Save(state.settings);
-                    } else if (state.quickMenuCursor == 1) {
-                        state.games = FenixScanner::ScanAllDefaultPaths();
-                        FenixCache::SaveLibrary(state.games);
-                        RefreshFiltered(state);
+                    if (state.quickMenuCursor == 0 && !state.filteredIndices.empty()) {
+                        // Edit game name via native Xbox 360 Virtual Keyboard
+                        int idx = state.filteredIndices[state.selectedIndex];
+                        std::string newName;
+                        if (ShowXboxTextInput("Editar Nome do Jogo", "Digite o nome correto do jogo:", state.games[idx].title, newName) && !newName.empty()) {
+                            state.games[idx].title = newName;
+                            FenixCache::SaveLibrary(state.games);
+                        }
+                        state.quickMenuOpen = false;
+                    } else if (state.quickMenuCursor == 1 && !state.filteredIndices.empty()) {
+                        // Force re-download HD cover & backdrop for this game
+                        int idx = state.filteredIndices[state.selectedIndex];
+                        FenixScanner::GameEntry& g = state.games[idx];
+                        if (!g.titleId.empty()) {
+                            DeleteFileA(("game:\\Assets\\Covers\\" + g.titleId + ".jpg").c_str());
+                            DeleteFileA(("game:\\Assets\\Backdrops\\" + g.titleId + ".jpg").c_str());
+                        }
+                        g.coverPath.clear();
+                        g.bgPath.clear();
+                        CoverScrapeTask* oneTask = new CoverScrapeTask();
+                        oneTask->cfg = BuildCloudConfig(state.settings);
+                        oneTask->gamesCopy.push_back(g);
+                        HANDLE hOne = CreateThread(NULL, 0, CoverScrapeThreadProc, oneTask, 0, NULL);
+                        if (hOne) CloseHandle(hOne);
+                        else delete oneTask;
                         state.quickMenuOpen = false;
                     } else if (state.quickMenuCursor == 2) {
-                        FenixLauncher::ReturnToNXE();
-                        running = false;
+                        // Open System Settings screen
+                        state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
+                        state.settingsScreen.selectedIndex = 0;
+                        state.settingsScreen.statusMessage.clear();
+                        state.quickMenuOpen = false;
+                        state.activeScreen = FenixUI::Screen::Settings;
+                    } else if (state.quickMenuCursor == 3 && !state.filteredIndices.empty()) {
+                        // Uninstall game (confirmation dialog)
+                        state.quickMenuOpen = false;
+                        state.deleteConfirmOpen = true;
                     }
                 }
             } else {
@@ -799,13 +824,14 @@ int main() {
                         RefreshFiltered(state);
                     }
                     if (pressed & XINPUT_GAMEPAD_X) {
-                        if (!state.filteredIndices.empty()) {
-                            state.deleteConfirmOpen = true;
-                        }
-                    }
-                    if (pressed & XINPUT_GAMEPAD_START) {
                         state.quickMenuOpen = true;
                         state.quickMenuCursor = 0;
+                    }
+                    if (pressed & XINPUT_GAMEPAD_START) {
+                        state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
+                        state.settingsScreen.selectedIndex = 0;
+                        state.settingsScreen.statusMessage.clear();
+                        state.activeScreen = FenixUI::Screen::Settings;
                     }
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (!state.filteredIndices.empty()) {

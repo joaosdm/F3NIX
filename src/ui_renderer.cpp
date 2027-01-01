@@ -328,8 +328,21 @@ static void DrawLiquidGlassCard(float x, float y, float w, float h, bool focused
     }
 }
 
+static std::string ResolveArtId(const FenixScanner::GameEntry& g) {
+    if (!g.titleId.empty()) return g.titleId;
+    uint32_t h = 2166136261u;
+    for (std::size_t i = 0; i < g.title.size(); ++i) {
+        h ^= static_cast<unsigned char>(g.title[i]);
+        h *= 16777619u;
+    }
+    char buf[16];
+    std::sprintf(buf, "%08X", h);
+    return std::string(buf);
+}
+
 static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, bool preferBg, bool* outIsWrapCover = NULL) {
     if (outIsWrapCover) *outIsWrapCover = false;
+    std::string artId = ResolveArtId(g);
     if (preferBg) {
         if (!g.bgPath.empty()) {
             IDirect3DTexture9* t = TryLoadCachedFile(g.bgPath);
@@ -338,8 +351,8 @@ static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, b
                 return t;
             }
         }
-        if (!g.titleId.empty()) {
-            IDirect3DTexture9* t = TryLoadCachedFile("game:\\Assets\\Backdrops\\" + g.titleId + ".jpg");
+        if (!artId.empty()) {
+            IDirect3DTexture9* t = TryLoadCachedFile("game:\\Assets\\Backdrops\\" + artId + ".jpg");
             if (t) return t;
         }
     }
@@ -350,16 +363,17 @@ static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, b
             return t;
         }
     }
-    if (!g.titleId.empty()) {
-        IDirect3DTexture9* t = TryLoadCachedFile("game:\\Assets\\Covers\\" + g.titleId + ".jpg");
+    if (!artId.empty()) {
+        IDirect3DTexture9* t = TryLoadCachedFile("game:\\Assets\\Covers\\" + artId + ".jpg");
         if (t) {
-            if (outIsWrapCover) *outIsWrapCover = true;
+            // Only apply XboxUnity wrap UV crop if it's a real 8-hex Xbox 360 TitleID (not a Steam portrait cover)
+            if (outIsWrapCover && !g.titleId.empty()) *outIsWrapCover = true;
             return t;
         }
     }
     // Never stretch tiny 64x64 embedded STFS icons as full-screen 720p wallpapers!
     if (!preferBg && !g.embeddedIconPng.empty()) {
-        return g_textures.GetOrLoadFromMemory(g.titleId.empty() ? g.title : g.titleId, g.embeddedIconPng);
+        return g_textures.GetOrLoadFromMemory(artId.empty() ? g.title : artId, g.embeddedIconPng);
     }
     return NULL;
 }
@@ -1020,13 +1034,6 @@ void Renderer::RenderFrame(const AppState& state) {
         curX += size + kTileGap;
     }
 
-    // Subtle focused game label tucked right under the idle tiles (exact PS5 placement)
-    if (!state.filteredIndices.empty()) {
-        const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
-        g_fonts.DrawText(56.0f + kFocusSz + kTileGap + 2.0f, kTileRowY + kIdleSz + 10.0f,
-                         active.title, 0xDDFFFFFF, 0.92f);
-    }
-
     // Hero Title & Clean Subtitle (with soft drop shadow)
     const float kHeroY = 334.0f;
     if (!state.filteredIndices.empty()) {
@@ -1042,7 +1049,7 @@ void Renderer::RenderFrame(const AppState& state) {
         g_fonts.DrawText(56.0f, kHeroY + 52.0f, "Press LB/RB to switch category", 0xCCFFFFFF, 0.92f);
     }
 
-    // F3NIX Liquid Glass Rounded Pill CTA Buttons (Phoenix Orange primary CTA)
+    // F3NIX Liquid Glass Rounded Pill CTA Buttons (Play + Options only — clean PS5 layout)
     const float kCtaY = 424.0f;
     bool playFocused = !state.focusQuickStrip;
     if (playFocused) {
@@ -1056,17 +1063,11 @@ void Renderer::RenderFrame(const AppState& state) {
     g_fonts.DrawXboxButtonGlyph(84.0f, kCtaY + 23.0f, 12.0f, FenixFont::XboxButton::A);
     g_fonts.DrawText(108.0f, kCtaY + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnPlay), 0xFFFFFFFF, 1.0f);
 
-    DrawRoundedRect(260.0f, kCtaY, 148.0f, 46.0f, 23.0f, 0x880D1526);
-    DrawRoundedRing(260.0f, kCtaY, 148.0f, 46.0f, 23.0f, 1.2f, 0x38FFFFFF);
+    DrawRoundedRect(262.0f, kCtaY, 168.0f, 46.0f, 23.0f, 0x880D1526);
+    DrawRoundedRing(262.0f, kCtaY, 168.0f, 46.0f, 23.0f, 1.2f, 0x38FFFFFF);
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(286.0f, kCtaY + 23.0f, 12.0f, FenixFont::XboxButton::Y);
-    g_fonts.DrawText(310.0f, kCtaY + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnFan), 0xEEFFFFFF, 0.95f);
-
-    DrawRoundedRect(424.0f, kCtaY, 152.0f, 46.0f, 23.0f, 0x880D1526);
-    DrawRoundedRing(424.0f, kCtaY, 152.0f, 46.0f, 23.0f, 1.2f, 0x38FFFFFF);
-    SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(450.0f, kCtaY + 23.0f, 12.0f, FenixFont::XboxButton::X);
-    g_fonts.DrawText(474.0f, kCtaY + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnOptions), 0xEEFFFFFF, 0.95f);
+    g_fonts.DrawXboxButtonGlyph(288.0f, kCtaY + 23.0f, 12.0f, FenixFont::XboxButton::X);
+    g_fonts.DrawText(312.0f, kCtaY + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnOptions), 0xEEFFFFFF, 0.95f);
 
     // Bottom F3NIX Liquid Glass "Quick Access" Row (#060911 obsidian glass + #FF6B2B / #38BDF8 accents)
     g_fonts.DrawText(56.0f, 514.0f, "Quick Access", 0xBBFFFFFF, 0.90f);
@@ -1101,14 +1102,46 @@ void Renderer::RenderFrame(const AppState& state) {
     g_fonts.DrawText(1030.0f, 658.0f, state.activeUser.gamertag, 0xFFFFFFFF, 0.88f);
 
     if (state.quickMenuOpen) {
-        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0x99000000);
-        float mw = 420.0f, mh = 260.0f;
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xAA04070E);
+        float mw = 480.0f, mh = 340.0f;
         float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
         float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
-        DrawLiquidGlassCard(mx, my, mw, mh, true);
+        DrawRoundedRectGradient(mx, my, mw, mh, 18.0f, 0xEE10192D, 0xF5070B14);
+        DrawRoundedRing(mx, my, mw, mh, 18.0f, 1.5f, 0x4438BDF8);
 
-        float itemY = my + 74.0f + state.quickMenuCursor * 54.0f;
-        DrawRect(mx + 20.0f, itemY, mw - 40.0f, 42.0f, 0x5538BDF8);
+        std::string hdrTitle = !state.filteredIndices.empty()
+            ? state.games[state.filteredIndices[state.selectedIndex]].title
+            : "Opcoes do Jogo";
+        if (hdrTitle.size() > 28) hdrTitle = hdrTitle.substr(0, 27) + "...";
+        g_fonts.DrawText(mx + 26.0f, my + 24.0f, hdrTitle, 0xFFFFFFFF, 1.15f);
+        DrawRect(mx + 26.0f, my + 60.0f, mw - 52.0f, 1.0f, 0x33FFFFFF);
+
+        static const char* kOptItems[4] = {
+            "Editar Nome do Jogo",
+            "Atualizar Capa e Wallpaper",
+            "Configuracoes do Sistema",
+            "Desinstalar Jogo"
+        };
+        for (int i = 0; i < 4; ++i) {
+            float ry = my + 78.0f + i * 52.0f;
+            bool sel = (i == state.quickMenuCursor);
+            if (sel) {
+                DrawRoundedRectGradient(mx + 20.0f, ry, mw - 40.0f, 44.0f, 12.0f,
+                    (i == 3) ? 0xCCEF4444 : 0xDDFF6B2B,
+                    (i == 3) ? 0xCC991B1B : 0xDDE04E14);
+            } else {
+                DrawRoundedRect(mx + 20.0f, ry, mw - 40.0f, 44.0f, 12.0f, 0x44152238);
+            }
+            g_fonts.DrawText(mx + 38.0f, ry + 11.0f, kOptItems[i],
+                sel ? 0xFFFFFFFF : ((i == 3) ? 0xFFFCA5A5 : 0xDDFFFFFF), 0.95f);
+        }
+
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(mx + 36.0f, my + mh - 28.0f, 11.0f, FenixFont::XboxButton::A);
+        g_fonts.DrawText(mx + 56.0f, my + mh - 38.0f, "Selecionar", 0xEEFFFFFF, 0.85f);
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(mx + 210.0f, my + mh - 28.0f, 11.0f, FenixFont::XboxButton::B);
+        g_fonts.DrawText(mx + 230.0f, my + mh - 38.0f, "Fechar", 0xBBFFFFFF, 0.85f);
     }
 
     if (state.deleteConfirmOpen && !state.filteredIndices.empty()) {

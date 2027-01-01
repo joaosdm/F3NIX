@@ -2,7 +2,33 @@
 #include "f3nix_compat.h"
 #include "file_manager.h"
 
+#include <cstdio>
+
 namespace FenixCoverScraper {
+
+static std::string UrlEncodeTitle(const std::string& s) {
+    std::string out;
+    for (std::size_t i = 0; i < s.size() && out.size() < 96; ++i) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+            out.push_back(static_cast<char>(c));
+        } else if (c == ' ') {
+            out.push_back('+');
+        }
+    }
+    return out;
+}
+
+static std::string HashTitleToId(const std::string& title) {
+    uint32_t h = 2166136261u;
+    for (std::size_t i = 0; i < title.size(); ++i) {
+        h ^= static_cast<unsigned char>(title[i]);
+        h *= 16777619u;
+    }
+    char buf[16];
+    std::sprintf(buf, "%08X", h);
+    return std::string(buf);
+}
 
 static bool FileExists(const std::string& path) {
 #ifdef _XBOX
@@ -57,26 +83,32 @@ int FetchMissingCovers(const FenixCloud::CloudConfig& cfg, std::vector<FenixScan
     int fetched = 0;
     for (std::size_t i = 0; i < games.size(); ++i) {
         FenixScanner::GameEntry& g = games[i];
-        if (g.titleId.empty()) continue;
+        std::string id = !g.titleId.empty() ? g.titleId : HashTitleToId(g.title);
+        if (id.empty()) continue;
 
-        FetchGameMetadata(client, g);
+        if (!g.titleId.empty()) {
+            FetchGameMetadata(client, g);
+        }
 
-        std::string localCover = coverDir + "\\" + g.titleId + ".jpg";
+        std::string qTitle = UrlEncodeTitle(g.title);
+        std::string suffix = qTitle.empty() ? "" : ("&title=" + qTitle);
+
+        std::string localCover = coverDir + "\\" + id + ".jpg";
         if (FileExists(localCover)) {
             if (g.coverPath.empty()) g.coverPath = localCover;
         } else {
-            std::string remoteCover = "/Covers/" + g.titleId + ".jpg";
+            std::string remoteCover = "/Covers/" + id + ".jpg" + suffix;
             if (client.DownloadFile(remoteCover, localCover)) {
                 g.coverPath = localCover;
                 fetched++;
             }
         }
 
-        std::string localBg = bgDir + "\\" + g.titleId + ".jpg";
+        std::string localBg = bgDir + "\\" + id + ".jpg";
         if (FileExists(localBg)) {
             g.bgPath = localBg;
         } else {
-            std::string remoteBg = "/Backdrops/" + g.titleId + ".jpg";
+            std::string remoteBg = "/Backdrops/" + id + ".jpg" + suffix;
             if (client.DownloadFile(remoteBg, localBg)) {
                 g.bgPath = localBg;
                 fetched++;

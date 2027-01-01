@@ -152,52 +152,101 @@ def fetch_cover_from_xboxunity(title_id: str, dest: Path) -> bool:
         return False
 
 
-def fetch_backdrop_for_title(title_id: str, dest: Path) -> bool:
-    """Fetches a clean 16:9 HD wallpaper (library_hero or 1080p screenshot) via Steam public store API."""
+def _save_jpeg(dest: Path, img_bytes: bytes, min_bytes: int = 8192) -> bool:
+    if len(img_bytes) < min_bytes or not img_bytes.startswith(b"\xff\xd8"):
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".jpg.tmp")
+    tmp.write_bytes(img_bytes)
+    os.replace(tmp, dest)
+    return True
+
+
+def _resolve_title_for_id(title_id: str, title_hint: str = "") -> str:
     tid = title_id.upper()
+    meta_file = (ROOT_DIR / "Metadata" / f"{tid}.txt").resolve()
+    title = ""
+    meta_txt = fetch_metadata_from_xboxunity(tid, meta_file)
+    if meta_txt:
+        for line in meta_txt.splitlines():
+            if line.startswith("title="):
+                title = line[6:].strip()
+                break
+    if not title and title_hint:
+        title = title_hint.strip()
+        try:
+            meta_file.parent.mkdir(parents=True, exist_ok=True)
+            if not meta_file.is_file():
+                meta_file.write_text(f"title={title}\nsynopsis=\n", encoding="utf-8")
+        except Exception:
+            pass
+    return title
+
+
+def _steam_find_appid(title: str) -> str:
+    clean = re.sub(r"[™®©]", "", title)
+    clean = re.sub(r"\s*\([^)]*\)", "", clean).strip()
+    queries = [clean]
+    if ":" in clean:
+        queries.append(clean.split(":", 1)[0].strip())
+    for q_text in queries:
+        if not q_text:
+            continue
+        q = urllib.parse.quote(q_text)
+        search_url = f"https://store.steampowered.com/api/storesearch/?term={q}&l=english&cc=US"
+        req = urllib.request.Request(search_url, headers={"User-Agent": "F3NIX-ArtCache/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        items = data.get("items") or []
+        if items:
+            cand = str(items[0].get("id", "")).strip()
+            if cand.isdigit():
+                return cand
+    return ""
+
+
+def fetch_steam_cover(title_id: str, dest: Path, title_hint: str = "") -> bool:
+    """Fetches a clean HD cover via Steam (for Cuphead, indie ports, or titles missing on XboxUnity)."""
     try:
-        meta_file = (ROOT_DIR / "Metadata" / f"{tid}.txt").resolve()
-        meta_txt = fetch_metadata_from_xboxunity(tid, meta_file)
-        title = ""
-        if meta_txt:
-            for line in meta_txt.splitlines():
-                if line.startswith("title="):
-                    title = line[6:].strip()
-                    break
+        title = _resolve_title_for_id(title_id, title_hint)
+        if not title:
+            return False
+        appid = _steam_find_appid(title)
+        if not appid:
+            return False
+        candidates = [
+            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900_2x.jpg",
+            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900.jpg",
+            f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/header.jpg",
+        ]
+        for img_url in candidates:
+            try:
+                req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-ArtCache/1.0"})
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    if _save_jpeg(dest, resp.read(), min_bytes=4096):
+                        return True
+            except Exception:
+                continue
+        return False
+    except Exception:
+        return False
+
+
+def fetch_backdrop_for_title(title_id: str, dest: Path, title_hint: str = "") -> bool:
+    """Fetches a clean 16:9 HD wallpaper (library_hero or 1080p screenshot) via Steam public store API."""
+    try:
+        title = _resolve_title_for_id(title_id, title_hint)
         if not title:
             return False
 
-        # Clean trademarks / edition suffixes for higher Steam match rate
-        clean = re.sub(r"[™®©]", "", title)
-        clean = re.sub(r"\s*\([^)]*\)", "", clean).strip()
-        queries = [clean]
-        if ":" in clean:
-            queries.append(clean.split(":", 1)[0].strip())
-
-        appid = ""
-        for q_text in queries:
-            if not q_text:
-                continue
-            q = urllib.parse.quote(q_text)
-            search_url = f"https://store.steampowered.com/api/storesearch/?term={q}&l=english&cc=US"
-            req = urllib.request.Request(search_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            items = data.get("items") or []
-            if items:
-                cand = str(items[0].get("id", "")).strip()
-                if cand.isdigit():
-                    appid = cand
-                    break
+        appid = _steam_find_appid(title)
         if not appid:
             return False
 
-        # 1. Try clean 16:9 widescreen Steam hero artwork first (zero text/barcodes!)
         candidates = [
             f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/library_hero.jpg",
             f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}/page_bg_generated_v6b.jpg",
         ]
-        # 2. Also fetch real 1080p in-game HD screenshot from Steam appdetails as high-quality fallback
         try:
             det_url = f"https://store.steampowered.com/api/appdetails?appids={appid}&l=english"
             det_req = urllib.request.Request(det_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
@@ -216,13 +265,8 @@ def fetch_backdrop_for_title(title_id: str, dest: Path) -> bool:
             try:
                 img_req = urllib.request.Request(img_url, headers={"User-Agent": "F3NIX-BackdropCache/1.0"})
                 with urllib.request.urlopen(img_req, timeout=12) as img_resp:
-                    img_bytes = img_resp.read()
-                if len(img_bytes) >= 8192 and img_bytes.startswith(b"\xff\xd8"):
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    tmp = dest.with_suffix(".jpg.tmp")
-                    tmp.write_bytes(img_bytes)
-                    os.replace(tmp, dest)
-                    return True
+                    if _save_jpeg(dest, img_resp.read(), min_bytes=8192):
+                        return True
             except Exception:
                 continue
         return False
@@ -688,6 +732,7 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/download":
             target = resolve_safe(rel)
+            title_hint = params.get("title", [""])[0].strip()
             if target and not target.is_file():
                 try:
                     rel_parts = target.relative_to(ROOT_DIR).parts
@@ -695,12 +740,11 @@ class CloudBridgeHandler(BaseHTTPRequestHandler):
                         m = re.fullmatch(r"([0-9A-Fa-f]{8})\.jpg", rel_parts[1])
                         if m and _allow_rate(_UPSTREAM_HITS, self._client_ip(), MAX_UPSTREAM_PER_MIN, 60.0):
                             if not fetch_cover_from_xboxunity(m.group(1), target):
-                                # Fallback for homebrew/ports (e.g. Cuphead) or titles missing on XboxUnity
-                                fetch_backdrop_for_title(m.group(1), target)
+                                fetch_steam_cover(m.group(1), target, title_hint)
                     elif len(rel_parts) == 2 and rel_parts[0].lower() == "backdrops":
                         m = re.fullmatch(r"([0-9A-Fa-f]{8})\.jpg", rel_parts[1])
                         if m and _allow_rate(_UPSTREAM_HITS, self._client_ip(), MAX_UPSTREAM_PER_MIN, 60.0):
-                            fetch_backdrop_for_title(m.group(1), target)
+                            fetch_backdrop_for_title(m.group(1), target, title_hint)
                 except ValueError:
                     pass
             if not target or not target.is_file():

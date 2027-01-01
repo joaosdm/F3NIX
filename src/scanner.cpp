@@ -1,4 +1,5 @@
 #include "scanner.h"
+#include "emulator_hub.h"
 #include "stfs_reader.h"
 #include "f3nix_compat.h"
 
@@ -100,7 +101,49 @@ static bool IsSystemOrCacheTitle(const std::string& titleId, const std::string& 
 }
 
 static bool CompareGamesByTitle(const GameEntry& a, const GameEntry& b) {
+    // Keep emulator ROMs grouped cleanly by emulator subtitle, then sorted by title!
+    if (a.type == GameType::Emulator && b.type == GameType::Emulator) {
+        if (a.subtitle != b.subtitle) return a.subtitle < b.subtitle;
+        if (a.isRomEntry != b.isRomEntry) return !a.isRomEntry;
+    }
     return a.title < b.title;
+}
+
+static std::string CleanRomFilename(const std::string& filename) {
+    std::string s = filename;
+    std::size_t dot = s.find_last_of('.');
+    if (dot != std::string::npos) s = s.substr(0, dot);
+    // Strip region/dump tags like (USA), (Rev 1), [!]
+    std::string out;
+    bool inParen = false, inBracket = false;
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (c == '(') { inParen = true; continue; }
+        if (c == ')') { inParen = false; continue; }
+        if (c == '[') { inBracket = true; continue; }
+        if (c == ']') { inBracket = false; continue; }
+        if (!inParen && !inBracket) out.push_back(c);
+    }
+    return CleanGameTitle(out);
+}
+
+static void ScanEmulatorRoms(std::vector<GameEntry>& out) {
+    std::vector<FenixEmulators::EmulatorProfile> emus = FenixEmulators::ScanInstalledEmulators();
+    for (std::size_t i = 0; i < emus.size(); ++i) {
+        const FenixEmulators::EmulatorProfile& emu = emus[i];
+        if (!emu.installed || emu.resolvedXexPath.empty()) continue;
+        std::vector<std::string> roms = FenixEmulators::ListRoms(emu);
+        for (std::size_t r = 0; r < roms.size(); ++r) {
+            GameEntry entry;
+            entry.title = CleanRomFilename(roms[r]);
+            if (entry.title.empty()) continue;
+            entry.subtitle = emu.system + "  -  " + emu.name;
+            entry.execPath = emu.resolvedXexPath;
+            entry.type = GameType::Emulator;
+            entry.isRomEntry = true;
+            out.push_back(entry);
+        }
+    }
 }
 
 void ScanXexDirectory(const std::string& rootPath, GameType::Value type, std::vector<GameEntry>& out) {
@@ -210,6 +253,7 @@ std::vector<GameEntry> ScanAllDefaultPaths() {
         ScanXexDirectory(drv + "\\Apps", GameType::Homebrew, games);
     }
 
+    ScanEmulatorRoms(games);
     std::sort(games.begin(), games.end(), CompareGamesByTitle);
 
     if (games.empty()) {

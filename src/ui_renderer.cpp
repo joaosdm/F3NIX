@@ -535,13 +535,7 @@ static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, b
     std::string artId = ResolveArtId(g);
     bool isEmuOrApp = (g.type == FenixScanner::GameType::Emulator || g.type == FenixScanner::GameType::Homebrew);
     if (preferBg) {
-        if (isEmuOrApp) {
-            std::string emuBg = ResolveEmulatorArtPath(g.title, true);
-            if (!emuBg.empty()) {
-                IDirect3DTexture9* t = TryLoadCachedFile(emuBg);
-                if (t) return t;
-            }
-        }
+        // For emulator ROMs, check the ROM's own HD wallpaper FIRST before falling back to emulator art!
         if (!g.bgPath.empty() && g.bgPath.find("Covers\\") == std::string::npos) {
             IDirect3DTexture9* t = TryLoadCachedFile(g.bgPath);
             if (t) return t;
@@ -550,14 +544,14 @@ static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, b
             IDirect3DTexture9* t = TryLoadCachedFile("game:\\Assets\\Backdrops\\" + artId + ".jpg");
             if (t) return t;
         }
-        return NULL;
-    }
-    if (isEmuOrApp) {
-        std::string emuArt = ResolveEmulatorArtPath(g.title, false);
-        if (!emuArt.empty()) {
-            IDirect3DTexture9* t = TryLoadCachedFile(emuArt);
-            if (t) return t;
+        if (isEmuOrApp) {
+            std::string emuBg = ResolveEmulatorArtPath(g.isRomEntry ? g.subtitle : g.title, true);
+            if (!emuBg.empty()) {
+                IDirect3DTexture9* t = TryLoadCachedFile(emuBg);
+                if (t) return t;
+            }
         }
+        return NULL;
     }
     if (!g.coverPath.empty()) {
         IDirect3DTexture9* t = TryLoadCachedFile(g.coverPath);
@@ -571,6 +565,13 @@ static IDirect3DTexture9* ResolveGameArtwork(const FenixScanner::GameEntry& g, b
         if (t) {
             if (outIsWrapCover && !g.titleId.empty()) *outIsWrapCover = true;
             return t;
+        }
+    }
+    if (isEmuOrApp) {
+        std::string emuArt = ResolveEmulatorArtPath(g.isRomEntry ? g.subtitle : g.title, false);
+        if (!emuArt.empty()) {
+            IDirect3DTexture9* t = TryLoadCachedFile(emuArt);
+            if (t) return t;
         }
     }
     if (!preferBg && !g.embeddedIconPng.empty()) {
@@ -1477,7 +1478,9 @@ static void RenderStoreScreen(const AppState& state) {
         DrawRoundedRect(px, 194.0f, 144.0f, 36.0f, 18.0f, FenixTheme::COLOR_ACCENT_FENIX);
         SetColorPipeline();
         g_fonts.DrawXboxButtonGlyph(px + 20.0f, 212.0f, 10.0f, FenixFont::XboxButton::A);
-        g_fonts.DrawText(px + 38.0f, 202.0f, FenixI18n::Tr(FenixI18n::Key::StoreDetails), 0xFFFFFFFF, 0.84f);
+        g_fonts.DrawText(px + 38.0f, 202.0f,
+                         installed ? FenixI18n::Tr(FenixI18n::Key::BtnPlay) : FenixI18n::Tr(FenixI18n::Key::StoreDetails),
+                         0xFFFFFFFF, 0.84f);
 
         DrawRoundedRect(px + 158.0f, 194.0f, 154.0f, 36.0f, 18.0f, 0xCC12161F);
         DrawRoundedRing(px + 158.0f, 194.0f, 154.0f, 36.0f, 18.0f, 1.0f, FenixTheme::COLOR_BORDER_SUBTLE);
@@ -1600,9 +1603,40 @@ static void RenderStoreScreen(const AppState& state) {
         }
 
         DrawActionPill(mx + 26.0f, my + mh - 70.0f, 224.0f, 44.0f,
-                       FenixFont::XboxButton::X, FenixI18n::Tr(FenixI18n::Key::StoreInstall), true, true);
+                       FenixFont::XboxButton::X,
+                       IsPackageInstalledLocally(pkg) ? "Atualizar" : FenixI18n::Tr(FenixI18n::Key::StoreInstall),
+                       true, true);
         DrawActionPill(mx + 268.0f, my + mh - 70.0f, 170.0f, 44.0f,
                        FenixFont::XboxButton::B, FenixI18n::Tr(FenixI18n::Key::BtnClose), false, false);
+    }
+
+    // Store Live Install Progress / Completion Modal
+    if (ss.installRunning || ss.installDone) {
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xCC06080C);
+        float mw = 540.0f, mh = 236.0f;
+        float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
+        float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
+        DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
+
+        if (ss.installRunning) {
+            g_fonts.DrawText(mx + 28.0f, my + 26.0f, "Instalando " + TruncateText(ss.installName, 26) + "...",
+                             FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE);
+            float p = ss.installProgress;
+            if (p < 0.08f) p = 0.08f;
+            if (p > 1.0f) p = 1.0f;
+            DrawProgressBar(mx + 28.0f, my + 104.0f, mw - 56.0f, 16.0f, p, FenixTheme::COLOR_ACCENT_FENIX);
+            char pctBuf[32];
+            F3NIX_SNPRINTF(pctBuf, sizeof(pctBuf), "%d%%", static_cast<int>(p * 100.0f));
+            g_fonts.DrawText(mx + 28.0f, my + 134.0f, pctBuf, FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY);
+            g_fonts.DrawText(mx + 96.0f, my + 136.0f, "Baixando pacote da F3NIX Store...", FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
+        } else {
+            g_fonts.DrawText(mx + 28.0f, my + 26.0f,
+                             ss.installSuccess ? "Instalacao concluida!" : "Aviso da Store",
+                             ss.installSuccess ? FenixTheme::COLOR_SUCCESS : FenixTheme::COLOR_WARNING,
+                             FenixTheme::FONT_SUBTITLE);
+            g_fonts.DrawText(mx + 28.0f, my + 68.0f, TruncateText(ss.installResult, 50), FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+            DrawActionPill(mx + 180.0f, my + 158.0f, 180.0f, 44.0f, FenixFont::XboxButton::A, "OK", true, true);
+        }
     }
 }
 #endif
@@ -1876,7 +1910,11 @@ void Renderer::RenderFrame(const AppState& state) {
         bool hasPlaytime = !playStr.empty() && playStr.find("0m") == std::string::npos && playStr.find("Never") == std::string::npos;
 
         if (!gamesTab) {
-            g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f, "EMULADOR INSTALADO", FenixTheme::COLOR_FOCUS, 0.78f);
+            if (active.isRomEntry && !active.subtitle.empty()) {
+                g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f, active.subtitle, FenixTheme::COLOR_FOCUS, 0.80f);
+            } else {
+                g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f, "EMULADOR INSTALADO", FenixTheme::COLOR_FOCUS, 0.78f);
+            }
         } else if (hasPlaytime) {
             g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 26.0f,
                              FenixI18n::Tr(FenixI18n::Key::HomeContinuePlaying),
@@ -1887,10 +1925,15 @@ void Renderer::RenderFrame(const AppState& state) {
         g_fonts.DrawText(FenixTheme::MARGIN_X, heroY, TruncateText(active.title, 34), FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_HERO);
 
         if (!gamesTab) {
-            DrawBadge(FenixTheme::MARGIN_X, heroY + 56.0f, 114.0f, 24.0f,
-                      FenixI18n::Tr(FenixI18n::Key::StoreInstalled), FenixTheme::COLOR_SUCCESS);
-            g_fonts.DrawText(FenixTheme::MARGIN_X + 128.0f, heroY + 58.0f,
-                             "Pronto para executar", FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
+            if (active.isRomEntry && !active.subtitle.empty()) {
+                g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 56.0f, active.subtitle,
+                                 FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+            } else {
+                DrawBadge(FenixTheme::MARGIN_X, heroY + 56.0f, 114.0f, 24.0f,
+                          FenixI18n::Tr(FenixI18n::Key::StoreInstalled), FenixTheme::COLOR_SUCCESS);
+                g_fonts.DrawText(FenixTheme::MARGIN_X + 128.0f, heroY + 58.0f,
+                                 "Pronto para executar", FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
+            }
         } else if (hasPlaytime) {
             g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 56.0f, playStr, FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
         }
@@ -1926,21 +1969,25 @@ void Renderer::RenderFrame(const AppState& state) {
     }
 
     // --- 2. Horizontal Game / Emulator Row ---
-    // Games: uniform 100px tiles with expressive 1.26x (126px) lifted focus tile
-    // Emulators: larger horizontal 16:9 showcase cards (236x134 focused / 184x104 idle)
+    // Uniform cinematic game tiles (100px idle / 126px lifted focus) for Games AND Emulator ROMs!
     const float rowBaseY = 408.0f;
     const float gap      = FenixTheme::TILE_GAP;
     float curX = FenixTheme::MARGIN_X;
     int totalGames = static_cast<int>(state.filteredIndices.size());
-    int maxVisible = gamesTab ? ((totalGames < 7) ? totalGames : 7) : ((totalGames < 5) ? totalGames : 5);
+    bool hasAnyRom = false;
+    for (int k = 0; !gamesTab && k < totalGames; ++k) {
+        if (state.games[state.filteredIndices[k]].isRomEntry) { hasAnyRom = true; break; }
+    }
+    bool useSquareTiles = gamesTab || hasAnyRom;
+    int maxVisible = useSquareTiles ? ((totalGames < 7) ? totalGames : 7) : ((totalGames < 5) ? totalGames : 5);
 
     for (int step = 0; step < maxVisible; ++step) {
         int i = (state.selectedIndex + step) % totalGames;
         bool focused = (!state.focusQuickStrip) && (step == 0);
-        float tileW = gamesTab
+        float tileW = useSquareTiles
             ? (focused ? FenixTheme::TILE_FOCUS_SIZE : FenixTheme::TILE_IDLE_SIZE)
             : (focused ? 236.0f : 184.0f);
-        float tileH = gamesTab
+        float tileH = useSquareTiles
             ? (focused ? FenixTheme::TILE_FOCUS_SIZE : FenixTheme::TILE_IDLE_SIZE)
             : (focused ? 134.0f : 104.0f);
         float ty = focused ? (rowBaseY - 14.0f) : rowBaseY;
@@ -1949,8 +1996,7 @@ void Renderer::RenderFrame(const AppState& state) {
         bool isWrapCover = false;
         IDirect3DTexture9* coverTex = ResolveGameArtwork(g, false, &isWrapCover);
         DrawGameTile(curX, ty, tileW, tileH, focused, coverTex, isWrapCover);
-        if (!gamesTab) {
-            // Overlay crisp emulator name & Installed badge on horizontal emulator cards
+        if (!useSquareTiles) {
             DrawRoundedRectGradient(curX, ty + tileH * 0.48f, tileW, tileH * 0.52f, FenixTheme::RADIUS_MD, 0x000A0C10, 0xE60A0C10);
             g_fonts.DrawText(curX + 14.0f, ty + tileH - 34.0f, TruncateText(g.title, focused ? 20 : 15),
                              FenixTheme::COLOR_TEXT_PRIMARY, focused ? FenixTheme::FONT_BODY : FenixTheme::FONT_SM);

@@ -47,7 +47,17 @@ struct StoreScreenState {
     bool detailOpen;
     std::string statusMessage;
 
-    StoreScreenState() : selectedRow(0), scrollRow(0), detailOpen(false) {}
+    // Async 1-click install progress modal
+    bool installRunning;
+    bool installDone;
+    bool installSuccess;
+    float installProgress;
+    std::string installName;
+    std::string installResult;
+
+    StoreScreenState()
+        : selectedRow(0), scrollRow(0), detailOpen(false),
+          installRunning(false), installDone(false), installSuccess(false), installProgress(0.0f) {}
 };
 
 struct EmulatorHubState {

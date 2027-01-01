@@ -26,15 +26,17 @@ struct Category {
 
 struct GameEntry {
     std::string title;
+    std::string subtitle;
     std::string execPath;
     std::string coverPath;
     std::string bgPath;
     std::string titleId;
     std::string synopsis;
     GameType::Value type;
+    bool isRomEntry;
     std::vector<uint8_t> embeddedIconPng;
 
-    GameEntry() : type(GameType::Xbox360XEX) {}
+    GameEntry() : type(GameType::Xbox360XEX), isRomEntry(false) {}
 };
 
 std::vector<GameEntry> ScanAllDefaultPaths();

@@ -39,6 +39,18 @@ static bool UserOwnsTitleId(const std::vector<FenixScanner::GameEntry>& games, c
     return false;
 }
 
+static bool IsStorePkgInstalled(const FenixStore::StorePackage& p) {
+#ifdef _XBOX
+    if (p.installDir.empty() || p.fileName.empty() || p.fileName == "*") return false;
+    std::string full = p.installDir + "\\" + p.fileName;
+    DWORD attr = GetFileAttributesA(full.c_str());
+    return (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY));
+#else
+    (void)p;
+    return false;
+#endif
+}
+
 static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<FenixScanner::GameEntry>& games) {
     ss.rows.clear();
     FenixUI::StoreRow rowHomebrew;    rowHomebrew.title    = "Jogos Homebrew Gratuitos";
@@ -48,7 +60,10 @@ static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<Feni
 
     for (std::size_t i = 0; i < ss.allPackages.size(); ++i) {
         const FenixStore::StorePackage& p = ss.allPackages[i];
-        if (p.category == "Homebrew") {
+        bool alreadyInstalled = IsStorePkgInstalled(p);
+        if (p.category == "InstalledApp" || p.category == "Emulator" || alreadyInstalled) {
+            rowInstalled.items.push_back(p);
+        } else if (p.category == "Homebrew") {
             rowHomebrew.items.push_back(p);
         } else if (p.category == "Translation") {
             if (UserOwnsTitleId(games, p.targetTitleId)) {
@@ -56,8 +71,6 @@ static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<Feni
             }
         } else if (p.category == "Utility" || p.category == "Mod") {
             rowUtilities.items.push_back(p);
-        } else if (p.category == "InstalledApp" || p.category == "Emulator") {
-            rowInstalled.items.push_back(p);
         }
     }
 
@@ -66,8 +79,8 @@ static void BuildStoreRows(FenixUI::StoreScreenState& ss, const std::vector<Feni
     if (!rowUtilities.items.empty())    ss.rows.push_back(rowUtilities);
     if (!rowInstalled.items.empty())    ss.rows.push_back(rowInstalled);
 
-    ss.selectedRow = 0;
-    ss.scrollRow = 0;
+    if (ss.selectedRow >= static_cast<int>(ss.rows.size())) ss.selectedRow = 0;
+    if (ss.scrollRow > ss.selectedRow) ss.scrollRow = ss.selectedRow;
 }
 
 static void ClampListScroll(int selected, int& scroll) {
@@ -341,6 +354,54 @@ static DWORD WINAPI SettingsAsyncThreadProc(LPVOID param) {
 
     st.taskRunning = false;
     st.taskDone = true;
+    delete task;
+    return 0;
+}
+
+static FenixUI::StoreScreenState* g_activeStoreInstall = NULL;
+
+struct StoreInstallTask {
+    FenixCloud::CloudConfig cfg;
+    FenixStore::StorePackage pkg;
+    FenixUI::AppState* state;
+};
+
+static void StoreInstallProgressCb(float progress01, uint64_t, uint64_t) {
+    if (g_activeStoreInstall) {
+        g_activeStoreInstall->installProgress = progress01;
+    }
+}
+
+static DWORD WINAPI StoreInstallThreadProc(LPVOID param) {
+    StoreInstallTask* task = static_cast<StoreInstallTask*>(param);
+    if (!task || !task->state) {
+        delete task;
+        return 0;
+    }
+    FenixUI::StoreScreenState& ss = task->state->storeScreen;
+    g_activeStoreInstall = &ss;
+
+    bool ok = false;
+    if (task->pkg.fileName == "*" || (!task->pkg.remotePath.empty() && f3nix_str_back(task->pkg.remotePath) == '/')) {
+        std::string msg;
+        int n = FenixStore::QueueInstallPackage(task->cfg, task->pkg, task->state->games, msg);
+        ok = (n > 0);
+        ss.installProgress = 1.0f;
+        ss.installResult = msg;
+    } else {
+        ok = FenixStore::InstallPackage(task->cfg, task->pkg, StoreInstallProgressCb);
+        ss.installProgress = 1.0f;
+        if (ok) {
+            ss.installResult = task->pkg.name + " instalado! Movido para Instalados e Biblioteca.";
+        } else {
+            ss.installResult = "Ainda nao disponivel para download na VPS: " + task->pkg.name;
+        }
+    }
+
+    g_activeStoreInstall = NULL;
+    ss.installSuccess = ok;
+    ss.installRunning = false;
+    ss.installDone = true;
     delete task;
     return 0;
 }
@@ -1047,7 +1108,20 @@ int main() {
             } else if (state.activeScreen == FenixUI::Screen::Store) {
                 FenixUI::StoreScreenState& ss = state.storeScreen;
                 bool hasRows = !ss.rows.empty() && ss.selectedRow < static_cast<int>(ss.rows.size());
-                if (ss.detailOpen) {
+                if (ss.installRunning) {
+                    // Wait while background install updates progress bar smoothly
+                } else if (ss.installDone) {
+                    if (pressed & (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B)) {
+                        if (ss.installSuccess) {
+                            state.games = FenixScanner::ScanAllDefaultPaths();
+                            FenixCache::SaveLibrary(state.games);
+                            RefreshFiltered(state);
+                            BuildStoreRows(ss, state.games);
+                        }
+                        ss.installDone = false;
+                        ss.detailOpen = false;
+                    }
+                } else if (ss.detailOpen) {
                     if (pressed & XINPUT_GAMEPAD_B) {
                         ss.detailOpen = false;
                     } else if (pressed & (XINPUT_GAMEPAD_X | XINPUT_GAMEPAD_A)) {
@@ -1055,7 +1129,22 @@ int main() {
                             const FenixUI::StoreRow& row = ss.rows[ss.selectedRow];
                             if (!row.items.empty() && row.selectedCol < static_cast<int>(row.items.size())) {
                                 const FenixStore::StorePackage& pkg = row.items[row.selectedCol];
-                                FenixStore::QueueInstallPackage(BuildCloudConfig(state.settings), pkg, state.games, ss.statusMessage);
+                                if ((pressed & XINPUT_GAMEPAD_A) && IsStorePkgInstalled(pkg)) {
+                                    FenixLauncher::LaunchXex(pkg.installDir + "\\" + pkg.fileName);
+                                } else {
+                                    ss.installRunning = true;
+                                    ss.installDone = false;
+                                    ss.installProgress = 0.08f;
+                                    ss.installName = pkg.name;
+                                    ss.installResult.clear();
+                                    StoreInstallTask* it = new StoreInstallTask();
+                                    it->cfg = BuildCloudConfig(state.settings);
+                                    it->pkg = pkg;
+                                    it->state = &state;
+                                    HANDLE h = CreateThread(NULL, 0, StoreInstallThreadProc, it, 0, NULL);
+                                    if (h) CloseHandle(h);
+                                    else { delete it; ss.installRunning = false; ss.installDone = true; ss.installSuccess = false; ss.installResult = "Erro ao iniciar download."; }
+                                }
                             }
                         }
                     }
@@ -1095,14 +1184,31 @@ int main() {
                         }
                     } else if (pressed & XINPUT_GAMEPAD_A) {
                         if (hasRows && !ss.rows[ss.selectedRow].items.empty()) {
-                            ss.detailOpen = true;
+                            const FenixUI::StoreRow& row = ss.rows[ss.selectedRow];
+                            const FenixStore::StorePackage& pkg = row.items[row.selectedCol];
+                            if (IsStorePkgInstalled(pkg)) {
+                                FenixLauncher::LaunchXex(pkg.installDir + "\\" + pkg.fileName);
+                            } else {
+                                ss.detailOpen = true;
+                            }
                         }
                     } else if (pressed & XINPUT_GAMEPAD_X) {
                         if (hasRows) {
                             const FenixUI::StoreRow& row = ss.rows[ss.selectedRow];
                             if (!row.items.empty() && row.selectedCol < static_cast<int>(row.items.size())) {
                                 const FenixStore::StorePackage& pkg = row.items[row.selectedCol];
-                                FenixStore::QueueInstallPackage(BuildCloudConfig(state.settings), pkg, state.games, ss.statusMessage);
+                                ss.installRunning = true;
+                                ss.installDone = false;
+                                ss.installProgress = 0.08f;
+                                ss.installName = pkg.name;
+                                ss.installResult.clear();
+                                StoreInstallTask* it = new StoreInstallTask();
+                                it->cfg = BuildCloudConfig(state.settings);
+                                it->pkg = pkg;
+                                it->state = &state;
+                                HANDLE h = CreateThread(NULL, 0, StoreInstallThreadProc, it, 0, NULL);
+                                if (h) CloseHandle(h);
+                                else { delete it; ss.installRunning = false; ss.installDone = true; ss.installSuccess = false; ss.installResult = "Erro ao iniciar download."; }
                             }
                         }
                     }

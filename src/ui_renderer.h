@@ -121,6 +121,12 @@ struct AppState {
     bool quickMenuOpen;
     int quickMenuCursor;
     bool deleteConfirmOpen;
+    bool deleteInProgress;
+    bool deleteDone;
+    bool deleteSuccess;
+    float deleteProgress;
+    std::string deleteTargetTitle;
+    std::string deleteResultMessage;
     bool splashActive;
     bool launchIniFound;
     bool liveblockActive;
@@ -139,6 +145,7 @@ struct AppState {
         : activeScreen(Screen::Home), focusQuickStrip(false), quickStripIndex(0),
           activeCategory(FenixScanner::Category::Games), selectedIndex(0), scrollOffset(0.0f),
           quickMenuOpen(false), quickMenuCursor(0), deleteConfirmOpen(false),
+          deleteInProgress(false), deleteDone(false), deleteSuccess(false), deleteProgress(0.0f),
           splashActive(true), launchIniFound(false), liveblockActive(false) {
         temps.cpu = 0.0f; temps.gpu = 0.0f; temps.edram = 0.0f; temps.chassis = 0.0f;
     }

@@ -345,29 +345,59 @@ void FontRenderer::DrawText(float x, float y, const std::string& rawText, uint32
     }
 }
 
+static void DrawDiscFan(IDirect3DDevice9* dev, float cx, float cy, float rx, float ry, D3DCOLOR centerCol, D3DCOLOR edgeCol) {
+    static const int SEGS = 24;
+    GlyphVertex fan[SEGS + 2];
+    fan[0].x = cx; fan[0].y = cy; fan[0].color = centerCol;
+    for (int i = 0; i <= SEGS; ++i) {
+        float angle = (static_cast<float>(i) / SEGS) * 6.2831853f;
+        fan[i + 1].x = cx + std::cos(angle) * rx;
+        fan[i + 1].y = cy + std::sin(angle) * ry;
+        fan[i + 1].color = edgeCol;
+    }
+    dev->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, SEGS, fan, sizeof(GlyphVertex));
+}
+
+static uint32_t ButtonRimColor(XboxButton::Value btn) {
+    switch (btn) {
+        case XboxButton::A:     return 0xFF14532D;
+        case XboxButton::B:     return 0xFF7F1D1D;
+        case XboxButton::X:     return 0xFF1E3A8A;
+        case XboxButton::Y:     return 0xFF854D0E;
+        case XboxButton::Start: return 0xFF1E293B;
+        default:                return 0xFF334155;
+    }
+}
+
+static uint32_t ButtonBrightColor(XboxButton::Value btn) {
+    switch (btn) {
+        case XboxButton::A:     return 0xFF4ADE80;
+        case XboxButton::B:     return 0xFFF87171;
+        case XboxButton::X:     return 0xFF60A5FA;
+        case XboxButton::Y:     return 0xFFFDE047;
+        case XboxButton::Start: return 0xFF64748B;
+        default:                return 0xFFFFFFFF;
+    }
+}
+
 void FontRenderer::DrawXboxButtonGlyph(float cx, float cy, float radius, XboxButton::Value btn) {
     if (!m_device) return;
 
-    static const int SEGS = 20;
-    GlyphVertex fan[SEGS + 2];
-    D3DCOLOR col = ButtonColor(btn);
+    // 1. Soft drop shadow underneath jewel
+    DrawDiscFan(m_device, cx, cy + 1.8f, radius + 1.6f, radius + 1.6f, 0x88000000, 0x00000000);
+    // 2. Dark metallic outer bezel
+    DrawDiscFan(m_device, cx, cy, radius + 1.3f, radius + 1.3f, 0xFF0F172A, 0xFF020617);
+    // 3. 3D shaded jewel body (bright core -> deep rim)
+    DrawDiscFan(m_device, cx, cy, radius, radius, ButtonBrightColor(btn), ButtonRimColor(btn));
+    // 4. Glossy top specular dome highlight (authentic Xbox 360 jewel sheen)
+    DrawDiscFan(m_device, cx, cy - radius * 0.34f, radius * 0.68f, radius * 0.38f, 0x99FFFFFF, 0x00FFFFFF);
 
-    fan[0].x = cx; fan[0].y = cy; fan[0].color = col;
-    for (int i = 0; i <= SEGS; ++i) {
-        float angle = (static_cast<float>(i) / SEGS) * 6.2831853f;
-        fan[i + 1].x = cx + std::cos(angle) * radius;
-        fan[i + 1].y = cy + std::sin(angle) * radius;
-        fan[i + 1].color = col;
-    }
-
-    // Usa o Vertex Declaration + Shader 2D ativo configurado em ui_renderer.cpp
-    m_device->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, SEGS, fan, sizeof(GlyphVertex));
-
-    // Desenha a letra centralizada (A/B/X/Y/>) dentro do botão
-    float glyphScale = (radius / 13.0f) * 0.75f;
-    float glyphW = 5.0f * 2.4f * glyphScale;
-    float glyphH = 7.0f * 2.4f * glyphScale;
-    DrawText(cx - glyphW * 0.5f, cy - glyphH * 0.5f, ButtonLabel(btn), 0xFFFFFFFF, glyphScale);
+    // 5. Crisp centered letter with subtle dark shadow
+    float glyphScale = (radius / 12.0f) * 0.78f;
+    float ox = radius * 0.42f;
+    float oy = radius * 0.56f;
+    DrawText(cx - ox + 1.0f, cy - oy + 1.0f, ButtonLabel(btn), 0xAA000000, glyphScale);
+    DrawText(cx - ox, cy - oy, ButtonLabel(btn), 0xFFFFFFFF, glyphScale);
 }
 #endif
 

@@ -1061,39 +1061,43 @@ void Renderer::RenderFrame(const AppState& state) {
         g_fonts.DrawText(56.0f, kHeroY + 52.0f, "Press LB/RB to switch category", 0xCCFFFFFF, 0.92f);
     }
 
-    // F3NIX Liquid Glass Rounded Pill CTA Buttons (Play + Options only — clean PS5 layout)
+    // F3NIX Liquid Glass Glossy Pill CTA Buttons (Play + Options)
     const float kCtaY = 424.0f;
     bool playFocused = !state.focusQuickStrip;
+    DrawDropShadow(56.0f, kCtaY, 192.0f, 48.0f, 6.0f);
     if (playFocused) {
-        DrawRoundedRectGradient(56.0f, kCtaY, 188.0f, 46.0f, 23.0f, 0xFFFF7A3D, 0xFFE04E14);
-        DrawRoundedRing(52.0f, kCtaY - 4.0f, 196.0f, 54.0f, 27.0f, 2.0f, 0xCCFFFFFF);
+        DrawRoundedRectGradient(56.0f, kCtaY, 192.0f, 48.0f, 24.0f, 0xFFFF8347, 0xFFD9480F);
+        DrawRoundedRectGradient(64.0f, kCtaY + 2.0f, 176.0f, 18.0f, 9.0f, 0x44FFFFFF, 0x00FFFFFF);
+        DrawRoundedRing(52.0f, kCtaY - 4.0f, 200.0f, 56.0f, 28.0f, 2.0f, 0xCCFFFFFF);
     } else {
-        DrawRoundedRect(56.0f, kCtaY, 188.0f, 46.0f, 23.0f, 0x880D1526);
-        DrawRoundedRing(56.0f, kCtaY, 188.0f, 46.0f, 23.0f, 1.2f, 0x44FFFFFF);
+        DrawRoundedRectGradient(56.0f, kCtaY, 192.0f, 48.0f, 24.0f, 0xAA162238, 0xCC0A101E);
+        DrawRoundedRing(56.0f, kCtaY, 192.0f, 48.0f, 24.0f, 1.2f, 0x44FFFFFF);
     }
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(84.0f, kCtaY + 23.0f, 12.0f, FenixFont::XboxButton::A);
-    g_fonts.DrawText(108.0f, kCtaY + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnPlay), 0xFFFFFFFF, 1.0f);
+    g_fonts.DrawXboxButtonGlyph(86.0f, kCtaY + 24.0f, 13.0f, FenixFont::XboxButton::A);
+    g_fonts.DrawText(112.0f, kCtaY + 13.0f, FenixI18n::Tr(FenixI18n::Key::BtnPlay), 0xFFFFFFFF, 1.02f);
 
-    DrawRoundedRect(262.0f, kCtaY, 168.0f, 46.0f, 23.0f, 0x880D1526);
-    DrawRoundedRing(262.0f, kCtaY, 168.0f, 46.0f, 23.0f, 1.2f, 0x38FFFFFF);
+    DrawDropShadow(266.0f, kCtaY, 172.0f, 48.0f, 5.0f);
+    DrawRoundedRectGradient(266.0f, kCtaY, 172.0f, 48.0f, 24.0f, 0xAA162238, 0xCC0A101E);
+    DrawRoundedRectGradient(274.0f, kCtaY + 2.0f, 156.0f, 16.0f, 8.0f, 0x26FFFFFF, 0x00FFFFFF);
+    DrawRoundedRing(266.0f, kCtaY, 172.0f, 48.0f, 24.0f, 1.2f, 0x44FFFFFF);
     SetColorPipeline();
-    g_fonts.DrawXboxButtonGlyph(288.0f, kCtaY + 23.0f, 12.0f, FenixFont::XboxButton::X);
-    g_fonts.DrawText(312.0f, kCtaY + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnOptions), 0xEEFFFFFF, 0.95f);
+    g_fonts.DrawXboxButtonGlyph(294.0f, kCtaY + 24.0f, 13.0f, FenixFont::XboxButton::X);
+    g_fonts.DrawText(320.0f, kCtaY + 13.0f, FenixI18n::Tr(FenixI18n::Key::BtnOptions), 0xF0FFFFFF, 0.98f);
 
-    // Bottom F3NIX Liquid Glass "Quick Access" Row (#060911 obsidian glass + #FF6B2B / #38BDF8 accents)
+    // Bottom Full-Bleed PS5-style "Quick Access" Cards (100% console-native apps!)
     g_fonts.DrawText(56.0f, 514.0f, "Quick Access", 0xBBFFFFFF, 0.90f);
 
     static const char* kQuickLabels[6] = {
-        "File Manager", "F3NIX Cloud", "Stream Play", "Orbita", "Emulators", "Settings"
+        "F3NIX Store", "Emulators", "Orbita", "F3NIX Cloud", "File Manager", "Settings"
     };
-    static const char* kQuickIcons[6] = {
-        "game:\\Assets\\icons\\icon_files.png",
-        "game:\\Assets\\icons\\icon_cloud.png",
-        "game:\\Assets\\icons\\icon_stream.png",
-        "game:\\Assets\\icons\\icon_orbita.png",
-        "game:\\Assets\\icons\\icon_emus.png",
-        "game:\\Assets\\icons\\icon_settings.png"
+    static const char* kQuickCards[6] = {
+        "game:\\Assets\\cards\\card_store.jpg",
+        "game:\\Assets\\cards\\card_emus.jpg",
+        "game:\\Assets\\cards\\card_orbita.jpg",
+        "game:\\Assets\\cards\\card_cloud.jpg",
+        "game:\\Assets\\cards\\card_files.jpg",
+        "game:\\Assets\\cards\\card_settings.jpg"
     };
     const float kStripY = 544.0f;
     const float kCardW  = 184.0f;
@@ -1102,23 +1106,13 @@ void Renderer::RenderFrame(const AppState& state) {
     for (int i = 0; i < 6; ++i) {
         float x = 56.0f + i * (kCardW + kCardGap);
         bool focused = state.focusQuickStrip && (i == state.quickStripIndex);
-        DrawDropShadow(x, kStripY, kCardW, kCardH, focused ? 10.0f : 5.0f);
-        if (focused) {
-            DrawRoundedRectGradient(x, kStripY, kCardW, kCardH, 14.0f, 0xDD1A2742, 0xEE0B1222);
-            DrawFocusRing(x, kStripY, kCardW, kCardH, 14.0f);
-        } else {
-            DrawRoundedRectGradient(x, kStripY, kCardW, kCardH, 14.0f, 0xBA0E1628, 0xD8070B14);
-            DrawRoundedRing(x, kStripY, kCardW, kCardH, 14.0f, 1.1f, 0x2AFFFFFF);
+        IDirect3DTexture9* cardTex = TryLoadCachedFile(kQuickCards[i]);
+        DrawLiquidGlassCard(x, kStripY, kCardW, kCardH, focused, cardTex, false, 14.0f);
+        if (cardTex) {
+            DrawRoundedRectGradient(x, kStripY + 38.0f, kCardW, kCardH - 38.0f, 14.0f, 0x00060911, 0xD8060911);
         }
-        IDirect3DTexture9* ico = TryLoadCachedFile(kQuickIcons[i]);
-        if (ico) {
-            DrawTexturedRect(x + 14.0f, kStripY + 14.0f, 34.0f, 34.0f, ico);
-            g_fonts.DrawText(x + 14.0f, kStripY + 58.0f, kQuickLabels[i],
-                             focused ? 0xFFFFFFFF : 0xCCFFFFFF, 0.88f);
-        } else {
-            g_fonts.DrawText(x + 16.0f, kStripY + 42.0f, kQuickLabels[i],
-                             focused ? 0xFFFFFFFF : 0xCCFFFFFF, 0.94f);
-        }
+        g_fonts.DrawText(x + 15.0f, kStripY + 61.0f, kQuickLabels[i], 0xAA000000, 0.92f);
+        g_fonts.DrawText(x + 14.0f, kStripY + 60.0f, kQuickLabels[i], 0xFFFFFFFF, 0.92f);
     }
 
     SetColorPipeline();
@@ -1170,24 +1164,50 @@ void Renderer::RenderFrame(const AppState& state) {
         g_fonts.DrawText(mx + 230.0f, my + mh - 38.0f, "Fechar", 0xBBFFFFFF, 0.85f);
     }
 
-    if (state.deleteConfirmOpen && !state.filteredIndices.empty()) {
-        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xAA000000);
-        float mw = 480.0f, mh = 220.0f;
+    if (state.deleteConfirmOpen || state.deleteInProgress || state.deleteDone) {
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xBB04070E);
+        float mw = 520.0f, mh = 240.0f;
         float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
         float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
-        DrawLiquidGlassCard(mx, my, mw, mh, true);
+        DrawRoundedRectGradient(mx, my, mw, mh, 18.0f, 0xEE10192D, 0xF5070B14);
+        DrawRoundedRing(mx, my, mw, mh, 18.0f, 1.5f,
+                        state.deleteDone ? (state.deleteSuccess ? 0xAA22C55E : 0xAAEF4444) : 0x88FF6B2B);
 
-        const FenixScanner::GameEntry& target = state.games[state.filteredIndices[state.selectedIndex]];
-        g_fonts.DrawText(mx + 28.0f, my + 28.0f, FenixI18n::Tr(FenixI18n::Key::DeletePrompt), FenixTheme::COLOR_TEXT_PRIMARY);
-        g_fonts.DrawText(mx + 28.0f, my + 72.0f, target.title, FenixTheme::COLOR_TEXT_SECONDARY);
+        if (state.deleteInProgress) {
+            g_fonts.DrawText(mx + 28.0f, my + 28.0f, "Desinstalando jogo...", 0xFFFFFFFF, 1.15f);
+            g_fonts.DrawText(mx + 28.0f, my + 68.0f, state.deleteTargetTitle, 0xCCFFFFFF, 0.92f);
+            float bx = mx + 28.0f, by = my + 126.0f, bw = mw - 56.0f, bh = 22.0f;
+            float p = state.deleteProgress;
+            if (p < 0.08f) p = 0.08f;
+            if (p > 1.0f) p = 1.0f;
+            DrawRoundedRect(bx, by, bw, bh, 11.0f, 0x661E293B);
+            DrawRoundedRectGradient(bx, by, bw * p, bh, 11.0f, 0xFFFF7A3D, 0xFFE04E14);
+            g_fonts.DrawText(bx, by + 34.0f, "Removendo arquivos do armazenamento...", 0xAAFFFFFF, 0.85f);
+        } else if (state.deleteDone) {
+            g_fonts.DrawText(mx + 28.0f, my + 28.0f,
+                             state.deleteSuccess ? "Desinstalacao concluida" : "Falha ao desinstalar",
+                             state.deleteSuccess ? 0xFF4ADE80 : 0xFFF87171, 1.15f);
+            g_fonts.DrawText(mx + 28.0f, my + 74.0f, state.deleteResultMessage, 0xEEFFFFFF, 0.92f);
+            DrawRoundedRectGradient(mx + 170.0f, my + 162.0f, 180.0f, 44.0f, 22.0f, 0xFFFF7A3D, 0xFFE04E14);
+            SetColorPipeline();
+            g_fonts.DrawXboxButtonGlyph(mx + 206.0f, my + 184.0f, 12.0f, FenixFont::XboxButton::A);
+            g_fonts.DrawText(mx + 232.0f, my + 173.0f, "OK", 0xFFFFFFFF, 1.0f);
+        } else if (!state.filteredIndices.empty()) {
+            const FenixScanner::GameEntry& target = state.games[state.filteredIndices[state.selectedIndex]];
+            g_fonts.DrawText(mx + 28.0f, my + 28.0f, FenixI18n::Tr(FenixI18n::Key::DeletePrompt), 0xFFFFFFFF, 1.10f);
+            g_fonts.DrawText(mx + 28.0f, my + 72.0f, target.title, 0xCCFFFFFF, 0.95f);
 
-        SetColorPipeline();
-        g_fonts.DrawXboxButtonGlyph(mx + 44.0f, my + 168.0f, 13.0f, FenixFont::XboxButton::A);
-        g_fonts.DrawText(mx + 68.0f, my + 156.0f, FenixI18n::Tr(FenixI18n::Key::BtnConfirm), FenixTheme::COLOR_TEMP_HOT);
+            DrawRoundedRectGradient(mx + 28.0f, my + 162.0f, 210.0f, 44.0f, 22.0f, 0xFFEF4444, 0xFF991B1B);
+            SetColorPipeline();
+            g_fonts.DrawXboxButtonGlyph(mx + 56.0f, my + 184.0f, 12.0f, FenixFont::XboxButton::A);
+            g_fonts.DrawText(mx + 80.0f, my + 173.0f, FenixI18n::Tr(FenixI18n::Key::BtnConfirm), 0xFFFFFFFF, 0.95f);
 
-        SetColorPipeline();
-        g_fonts.DrawXboxButtonGlyph(mx + 260.0f, my + 168.0f, 13.0f, FenixFont::XboxButton::B);
-        g_fonts.DrawText(mx + 284.0f, my + 156.0f, FenixI18n::Tr(FenixI18n::Key::BtnCancel), FenixTheme::COLOR_TEXT_PRIMARY);
+            DrawRoundedRect(mx + 266.0f, my + 162.0f, 210.0f, 44.0f, 22.0f, 0x88162238);
+            DrawRoundedRing(mx + 266.0f, my + 162.0f, 210.0f, 44.0f, 22.0f, 1.2f, 0x44FFFFFF);
+            SetColorPipeline();
+            g_fonts.DrawXboxButtonGlyph(mx + 294.0f, my + 184.0f, 12.0f, FenixFont::XboxButton::B);
+            g_fonts.DrawText(mx + 318.0f, my + 173.0f, FenixI18n::Tr(FenixI18n::Key::BtnCancel), 0xEEFFFFFF, 0.95f);
+        }
     }
 
     if (state.updateModal.open) {

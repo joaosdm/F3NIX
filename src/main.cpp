@@ -195,6 +195,32 @@ struct CoverScrapeTask {
     std::vector<FenixScanner::GameEntry> gamesCopy;
 };
 
+struct DeleteGameTask {
+    FenixScanner::GameEntry game;
+    FenixUI::AppState* state;
+};
+
+static DWORD WINAPI DeleteGameThreadProc(LPVOID param) {
+    DeleteGameTask* task = static_cast<DeleteGameTask*>(param);
+    if (!task || !task->state) {
+        delete task;
+        return 0;
+    }
+    task->state->deleteProgress = 0.25f;
+    Sleep(150);
+    bool ok = FenixAppManager::DeleteGame(task->game);
+    task->state->deleteProgress = 1.0f;
+    Sleep(180);
+    task->state->deleteSuccess = ok;
+    task->state->deleteResultMessage = ok
+        ? ("Removido com sucesso: " + task->game.title)
+        : ("Erro ao remover: " + task->game.title);
+    task->state->deleteInProgress = false;
+    task->state->deleteDone = true;
+    delete task;
+    return 0;
+}
+
 static DWORD WINAPI CoverScrapeThreadProc(LPVOID param) {
     CoverScrapeTask* task = static_cast<CoverScrapeTask*>(param);
     if (!task) return 0;
@@ -748,19 +774,48 @@ int main() {
                         }
                     }
                 }
+            } else if (state.deleteInProgress) {
+                // Smoothly animate progress bar while delete thread runs
+                if (state.deleteProgress < 0.88f) {
+                    state.deleteProgress += 0.012f;
+                }
+            } else if (state.deleteDone) {
+                if (pressed & (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B)) {
+                    if (state.deleteSuccess) {
+                        state.games = FenixScanner::ScanAllDefaultPaths();
+                        FenixCache::SaveLibrary(state.games);
+                        RefreshFiltered(state);
+                    }
+                    state.deleteDone = false;
+                    state.deleteConfirmOpen = false;
+                }
             } else if (state.deleteConfirmOpen) {
                 if (pressed & XINPUT_GAMEPAD_B) {
                     state.deleteConfirmOpen = false;
                 } else if (pressed & XINPUT_GAMEPAD_A) {
                     if (!state.filteredIndices.empty()) {
                         int idx = state.filteredIndices[state.selectedIndex];
-                        if (FenixAppManager::DeleteGame(state.games[idx])) {
-                            state.games = FenixScanner::ScanAllDefaultPaths();
-                            FenixCache::SaveLibrary(state.games);
-                            RefreshFiltered(state);
+                        state.deleteConfirmOpen = false;
+                        state.deleteInProgress = true;
+                        state.deleteDone = false;
+                        state.deleteSuccess = false;
+                        state.deleteProgress = 0.12f;
+                        state.deleteTargetTitle = state.games[idx].title;
+                        DeleteGameTask* dt = new DeleteGameTask();
+                        dt->game = state.games[idx];
+                        dt->state = &state;
+                        HANDLE hDel = CreateThread(NULL, 0, DeleteGameThreadProc, dt, 0, NULL);
+                        if (hDel) CloseHandle(hDel);
+                        else {
+                            delete dt;
+                            state.deleteInProgress = false;
+                            state.deleteDone = true;
+                            state.deleteSuccess = false;
+                            state.deleteResultMessage = "Erro ao iniciar thread de desinstalacao.";
                         }
+                    } else {
+                        state.deleteConfirmOpen = false;
                     }
-                    state.deleteConfirmOpen = false;
                 }
             } else if (state.quickMenuOpen) {
                 if (pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START)) {
@@ -829,24 +884,28 @@ int main() {
                     }
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (state.quickStripIndex == 0) {
-                            state.fileManager.currentPath.clear();
-                            state.fileManager.statusMessage.clear();
-                            RefreshFileManager(state.fileManager);
-                            state.activeScreen = FenixUI::Screen::FileManager;
+                            state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
+                            state.storeScreen.categoryFilter = 0;
+                            ApplyStoreCategoryFilter(state.storeScreen);
+                            state.storeScreen.statusMessage.clear();
+                            state.activeScreen = FenixUI::Screen::Store;
                         } else if (state.quickStripIndex == 1) {
-                            state.cloudBrowser.currentPath = "/";
-                            RefreshCloudBrowser(state.cloudBrowser, state.settings);
-                            state.activeScreen = FenixUI::Screen::CloudBrowser;
-                        } else if (state.quickStripIndex == 2) {
-                            state.activeScreen = FenixUI::Screen::StreamPlay;
-                        } else if (state.quickStripIndex == 3) {
-                            FenixOrbita::Launch();
-                        } else if (state.quickStripIndex == 4) {
                             state.emulatorHub.emulators = FenixEmulators::ScanInstalledEmulators();
                             state.emulatorHub.selectedIndex = 0;
                             state.emulatorHub.scrollOffset = 0;
                             state.emulatorHub.statusMessage.clear();
                             state.activeScreen = FenixUI::Screen::EmulatorHub;
+                        } else if (state.quickStripIndex == 2) {
+                            FenixOrbita::Launch();
+                        } else if (state.quickStripIndex == 3) {
+                            state.cloudBrowser.currentPath = "/";
+                            RefreshCloudBrowser(state.cloudBrowser, state.settings);
+                            state.activeScreen = FenixUI::Screen::CloudBrowser;
+                        } else if (state.quickStripIndex == 4) {
+                            state.fileManager.currentPath.clear();
+                            state.fileManager.statusMessage.clear();
+                            RefreshFileManager(state.fileManager);
+                            state.activeScreen = FenixUI::Screen::FileManager;
                         } else if (state.quickStripIndex == 5) {
                             state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
                             state.settingsScreen.selectedIndex = 0;

@@ -783,21 +783,94 @@ static void RenderFileManagerScreen(const AppState& state) {
 
 static void RenderCloudBrowserScreen(const AppState& state) {
     const CloudBrowserState& cb = state.cloudBrowser;
-    std::string sub = cb.setupMode
-        ? "Conecte seu PC, NAS ou servidor privado ao Xbox 360"
-        : (state.settings.advancedMode
-            ? (state.settings.cloudHost + "  >  " + cb.currentPath)
-            : (std::string(FenixI18n::Tr(FenixI18n::Key::CloudPersonalDrive)) + "  >  " + cb.currentPath));
+    std::string sub = cb.welcomeMode
+        ? "Conecte sua propria nuvem pessoal ao Xbox 360"
+        : (cb.setupMode
+            ? "Configure endereco, porta e chave da sua nuvem"
+            : (state.settings.advancedMode
+                ? (state.settings.cloudHost + "  >  " + cb.currentPath)
+                : (std::string(FenixI18n::Tr(FenixI18n::Key::CloudPersonalDrive)) + "  >  " + cb.currentPath)));
     DrawScreenHeader(FenixI18n::Tr(FenixI18n::Key::ScreenCloudBrowser), sub,
-                     cb.online ? FenixI18n::Tr(FenixI18n::Key::SetOnline) : FenixI18n::Tr(FenixI18n::Key::SetOffline),
-                     cb.online ? FenixTheme::COLOR_SUCCESS : FenixTheme::COLOR_WARNING);
+                     (!cb.welcomeMode && cb.online) ? FenixI18n::Tr(FenixI18n::Key::SetOnline) : NULL,
+                     FenixTheme::COLOR_SUCCESS);
 
     float px = FenixTheme::MARGIN_X;
     float py = 102.0f;
-    float leftW = 736.0f;
+    float leftW = 716.0f;
     float rightX = px + leftW + 20.0f;
     float rightW = FenixTheme::SCREEN_W - rightX - px;
     float panelH = 516.0f;
+
+    if (cb.welcomeMode) {
+        // Welcome & QR Code Onboarding (clean first-time experience, never exposes internal server)
+        DrawPanel(px, py, leftW, panelH, false, FenixTheme::RADIUS_LG);
+        DrawBadge(px + 28.0f, py + 26.0f, 146.0f, 26.0f, "NUVEM PESSOAL", 0xFF1E293B, FenixTheme::COLOR_FOCUS);
+        g_fonts.DrawText(px + 28.0f, py + 68.0f, "Bem-vindo ao F3NIX Cloud",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE);
+        g_fonts.DrawText(px + 28.0f, py + 114.0f, "Conecte seu proprio PC, NAS ou servidor privado para baixar",
+                         FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(px + 28.0f, py + 142.0f, "jogos, sincronizar saves e enviar arquivos direto para o console.",
+                         FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+
+        DrawRect(px + 28.0f, py + 188.0f, leftW - 56.0f, 1.0f, FenixTheme::COLOR_DIVIDER);
+
+        DrawBadge(px + 28.0f, py + 210.0f, 32.0f, 26.0f, "1", FenixTheme::COLOR_ACCENT_FENIX);
+        g_fonts.DrawText(px + 74.0f, py + 213.0f, "Aponte a camera do celular para o QR Code ao lado",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+
+        DrawBadge(px + 28.0f, py + 256.0f, 32.0f, 26.0f, "2", 0xFF0284C7);
+        g_fonts.DrawText(px + 74.0f, py + 259.0f, "Siga o guia rapido em f3nix.cloud para conectar sua nuvem",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+
+        DrawBadge(px + 28.0f, py + 302.0f, 32.0f, 26.0f, "3", 0xFF1E293B);
+        g_fonts.DrawText(px + 74.0f, py + 305.0f, "Ou configure manualmente agora mesmo pelo controle",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+
+        if (!cb.statusMessage.empty()) {
+            g_fonts.DrawText(px + 28.0f, py + 360.0f, TruncateText(cb.statusMessage, 60),
+                             FenixTheme::COLOR_WARNING, FenixTheme::FONT_SM);
+        }
+
+        DrawActionPill(px + 28.0f, py + panelH - 80.0f, 268.0f, 46.0f,
+                       FenixFont::XboxButton::A, "Conectar Minha Nuvem", true, true);
+        DrawActionPill(px + 314.0f, py + panelH - 80.0f, 268.0f, 46.0f,
+                       FenixFont::XboxButton::X, "Configurar Manualmente", false, false);
+
+        // Right Pane: Crisp Scannable QR Code Card
+        DrawPanel(rightX, py, rightW, panelH, false, FenixTheme::RADIUS_LG);
+        g_fonts.DrawText(rightX + 34.0f, py + 28.0f, "Autenticar pelo Celular",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE);
+        g_fonts.DrawText(rightX + 34.0f, py + 62.0f, "Escaneie o codigo abaixo:",
+                         FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
+
+        float qrBox = 246.0f;
+        float qrX = rightX + (rightW - qrBox) * 0.5f;
+        float qrY = py + 114.0f;
+        DrawRoundedRect(qrX, qrY, qrBox, qrBox, FenixTheme::RADIUS_MD, 0xFFFFFFFF);
+        IDirect3DTexture9* qrTex = TryLoadCachedFile("game:\\Assets\\icons\\cloud_qr.png");
+        if (qrTex) {
+            DrawTexturedRect(qrX + 12.0f, qrY + 12.0f, qrBox - 24.0f, qrBox - 24.0f, qrTex);
+        } else {
+            g_fonts.DrawText(qrX + 54.0f, qrY + 110.0f, "f3nix.cloud", 0xFF0A0C10, FenixTheme::FONT_SUBTITLE);
+        }
+
+        g_fonts.DrawText(qrX + 46.0f, qrY + qrBox + 26.0f, "https://f3nix.cloud",
+                         FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(qrX + 14.0f, qrY + qrBox + 58.0f, "Compativel com PC, NAS e VPS",
+                         FenixTheme::COLOR_TEXT_MUTED, 0.78f);
+
+        float fy = FenixTheme::FOOTER_BAR_Y;
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(px + 14.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::A);
+        g_fonts.DrawText(px + 34.0f, fy, "Conectar", FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_BODY);
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(px + 174.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::X);
+        g_fonts.DrawText(px + 194.0f, fy, "Configurar Manualmente", FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY);
+        SetColorPipeline();
+        g_fonts.DrawXboxButtonGlyph(px + 444.0f, fy + 10.0f, 11.0f, FenixFont::XboxButton::B);
+        g_fonts.DrawText(px + 464.0f, fy, FenixI18n::Tr(FenixI18n::Key::BtnBack), FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+        return;
+    }
 
     if (cb.setupMode) {
         // Left Pane: Connect Your Own Cloud Form (interactive via Xbox Virtual Keyboard)

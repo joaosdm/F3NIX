@@ -93,6 +93,7 @@ struct CloudBrowserState {
     int selectedIndex;
     int scrollOffset;
     bool online;
+    bool welcomeMode;
     bool setupMode;
     int setupCursor; // 0=Host, 1=Port, 2=Token, 3=Connect, 4=Disconnect
     bool downloading;
@@ -102,7 +103,7 @@ struct CloudBrowserState {
 
     CloudBrowserState()
         : currentPath("/"), selectedIndex(0), scrollOffset(0),
-          online(false), setupMode(false), setupCursor(0),
+          online(false), welcomeMode(true), setupMode(false), setupCursor(0),
           downloading(false), downloadProgress(0.0f) {}
 };
 

@@ -55,6 +55,8 @@ Settings Load(const std::string& path) {
             if (p > 0 && p <= 65535) s.webApiPort = p;
         } else if (std::strncmp(line, "cloud_enabled=", 14) == 0) {
             s.cloudEnabled = (std::atoi(line + 14) != 0);
+        } else if (std::strncmp(line, "cloud_paired=", 13) == 0) {
+            s.cloudPaired = (std::atoi(line + 13) != 0);
         } else if (std::strncmp(line, "cloud_host=", 11) == 0) {
             s.cloudHost = TrimLine(line + 11);
         } else if (std::strncmp(line, "cloud_port=", 11) == 0) {
@@ -85,6 +87,7 @@ bool Save(const Settings& s, const std::string& path) {
     std::fprintf(f, "web_api_enabled=%d\n", s.webApiEnabled ? 1 : 0);
     std::fprintf(f, "web_api_port=%d\n", s.webApiPort);
     std::fprintf(f, "cloud_enabled=%d\n", s.cloudEnabled ? 1 : 0);
+    std::fprintf(f, "cloud_paired=%d\n", s.cloudPaired ? 1 : 0);
     std::fprintf(f, "cloud_host=%s\n", s.cloudHost.c_str());
     std::fprintf(f, "cloud_port=%d\n", s.cloudPort);
     std::fprintf(f, "cloud_token=%s\n", s.cloudToken.c_str());

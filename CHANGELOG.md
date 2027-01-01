@@ -18,6 +18,15 @@ All notable changes to this project will be documented in this file.
   - Added aspect-ratio-preserving `object-fit: cover` (`GetLevelDesc`) for all game covers and wallpapers, accurate DVD-wrap front-art cropping (`>= 500px`), and exact MediaID distinction for **GTA IV: Episodes from Liberty City (`06759F9C`)** vs **GTA IV (`545407F2`)**, **Red Dead Redemption (`5454082B`)**, and **Max Payne 3 (`5454086B`)**.
   - Upgraded `f3nix_cloud_bridge.py` globally: banned washed-out `page_bg_generated_v6b.jpg`, added Steam 1080p screenshot + **Wallhaven 16:9 HD** wallpaper fallback, Wikipedia `pilicense=any` cover fallback, and abbreviated Xbox 360 title expansion.
 
+- **Netflix-Style F3NIX Store & Live Install Flow (`src/ui_renderer.cpp`, `src/main.cpp`, `src/store.cpp`, `tools/f3nix_cloud_bridge.py`, `assets/store/`):**
+  - Redesigned **F3NIX Store** into vertical scrollable Netflix-style shelves (**Jogos Homebrew Gratuitos**, **Traduções PT-BR para Seus Jogos** filtered strictly by owned `TitleID`, **Utilitários do Console**, and a discreet **Apps Instalados & Atualizações** shelf for pre-installed Orbita & Emulators) with full-bleed Hero showcase and dedicated 16:9 artwork for every single item.
+  - Added live background download/install progress modal (`StoreInstallThreadProc`) that automatically rescans the library, moves installed packages into **Apps Instalados**, and switches their primary CTA to **`[A] Jogar`**.
+- **Emulator ROMs in Cinematic Home View (`src/scanner.h`, `src/scanner.cpp`, `src/ui_renderer.cpp`):**
+  - Added automatic ROM scanning across installed emulators (`ScanEmulatorRoms`), grouping ROMs by emulator with a clear platform subtitle (e.g., `Super Nintendo - SNES360 Enhanced`) and automatic per-ROM HD cover & wallpaper lookup (falling back to studio emulator artwork).
+- **PC Screenshot Tools & Live Documentation (`tools/snap_orbita.py`, `tools/f3nix_screenshot_listener.py`, `README.md`, `web/`):**
+  - Added `LB + RB` (1.2s) console screenshot shortcut with on-TV `"Screenshot salvo"` confirmation and `tools/snap_orbita.py` for 1-key XBDM captures inside Orbita or any Xbox 360 game.
+  - Updated `README.md` and live `https://f3nix.cloud/` with real 1280×720 Xbox 360 hardware captures.
+
 ### Added (PS5-UX Visual Engine, AI Artwork Curator & Complete USB Release)
 - **PS5-UX Liquid Glass D3D9 Engine (`src/ui_renderer.cpp`, `src/font_renderer.cpp`, `src/asset_loader.cpp`):**
   - Added HLSL `ps_2_0` SDF rounded-corner shaders (`ps_rounded_color`, `ps_rounded_tex`, `ps_rounded_ring`) for anti-aliased rounded game tiles (`132×132` focused / `96×96` idle), pill buttons, and focus rings.

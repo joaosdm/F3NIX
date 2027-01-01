@@ -16,8 +16,8 @@
   - Open edge-to-edge canvas for full-screen vibrant 1280×720 game artwork with a 3-stop lateral dark scrim for effortless TV readability.
   - Expressive lifted focus tile (`1.26×`) with aspect-ratio-preserving `object-fit: cover`, authentic Xbox 360 button glyphs (`A`, `B`, `X`, `Y`), and a compact **Apps & Services** strip with 1:1 minimalist icons.
   - Dedicated **Emulators** tab with studio-grade HD covers and `1280×720` wallpapers for all 11 emulators + Orbita.
-- **Native Game & Emulator Discovery:**
-  - Automatically scans **GOD** and **XBLA** packages (parsing Big-Endian STFS headers for UTF-16BE titles and embedded PNG icons), extracted **XEX** titles, and **Emulators**.
+- **Native Game, Emulator & ROM Discovery:**
+  - Automatically scans **GOD** and **XBLA** packages (parsing Big-Endian STFS headers for UTF-16BE titles and embedded PNG icons), extracted **XEX** titles, **Emulators**, and **Emulator ROMs** — grouping ROMs cleanly inside the **Emulators** tab with platform subtitles and automatic per-ROM HD covers & wallpapers.
 - **Direct App Deletion:**
   - Uninstall games or emulators directly inside F3NIX (`X` → `A` Confirm / `B` Cancel) without leaving to the stock NXE Storage menu, including `.data` cleanup for GOD/XBLA and safety guards against deleting system folders.
 - **3-Column TV File Manager:**
@@ -39,7 +39,7 @@
 ![F3NIX Stream Play Preview](preview_f3nix_stream_play.png)
 
 - **Netflix-Style F3NIX Store & Automatic OTA Updates:**
-  - Vertical scrollable shelves (**Free Homebrew Games**, **PT-BR Translations for Owned Games**, **Console Utilities**, and **Installed Apps & Updates** for pre-installed Orbita & Emulators) with full-bleed Hero showcase and 1-click install.
+  - Vertical scrollable shelves (**Free Homebrew Games**, **PT-BR Translations for Owned Games**, **Console Utilities**, and **Installed Apps & Updates** for pre-installed Orbita & Emulators) with full-bleed Hero showcase, live download progress modal, automatic library refresh, and instant **`[A] Play`** transition after install.
   - Silent background OTA update checks (`src/updater.cpp`) with IEEE 802.3 CRC32 + `XEX2` validation, automatic `.bak` backup, and self-relaunch.
 
 ![F3NIX Homebrew Store Preview](preview_f3nix_store.png)

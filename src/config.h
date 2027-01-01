@@ -30,7 +30,7 @@ struct Settings {
           cloudEnabled(true), cloudHost("api.f3nix.cloud"), cloudPort(80) {}
 };
 
-Settings Load(const std::string& path = "Hdd1:\\F3NIX\\fenix.ini");
-bool Save(const Settings& s, const std::string& path = "Hdd1:\\F3NIX\\fenix.ini");
+Settings Load(const std::string& path = "game:\\fenix.ini");
+bool Save(const Settings& s, const std::string& path = "game:\\fenix.ini");
 
 } // namespace FenixConfig

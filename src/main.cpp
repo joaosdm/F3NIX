@@ -245,7 +245,43 @@ static int NextFanPreset(int current) {
     return 0;
 }
 
+#ifdef _XBOX
+extern "C" {
+    typedef struct _F3NIX_ANSI_STRING {
+        USHORT Length;
+        USHORT MaximumLength;
+        PCHAR  Buffer;
+    } F3NIX_ANSI_STRING, *PF3NIX_ANSI_STRING;
+
+    LONG __stdcall ObCreateSymbolicLink(PF3NIX_ANSI_STRING LinkName, PF3NIX_ANSI_STRING DevicePath);
+}
+
+static void MountXboxDrive(const char* symLink, const char* devicePath) {
+    F3NIX_ANSI_STRING linkStr;
+    F3NIX_ANSI_STRING devStr;
+    linkStr.Buffer = const_cast<PCHAR>(symLink);
+    linkStr.Length = static_cast<USHORT>(std::strlen(symLink));
+    linkStr.MaximumLength = linkStr.Length + 1;
+    devStr.Buffer = const_cast<PCHAR>(devicePath);
+    devStr.Length = static_cast<USHORT>(std::strlen(devicePath));
+    devStr.MaximumLength = devStr.Length + 1;
+    ObCreateSymbolicLink(&linkStr, &devStr);
+}
+
+static void MountDefaultDrives() {
+    MountXboxDrive("\\??\\Hdd1:", "\\Device\\Harddisk0\\Partition1");
+    MountXboxDrive("\\??\\HddX:", "\\Device\\Harddisk0\\SystemPartition");
+    MountXboxDrive("\\??\\Usb0:", "\\Device\\Mass0");
+    MountXboxDrive("\\??\\Usb1:", "\\Device\\Mass1");
+    MountXboxDrive("\\??\\Usb2:", "\\Device\\Mass2");
+    MountXboxDrive("\\??\\Flash:", "\\Device\\Flash");
+}
+#else
+static void MountDefaultDrives() {}
+#endif
+
 int main() {
+    MountDefaultDrives();
     InitNetworkStack();
 
     FenixUI::Renderer renderer;

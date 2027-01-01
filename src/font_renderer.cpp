@@ -15,6 +15,12 @@ struct GlyphVertex {
     D3DCOLOR color;
 };
 
+struct AtlasGlyphVertex {
+    float x, y;
+    D3DCOLOR color;
+    float u, v;
+};
+
 // Compact 5x7 bitmap font (5 columns x 7 rows, LSB = top row) for ASCII 0x20..0x7E.
 // Zero external .xpr dependencies: renders natively via the active 2D Xenos shader.
 static const uint8_t kFont5x7[95][5] = {
@@ -146,13 +152,34 @@ static const char* ButtonLabel(XboxButton::Value btn) {
     }
 }
 
-bool FontRenderer::Init(IDirect3DDevice9* device, const std::string& fontAssetPath) {
+bool FontRenderer::Init(
+    IDirect3DDevice9* device,
+    const std::string& fontAssetPath,
+    IDirect3DVertexDeclaration9* vdeclColor,
+    IDirect3DVertexShader9* vsColor,
+    IDirect3DPixelShader9* psColor,
+    IDirect3DVertexDeclaration9* vdeclTex,
+    IDirect3DVertexShader9* vsTex,
+    IDirect3DPixelShader9* psTex
+) {
     m_device = device;
     m_atlasTex = NULL;
+    m_vdeclColor = vdeclColor;
+    m_vsColor = vsColor;
+    m_psColor = psColor;
+    m_vdeclTex = vdeclTex;
+    m_vsTex = vsTex;
+    m_psTex = psTex;
     if (m_device && !fontAssetPath.empty()) {
-        // Optional smooth 16x6 ASCII PNG font atlas; falls back to embedded 5x7 GPU font if absent.
+        // Smooth 16x6 ASCII PNG font atlas; tries game:\ first, then Usb0:\ and Hdd1:\.
         if (FAILED(D3DXCreateTextureFromFileA(m_device, fontAssetPath.c_str(), &m_atlasTex))) {
             m_atlasTex = NULL;
+            if (FAILED(D3DXCreateTextureFromFileA(m_device, "Usb0:\\F3NIX\\Assets\\font_atlas.png", &m_atlasTex))) {
+                m_atlasTex = NULL;
+                if (FAILED(D3DXCreateTextureFromFileA(m_device, "Hdd1:\\F3NIX\\Assets\\font_atlas.png", &m_atlasTex))) {
+                    m_atlasTex = NULL;
+                }
+            }
         }
     }
     m_loaded = (m_device != NULL);
@@ -170,6 +197,64 @@ void FontRenderer::Shutdown() {
 
 void FontRenderer::DrawText(float x, float y, const std::string& text, uint32_t color, float scale) {
     if (!m_loaded || !m_device || text.empty()) return;
+
+    // Smooth anti-aliased 16x6 PNG font atlas path
+    if (m_atlasTex && m_vdeclTex && m_vsTex && m_psTex) {
+        const float cellH = 26.0f * scale;
+        const float cellW = 26.0f * scale;
+        const float stepX = 14.5f * scale;
+        const float invCols = 1.0f / 16.0f;
+        const float invRows = 1.0f / 6.0f;
+        float curX = x;
+
+        std::vector<AtlasGlyphVertex> qv;
+        qv.reserve(text.size() * 6);
+
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            unsigned char c = static_cast<unsigned char>(text[i]);
+            if (c < 0x20 || c > 0x7E) c = '?';
+            if (c != ' ') {
+                int idx = static_cast<int>(c - 0x20);
+                int col = idx % 16;
+                int row = idx / 16;
+                float u0 = col * invCols;
+                float v0 = row * invRows;
+                float u1 = (col + 1) * invCols;
+                float v1 = (row + 1) * invRows;
+
+                float gx = curX - (cellW - stepX) * 0.5f;
+                float gy = y - 2.0f * scale;
+                D3DCOLOR dcol = static_cast<D3DCOLOR>(color);
+
+                AtlasGlyphVertex vtx0 = { gx,         gy,         dcol, u0, v0 };
+                AtlasGlyphVertex vtx1 = { gx + cellW, gy,         dcol, u1, v0 };
+                AtlasGlyphVertex vtx2 = { gx,         gy + cellH, dcol, u0, v1 };
+                AtlasGlyphVertex vtx3 = { gx + cellW, gy + cellH, dcol, u1, v1 };
+                qv.push_back(vtx0); qv.push_back(vtx1); qv.push_back(vtx2);
+                qv.push_back(vtx1); qv.push_back(vtx3); qv.push_back(vtx2);
+            }
+            curX += (c == ' ') ? (stepX * 0.65f) : stepX;
+        }
+
+        if (!qv.empty()) {
+            m_device->SetTexture(0, m_atlasTex);
+            m_device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+            m_device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+            m_device->SetVertexDeclaration(m_vdeclTex);
+            m_device->SetVertexShader(m_vsTex);
+            m_device->SetPixelShader(m_psTex);
+            UINT primCount = static_cast<UINT>(qv.size() / 3);
+            m_device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, primCount, &qv[0], sizeof(AtlasGlyphVertex));
+
+            if (m_vdeclColor && m_vsColor && m_psColor) {
+                m_device->SetTexture(0, NULL);
+                m_device->SetVertexDeclaration(m_vdeclColor);
+                m_device->SetVertexShader(m_vsColor);
+                m_device->SetPixelShader(m_psColor);
+            }
+        }
+        return;
+    }
 
     const float px = 2.4f * scale;
     const float advance = 6.0f * px;

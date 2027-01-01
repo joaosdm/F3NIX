@@ -23,12 +23,24 @@ class FontRenderer {
 public:
     FontRenderer()
 #ifdef _XBOX
-        : m_device(NULL), m_atlasTex(NULL), m_loaded(false)
+        : m_device(NULL), m_atlasTex(NULL),
+          m_vdeclColor(NULL), m_vsColor(NULL), m_psColor(NULL),
+          m_vdeclTex(NULL), m_vsTex(NULL), m_psTex(NULL),
+          m_loaded(false)
 #endif
     {}
 
 #ifdef _XBOX
-    bool Init(IDirect3DDevice9* device, const std::string& fontAssetPath = "Hdd1:\\F3NIX\\Assets\\font_atlas.png");
+    bool Init(
+        IDirect3DDevice9* device,
+        const std::string& fontAssetPath = "game:\\Assets\\font_atlas.png",
+        IDirect3DVertexDeclaration9* vdeclColor = NULL,
+        IDirect3DVertexShader9* vsColor = NULL,
+        IDirect3DPixelShader9* psColor = NULL,
+        IDirect3DVertexDeclaration9* vdeclTex = NULL,
+        IDirect3DVertexShader9* vsTex = NULL,
+        IDirect3DPixelShader9* psTex = NULL
+    );
     void Shutdown();
     void DrawText(float x, float y, const std::string& text, uint32_t color, float scale = 1.0f);
     void DrawXboxButtonGlyph(float cx, float cy, float radius, XboxButton::Value btn);
@@ -42,6 +54,12 @@ private:
 #ifdef _XBOX
     IDirect3DDevice9* m_device;
     IDirect3DTexture9* m_atlasTex;
+    IDirect3DVertexDeclaration9* m_vdeclColor;
+    IDirect3DVertexShader9* m_vsColor;
+    IDirect3DPixelShader9* m_psColor;
+    IDirect3DVertexDeclaration9* m_vdeclTex;
+    IDirect3DVertexShader9* m_vsTex;
+    IDirect3DPixelShader9* m_psTex;
     bool m_loaded;
 #endif
 };

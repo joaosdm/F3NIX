@@ -93,17 +93,24 @@ void ScanContentDirectory(const std::string& contentRoot, std::vector<GameEntry>
 std::vector<GameEntry> ScanAllDefaultPaths() {
     std::vector<GameEntry> games;
 
-    ScanContentDirectory("Hdd1:\\Content\\0000000000000000", games);
-    ScanXexDirectory("Hdd1:\\Games", GameType::Xbox360XEX, games);
-    ScanXexDirectory("Hdd1:\\Emuladores", GameType::Emulator, games);
-    ScanXexDirectory("Usb0:\\Games", GameType::Xbox360XEX, games);
+    // Scan internal HDD and USB drives (GOD/XBLA Content + extracted XEX + Emulators + Apps)
+    static const char* const kDrives[3] = { "Hdd1:", "Usb0:", "Usb1:" };
+    for (int i = 0; i < 3; ++i) {
+        std::string drv(kDrives[i]);
+        ScanContentDirectory(drv + "\\Content\\0000000000000000", games);
+        ScanXexDirectory(drv + "\\Games", GameType::Xbox360XEX, games);
+        ScanXexDirectory(drv + "\\Jogos", GameType::Xbox360XEX, games);
+        ScanXexDirectory(drv + "\\Emuladores", GameType::Emulator, games);
+        ScanXexDirectory(drv + "\\Emulators", GameType::Emulator, games);
+        ScanXexDirectory(drv + "\\Apps", GameType::Homebrew, games);
+    }
 
     std::sort(games.begin(), games.end(), CompareGamesByTitle);
 
     if (games.empty()) {
         GameEntry demo;
-        demo.title = "F3NIX Dashboard (No games found)";
-        demo.type = GameType::Homebrew;
+        demo.title = "No Games Found (Place games in Games/ or Content/)";
+        demo.type = GameType::Xbox360XEX;
         games.push_back(demo);
     }
 

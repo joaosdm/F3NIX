@@ -1,5 +1,6 @@
 #include "ui_renderer.h"
 #include "asset_loader.h"
+#include <cstdio>
 #ifdef F3NIX_DEV_CAPTURE
 #include "dev_capture.h"
 #endif
@@ -626,7 +627,12 @@ bool Renderer::Init() {
 
     if (!InitShaders()) return false;
     g_textures.Init(g_device);
-    g_fonts.Init(g_device);
+    g_fonts.Init(
+        g_device,
+        "game:\\Assets\\font_atlas.png",
+        g_vdeclColor, g_vsColor, g_psColor,
+        g_vdeclTex, g_vsTex, g_psTex
+    );
     return true;
 #else
     return true;
@@ -657,9 +663,14 @@ void Renderer::RenderFrame(const AppState& state) {
     SetColorPipeline();
 
     if (state.splashActive) {
-        IDirect3DTexture9* logoTex = g_textures.GetOrLoadFromFile("Hdd1:\\F3NIX\\Assets\\f3nix_logo.png");
+        DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xFF0B1426, 0xFF060911);
+        IDirect3DTexture9* logoTex = g_textures.GetOrLoadFromFile("game:\\Assets\\f3nix_logo.png");
+        if (!logoTex) logoTex = g_textures.GetOrLoadFromFile("Usb0:\\F3NIX\\Assets\\f3nix_logo.png");
+        if (!logoTex) logoTex = g_textures.GetOrLoadFromFile("Hdd1:\\F3NIX\\Assets\\f3nix_logo.png");
         if (logoTex) {
-            DrawTexturedRect(320.0f, 140.0f, 640.0f, 360.0f, logoTex);
+            DrawTexturedRect(440.0f, 130.0f, 400.0f, 360.0f, logoTex);
+        } else {
+            g_fonts.DrawText(540.0f, 280.0f, "F3NIX", 0xFFFF6B2B, 2.2f);
         }
         const char* statusMsg = !state.launchIniFound
             ? "F3NIX  |  launch.ini NOT FOUND (Use Offline)"
@@ -712,6 +723,11 @@ void Renderer::RenderFrame(const AppState& state) {
         return;
     }
 
+    // Ambient Liquid Glass background gradient (always visible even without a game backdrop)
+    DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xFF0D172B, 0xFF060911);
+    DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 240.0f, 0x2638BDF8, 0x00060911);
+    DrawRectGradient(0.0f, 0.0f, 520.0f, 180.0f, 0x1CFF6B2B, 0x00060911);
+
     if (!state.filteredIndices.empty()) {
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
         IDirect3DTexture9* bgTex = g_textures.GetOrLoadFromFile(active.bgPath);
@@ -720,15 +736,44 @@ void Renderer::RenderFrame(const AppState& state) {
         }
     }
 
-    DrawRectGradient(0.0f, FenixTheme::SCREEN_H * 0.55f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H * 0.45f,
-                     0x00060911, 0xE6060911);
+    DrawRectGradient(0.0f, FenixTheme::SCREEN_H * 0.45f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H * 0.55f,
+                     0x00060911, 0xEE060911);
 
-    DrawRect(FenixTheme::SCREEN_W - FenixTheme::MARGIN_X - 10.0f, FenixTheme::TOP_BAR_Y + 4.0f,
-             8.0f, 16.0f, TempColor(state.temps.cpu));
+    // Top Liquid Glass Header Bar
+    DrawRectGradient(0.0f, 0.0f, FenixTheme::SCREEN_W, 74.0f, 0xCC0A1120, 0x440A1120);
+    DrawRect(0.0f, 73.0f, FenixTheme::SCREEN_W, 1.0f, 0x3338BDF8);
+
+    // Left: F3NIX Wordmark Logo
+    IDirect3DTexture9* wordmarkTex = g_textures.GetOrLoadFromFile("game:\\Assets\\f3nix_wordmark.png");
+    if (!wordmarkTex) wordmarkTex = g_textures.GetOrLoadFromFile("Usb0:\\F3NIX\\Assets\\f3nix_wordmark.png");
+    if (wordmarkTex) {
+        DrawTexturedRect(FenixTheme::MARGIN_X, 14.0f, 168.0f, 44.0f, wordmarkTex);
+    } else {
+        g_fonts.DrawText(FenixTheme::MARGIN_X, 20.0f, "F3NIX", 0xFFFF6B2B, 1.25f);
+    }
+
+    // Center: Category Tabs ([LB] Games | Emulators [RB])
+    bool gamesTab = (state.activeCategory == FenixScanner::Category::Games);
+    g_fonts.DrawText(420.0f, 24.0f, "[LB]", FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
+    g_fonts.DrawText(490.0f, 22.0f, "GAMES", gamesTab ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY, 1.0f);
+    g_fonts.DrawText(610.0f, 22.0f, "EMULATORS", !gamesTab ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY, 1.0f);
+    g_fonts.DrawText(785.0f, 24.0f, "[RB]", FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
+    if (gamesTab) {
+        DrawRect(486.0f, 54.0f, 88.0f, 3.0f, 0xFF38BDF8);
+    } else {
+        DrawRect(606.0f, 54.0f, 142.0f, 3.0f, 0xFFFF6B2B);
+    }
+
+    // Right: Live CPU/GPU Telemetry Pill
+    char tempBuf[64];
+    std::sprintf(tempBuf, "CPU %dC  GPU %dC", static_cast<int>(state.temps.cpu), static_cast<int>(state.temps.gpu));
+    DrawRect(956.0f, 18.0f, 256.0f, 36.0f, 0x66152238);
+    DrawRect(956.0f, 18.0f, 4.0f, 36.0f, TempColor(state.temps.cpu));
+    g_fonts.DrawText(972.0f, 25.0f, tempBuf, FenixTheme::COLOR_TEXT_PRIMARY, 0.82f);
 
     float curX = FenixTheme::MARGIN_X;
     for (int i = state.selectedIndex; i < static_cast<int>(state.filteredIndices.size()) && curX < FenixTheme::SCREEN_W - 60.0f; ++i) {
-        bool focused = (i == state.selectedIndex);
+        bool focused = (!state.focusQuickStrip) && (i == state.selectedIndex);
         float size = focused ? FenixTheme::TILE_FOCUS_SIZE : FenixTheme::TILE_IDLE_SIZE;
         const FenixScanner::GameEntry& g = state.games[state.filteredIndices[i]];
 
@@ -740,6 +785,16 @@ void Renderer::RenderFrame(const AppState& state) {
         }
 
         DrawLiquidGlassCard(curX, FenixTheme::TOP_ROW_Y, size, size, focused, coverTex);
+        if (!coverTex) {
+            // Styled fallback tile with top accent stripe, type badge, and game title
+            DrawRect(curX, FenixTheme::TOP_ROW_Y, size, 4.0f, focused ? 0xFF38BDF8 : 0x66FF6B2B);
+            g_fonts.DrawText(curX + 12.0f, FenixTheme::TOP_ROW_Y + 14.0f,
+                             FenixScanner::GameTypeBadge(g.type),
+                             focused ? 0xFF38BDF8 : FenixTheme::COLOR_TEXT_SECONDARY, 0.72f);
+            std::string shortTitle = g.title.size() > 14 ? (g.title.substr(0, 13) + ".") : g.title;
+            g_fonts.DrawText(curX + 12.0f, FenixTheme::TOP_ROW_Y + size - 36.0f,
+                             shortTitle, FenixTheme::COLOR_TEXT_PRIMARY, 0.76f);
+        }
         curX += size + FenixTheme::TILE_GAP;
     }
 
@@ -747,10 +802,17 @@ void Renderer::RenderFrame(const AppState& state) {
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
         g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y, active.title, FenixTheme::COLOR_TEXT_PRIMARY, 1.35f);
         std::string playStr = state.playtime.FormatPlaytime(active.titleId.empty() ? active.title : active.titleId);
-        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y + 38.0f, playStr, FenixTheme::COLOR_TEXT_SECONDARY, 0.9f);
+        if (!active.execPath.empty()) {
+            playStr += "   |   " + active.execPath;
+        }
+        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y + 38.0f, playStr, FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
+    } else {
+        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y, "F3NIX Next-Gen Dashboard", FenixTheme::COLOR_TEXT_PRIMARY, 1.35f);
+        g_fonts.DrawText(FenixTheme::HERO_X, FenixTheme::HERO_TITLE_Y + 38.0f, "Press LB/RB to switch category or open File Manager / Store", FenixTheme::COLOR_TEXT_SECONDARY, 0.85f);
     }
 
-    DrawLiquidGlassCard(FenixTheme::HERO_X, FenixTheme::HERO_CTA_Y, 168.0f, 48.0f, true);
+    DrawLiquidGlassCard(FenixTheme::HERO_X, FenixTheme::HERO_CTA_Y, 168.0f, 48.0f, !state.focusQuickStrip);
+    DrawRect(FenixTheme::HERO_X, FenixTheme::HERO_CTA_Y, 168.0f, 3.0f, 0xFFFF6B2B);
     SetColorPipeline();
     g_fonts.DrawXboxButtonGlyph(FenixTheme::HERO_X + 32.0f, FenixTheme::HERO_CTA_Y + 24.0f, 13.0f, FenixFont::XboxButton::A);
     g_fonts.DrawText(FenixTheme::HERO_X + 56.0f, FenixTheme::HERO_CTA_Y + 12.0f, FenixI18n::Tr(FenixI18n::Key::BtnPlay), FenixTheme::COLOR_TEXT_PRIMARY);
@@ -768,12 +830,16 @@ void Renderer::RenderFrame(const AppState& state) {
     static const char* kQuickLabels[6] = {
         "File Manager", "F3NIX Cloud", "Stream Play", "Orbita", "Emulators", "Settings"
     };
+    static const D3DCOLOR kQuickAccents[6] = {
+        0xFF38BDF8, 0xFFA855F7, 0xFF22C55E, 0xFF10B981, 0xFFFF6B2B, 0xFF94A3B8
+    };
     for (int i = 0; i < 6; ++i) {
         float x = FenixTheme::MARGIN_X + i * (FenixTheme::QUICK_CARD_W + FenixTheme::QUICK_CARD_GAP);
         bool focused = state.focusQuickStrip && (i == state.quickStripIndex);
         DrawLiquidGlassCard(x, FenixTheme::BOTTOM_ROW_Y, FenixTheme::QUICK_CARD_W, FenixTheme::QUICK_CARD_H, focused);
-        g_fonts.DrawText(x + 14.0f, FenixTheme::BOTTOM_ROW_Y + 36.0f, kQuickLabels[i],
-                         focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY);
+        DrawRect(x, FenixTheme::BOTTOM_ROW_Y, FenixTheme::QUICK_CARD_W, 4.0f, kQuickAccents[i]);
+        g_fonts.DrawText(x + 14.0f, FenixTheme::BOTTOM_ROW_Y + 34.0f, kQuickLabels[i],
+                         focused ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY, 0.86f);
     }
 
     SetColorPipeline();

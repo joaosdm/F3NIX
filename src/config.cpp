@@ -18,6 +18,10 @@ static std::string TrimLine(const char* s) {
 Settings Load(const std::string& path) {
     Settings s;
     FILE* f = std::fopen(path.c_str(), "r");
+    if (!f && path == "game:\\fenix.ini") {
+        f = std::fopen("Usb0:\\F3NIX\\fenix.ini", "r");
+        if (!f) f = std::fopen("Hdd1:\\F3NIX\\fenix.ini", "r");
+    }
     if (!f) return s;
 
     char line[256];

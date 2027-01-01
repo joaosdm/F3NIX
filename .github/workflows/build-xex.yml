@@ -72,7 +72,11 @@ jobs:
           $headers = @{ Authorization = "Bearer $env:F3NIX_VPS_TOKEN" }
 
           # Compute CRC32 in Python (available on windows-latest)
-          $crc32 = python -c "import zlib; print(f'{zlib.crc32(open(r\"$xexPath\",\"rb\").read()) & 0xFFFFFFFF:08X}')"
+          $crc32 = python -c 'import sys, zlib; print(f"{zlib.crc32(open(sys.argv[1], \"rb\").read()) & 0xFFFFFFFF:08X}")' $xexPath
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($crc32)) {
+            Write-Error "Failed to compute CRC32 for $xexPath"
+            exit 1
+          }
           $updateTxt = "version=$env:OTA_VERSION`ncrc32=$crc32`nnotes=$env:OTA_NOTES`n"
 
           Invoke-RestMethod -Method Post `

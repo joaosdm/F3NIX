@@ -71,13 +71,8 @@ jobs:
           $xexPath = "build\F3NIX.xex"
           $headers = @{ Authorization = "Bearer $env:F3NIX_VPS_TOKEN" }
 
-          # Compute CRC32 cleanly via Python (no nested quote escaping)
-          $pyScript = @'
-import sys, zlib
-with open(sys.argv[1], "rb") as f:
-    print(f"{zlib.crc32(f.read()) & 0xFFFFFFFF:08X}")
-'@
-          $crc32 = ($pyScript | python - $xexPath).Trim()
+          # Compute CRC32 cleanly via Python (no nested quotes or here-strings)
+          $crc32 = (python -c "import sys, zlib; print(format(zlib.crc32(open(sys.argv[1], chr(114)+chr(98)).read()) & 0xFFFFFFFF, '08X'))" $xexPath).Trim()
           if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($crc32)) {
             Write-Error "Failed to compute CRC32 for $xexPath"
             exit 1

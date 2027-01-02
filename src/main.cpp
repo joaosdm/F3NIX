@@ -1057,10 +1057,16 @@ int main() {
         FenixCache::SaveLibrary(state.games);
     }
     {
-        FenixCloud::CloudConfig playCfg = BuildCloudConfig(state.settings);
-        FenixCloudPlay::LoadCloudCatalog(playCfg, state.games);
-        FenixCloudPlay::CheckPairingStatus(playCfg, state.fenixPlay.paired,
-                                           state.fenixPlay.gamertag, state.fenixPlay.relayHost);
+        int orbitaCount = FenixOrbita::LoadSyncedGames(state.games);
+        if (orbitaCount > 0) {
+            state.fenixPlay.paired = true;
+            state.fenixPlay.gamertag = "Orbita Sync";
+        } else {
+            FenixCloud::CloudConfig playCfg = BuildCloudConfig(state.settings);
+            FenixCloudPlay::LoadCloudCatalog(playCfg, state.games);
+            FenixCloudPlay::CheckPairingStatus(playCfg, state.fenixPlay.paired,
+                                               state.fenixPlay.gamertag, state.fenixPlay.relayHost);
+        }
     }
     RefreshFiltered(state);
     state.temps = FenixSMC::ReadTemperatures();
@@ -2185,17 +2191,21 @@ int main() {
                             int idx = state.filteredIndices[state.selectedIndex];
                             const FenixScanner::GameEntry& g = state.games[idx];
                             if (g.type == FenixScanner::GameType::CloudPlay) {
-                                FenixCloud::CloudConfig playCfg = BuildCloudConfig(state.settings);
-                                if (!state.fenixPlay.paired) {
-                                    FenixCloudPlay::StartPairing(playCfg, state.fenixPlay.pairCode, state.fenixPlay.pairUrl);
-                                    state.fenixPlay.statusMessage = "Vincule sua conta Microsoft uma única vez para jogar na nuvem.";
-                                    state.fenixPlay.pairOpen = true;
+                                if (g.execPath.compare(0, 9, "orbita://") == 0) {
+                                    FenixOrbita::LaunchGame(g.execPath.substr(9));
                                 } else {
-                                    std::string gid = (g.execPath.compare(0, 8, "cloud://") == 0) ? g.execPath.substr(8) : g.titleId;
-                                    state.fenixPlay.activeGameId = gid;
-                                    state.fenixPlay.activeGameTitle = g.title;
-                                    FenixCloudPlay::StartSession(playCfg, gid, state.fenixPlay.relayHost);
-                                    state.fenixPlay.sessionOpen = true;
+                                    FenixCloud::CloudConfig playCfg = BuildCloudConfig(state.settings);
+                                    if (!state.fenixPlay.paired) {
+                                        FenixCloudPlay::StartPairing(playCfg, state.fenixPlay.pairCode, state.fenixPlay.pairUrl);
+                                        state.fenixPlay.statusMessage = "Vincule sua conta Microsoft uma única vez para jogar na nuvem.";
+                                        state.fenixPlay.pairOpen = true;
+                                    } else {
+                                        std::string gid = (g.execPath.compare(0, 8, "cloud://") == 0) ? g.execPath.substr(8) : g.titleId;
+                                        state.fenixPlay.activeGameId = gid;
+                                        state.fenixPlay.activeGameTitle = g.title;
+                                        FenixCloudPlay::StartSession(playCfg, gid, state.fenixPlay.relayHost);
+                                        state.fenixPlay.sessionOpen = true;
+                                    }
                                 }
                             } else {
                                 state.playtime.RecordLaunch(g.titleId.empty() ? g.title : g.titleId);

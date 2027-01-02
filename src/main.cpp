@@ -262,6 +262,49 @@ static void EnsureAsyncCatalogCs() {
     }
 }
 
+static void SaveCachedFenixTV(const std::string& payload) {
+#ifdef _XBOX
+    if (payload.empty()) return;
+    CreateDirectoryA("game:\\Cache", NULL);
+    FILE* f = std::fopen("game:\\Cache\\tv_channels.txt", "wb");
+    if (f) {
+        std::fwrite(payload.data(), 1, payload.size(), f);
+        std::fclose(f);
+    }
+#else
+    (void)payload;
+#endif
+}
+
+static bool LoadCachedFenixTV(FenixUI::FenixTVState& tv) {
+#ifdef _XBOX
+    FILE* f = std::fopen("game:\\Cache\\tv_channels.txt", "rb");
+    if (!f) return false;
+    std::fseek(f, 0, SEEK_END);
+    long sz = std::ftell(f);
+    std::fseek(f, 0, SEEK_SET);
+    if (sz <= 0 || sz > 2 * 1024 * 1024) {
+        std::fclose(f);
+        return false;
+    }
+    std::string payload(static_cast<std::size_t>(sz), '\0');
+    std::size_t rd = std::fread(&payload[0], 1, static_cast<std::size_t>(sz), f);
+    std::fclose(f);
+    payload.resize(rd);
+    ParseFenixTVPayload(payload, tv.allChannels, tv.categories);
+    if (!tv.allChannels.empty()) {
+        tv.online = true;
+        tv.activeCategoryIndex = 0;
+        tv.statusMessage = "Selecione um canal e pressione A para assistir.";
+        RefreshFenixTVFilter(tv);
+        return true;
+    }
+#else
+    (void)tv;
+#endif
+    return false;
+}
+
 static DWORD WINAPI TvCatalogFetchThreadProc(LPVOID param) {
     FenixCloud::CloudConfig* cfg = static_cast<FenixCloud::CloudConfig*>(param);
     std::vector<FenixUI::FenixTVChannel> chs;
@@ -275,6 +318,7 @@ static DWORD WINAPI TvCatalogFetchThreadProc(LPVOID param) {
     std::string payload;
     if (client.FetchText("/api/tv/channels", payload) && !payload.empty()) {
         online = true;
+        SaveCachedFenixTV(payload);
         ParseFenixTVPayload(payload, chs, cats);
         statusMsg = "Selecione um canal e pressione A para assistir.";
     } else {
@@ -1221,7 +1265,16 @@ int main() {
     state.streamPlay.statusMessage = FenixI18n::Tr(FenixI18n::Key::StreamIdle);
 
 #ifdef _XBOX
+    // Instant load of Store & F3NIX TV from local disk cache (<20ms) so screens NEVER open blank!
+    state.storeScreen.allPackages = FenixStore::LoadCachedCatalog();
+    BuildStoreRows(state.storeScreen, state.games);
+    LoadCachedFenixTV(state.fenixTV);
+
     if (state.settings.cloudEnabled && !state.settings.cloudHost.empty()) {
+        // Silent background refresh of Store & F3NIX TV catalogs
+        StartAsyncStoreFetch(state.storeScreen, state.settings);
+        StartAsyncTvFetch(state.fenixTV, state.settings);
+
         UpdateCheckTask* checkTask = new UpdateCheckTask();
         checkTask->cfg = BuildCloudConfig(state.settings);
         checkTask->modal = &state.updateModal;

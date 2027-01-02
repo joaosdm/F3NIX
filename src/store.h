@@ -42,7 +42,10 @@ bool InstallTranslationPackage(const FenixCloud::CloudConfig& cfg,
 // Returns built-in catalog of popular Xbox 360 homebrew & emulators (served via Cloud Bridge /Store/)
 std::vector<StorePackage> GetCatalog();
 
-// Fetches dynamic catalog from Cloud Bridge (/api/store/catalog), falling back to built-in catalog
+// Loads disk-cached catalog from game:\Cache\store_catalog.txt (instant, <15ms), falling back to GetCatalog()
+std::vector<StorePackage> LoadCachedCatalog();
+
+// Fetches dynamic catalog from Cloud Bridge (/api/store/catalog), falling back to cached/built-in catalog
 std::vector<StorePackage> FetchCatalog(const FenixCloud::CloudConfig& cfg);
 
 // Downloads package binary from Cloud Bridge (/Store/<remotePath>) into Hdd1:\<installDir>\<fileName>

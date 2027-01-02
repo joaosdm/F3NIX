@@ -144,14 +144,7 @@ std::vector<StorePackage> GetCatalog() {
     return list;
 }
 
-std::vector<StorePackage> FetchCatalog(const FenixCloud::CloudConfig& cfg) {
-    if (!cfg.enabled || cfg.host.empty()) return GetCatalog();
-    FenixCloud::Client client(cfg);
-    std::string payload;
-    if (!client.FetchText("/api/store/catalog", payload) || payload.empty()) {
-        return GetCatalog();
-    }
-
+static std::vector<StorePackage> ParseCatalogPayload(const std::string& payload) {
     std::vector<StorePackage> list;
     std::size_t start = 0;
     while (start < payload.size()) {
@@ -165,7 +158,52 @@ std::vector<StorePackage> FetchCatalog(const FenixCloud::CloudConfig& cfg) {
         }
         start = end + 1;
     }
-    return list.empty() ? GetCatalog() : list;
+    return list;
+}
+
+std::vector<StorePackage> LoadCachedCatalog() {
+#ifdef _XBOX
+    FILE* f = std::fopen("game:\\Cache\\store_catalog.txt", "rb");
+    if (f) {
+        std::fseek(f, 0, SEEK_END);
+        long sz = std::ftell(f);
+        std::fseek(f, 0, SEEK_SET);
+        if (sz > 0 && sz < 2 * 1024 * 1024) {
+            std::string payload(static_cast<std::size_t>(sz), '\0');
+            std::size_t rd = std::fread(&payload[0], 1, static_cast<std::size_t>(sz), f);
+            std::fclose(f);
+            payload.resize(rd);
+            std::vector<StorePackage> cached = ParseCatalogPayload(payload);
+            if (!cached.empty()) return cached;
+        } else {
+            std::fclose(f);
+        }
+    }
+#endif
+    return GetCatalog();
+}
+
+std::vector<StorePackage> FetchCatalog(const FenixCloud::CloudConfig& cfg) {
+    if (!cfg.enabled || cfg.host.empty()) return LoadCachedCatalog();
+    FenixCloud::Client client(cfg);
+    std::string payload;
+    if (!client.FetchText("/api/store/catalog", payload) || payload.empty()) {
+        return LoadCachedCatalog();
+    }
+
+    std::vector<StorePackage> list = ParseCatalogPayload(payload);
+    if (!list.empty()) {
+#ifdef _XBOX
+        CreateFoldersRecursive("game:\\Cache");
+        FILE* out = std::fopen("game:\\Cache\\store_catalog.txt", "wb");
+        if (out) {
+            std::fwrite(payload.data(), 1, payload.size(), out);
+            std::fclose(out);
+        }
+#endif
+        return list;
+    }
+    return LoadCachedCatalog();
 }
 
 struct MultiFileCbCtx {

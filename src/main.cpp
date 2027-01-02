@@ -1717,7 +1717,7 @@ int main() {
                             state.updateModal.installing = true;
                             state.updateModal.progress = 0.0f;
                             state.updateModal.statusMessage = "Baixando F3NIX " + state.updateModal.info.version + "...";
-                            UpdateInstallTask* instTask = new UpdateInstallTask();
+                            UpdateCheckTask* instTask = new UpdateCheckTask();
                             instTask->cfg = BuildCloudConfig(state.settings);
                             instTask->modal = &state.updateModal;
                             HANDLE hInst = CreateThread(NULL, 0, UpdateInstallThreadProc, instTask, 0, NULL);

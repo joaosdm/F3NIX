@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added (Full Next-Gen UI/UX Redesign, F3NIX TV with Live 48 kHz Audio, Offline Achievements, BYOC Cloud & 100% Artwork Coverage)
+- **Next-Gen UI/UX Redesign (`Redesign.md`, `src/theme_nextgen.h`, `src/font_renderer.*`, `src/ui_renderer.cpp`, `src/i18n.cpp`):**
+  - Replaced legacy ASCII font with 3 real weights of **Inter** (`Regular 400`, `Medium 500`, `Bold 700` via `tools/generate_font_atlases.py`) featuring full **UTF-8 / Latin-1** PT-BR accent support (`á, é, í, ó, ú, â, ê, ô, ã, õ, ç, •, ·`) and pixel-accurate `MeasureTextWidth`.
+  - Applied official F3NIX logo palette (`#080A0F` base, `rgba(15,20,30,0.78)` glass surfaces, `#FF6A1A` / `#FF5514 → #FF9436` Phoenix orange CTAs, `#4CC9F0` ice-cyan accents, `#F4F7FA` silver-white text).
+  - Eliminated all text overflows using dynamic auto-width `DrawBadge` & `DrawActionPill`, added PS5-style `DrawFocusRing` + dual `DrawScrimOverlay`, and standardized a single graphical `DrawFooterBar` with controller button sprites across every screen.
+  - **Home (PS5 Layout):** moved horizontal game carousel to the top (`88×88` idle / `112×112` focused), removed the `Mods` tab from Home (`Jogos | Emuladores` only; Mods live inside F3NIX Store), added discreet silver Gamerscore + user/clock header, and styled the primary `[A] Jogar` CTA in Phoenix Orange gradient.
+  - **Emulators Tab:** added `[LT] / [RT]` platform pill bar, removed duplicate platform subtitle, added smart 2-line fallback cards for coverless ROMs, filtered duplicate multi-track `Game_Track1/Track2` `.bin` and `SCPH1001.BIN` BIOS files (`src/emulator_hub.cpp`), and added **AdvanXe360** support.
+  - **F3NIX Store (Netflix Layout):** compact left icon sidebar (`64px`), full-bleed Hero Banner, horizontal `16:9` shelves (`4` cards visible per row) with dynamic category/size badges, dedicated **Mods para Seus Jogos** shelf, and `100%` (13/13) verified open-source catalog coverage with studio art (`assets/store/`).
+  - **F3NIX Cloud & Settings:** fixed all button/badge/footer overflows, added connection status pill + cyan-framed QR card on Cloud, added monochrome sidebar icons to Settings, and restored full PT-BR accents across all UI strings.
+- **F3NIX TV — 43 Free Legal PT-BR Channels + Native Video & Live 48 kHz Stereo Audio Player (`tools/f3nix_tv.py`, `src/tv_audio.*`, `src/cloud_client.*`, `src/main.cpp`, `assets/tv/`):**
+  - Curated **43 free 100% legal PT-BR channels** (Pluto TV Brasil 24/7 Movies, Animes, Series, Kids, News, Music, Documentaries + CazéTV, GE TV, TNT Sports Brasil, Desimpedidos, CNN Brasil, NASA Live) with 24/7 Pluto TV channels prioritized first.
+  - Built a zero-disk **in-memory `HTTP/1.0` MJPEG video engine** (`/api/tv/mjpeg`, default `360p` `512×288` at 18 FPS for smooth PowerPC decode) streaming directly into RAM + `D3DXCreateTextureFromFileInMemoryEx` (`D3DFMT_R5G6B5`).
+  - Built a **native Xbox 360 hardware audio player** (`src/tv_audio.cpp`) streaming live 48 kHz stereo `s16be` PCM from `/api/tv/audio` directly to `xboxkrnl.exe` (`XAudioRegisterRenderDriverClient` `0x1F3` / `XAudioSubmitRenderDriverFrame` `0x1F5`) with strict 4-byte stereo ring-buffer alignment (zero static noise) and sample clamping.
+  - Generated **43 custom studio broadcast logos** (`assets/tv/<id>.jpg`) rendered in both the channel guide and the translucent player OSD.
+- **Offline Achievements & Classic Xbox 360 Unlock Popup (`src/achievements.*`, `tools/build_xex.ps1`):**
+  - Reads offline profile Gamerscore and per-game achievements via `<xonline.h>`/`xonline.lib`, triggers the authentic native Xbox 360 *bloop* sound via `xam.xex` ordinal `656` (`XNotifyQueueUI`), and displays a **Conquistas (Gamerscore)** modal inside `[X]` Game Options.
+- **Original Xbox (`.xbe`) Support (`src/scanner.*`, `src/launcher.cpp`):**
+  - Added `default.xbe` detection, `XBEH` TitleID parsing, and NT device path launching via `XLaunchNewImage`.
+- **BYOC Personal Cloud (Google Drive OAuth2 + Archive Extraction) & PT-BR Translation Pipeline (`tools/f3nix_byoc.py`, `tools/f3nix_translator.py`, `plugins/f3nix_vfs/`):**
+  - Implemented per-user device pairing (`FNX-XXXX`) for Google Drive and on-demand server-side `.zip`/`.7z`/`.rar` extraction via `p7zip-full`.
+  - Built a reusable Gemini 3.5 Flash (`MEDIUM` thinking) PT-BR translation pipeline with placeholder preservation and universal VFS overlay (`Hdd1:\F3NIX\Translations\<TitleID>\`).
+- **Texture RAM Stability, 100% Game/ROM Artwork & Remote Screenshot Automation (`src/asset_loader.cpp`, `src/web_api.cpp`, `tools/fetch_emulator_covers.py`, `tools/fix_all_game_art.py`, `tools/capture_all_screens.py`):**
+  - Fixed Xbox 360 texture OOM by capping LRU cache at `42` textures, loading `.jpg` covers/backdrops as `D3DFMT_R5G6B5` (half RAM), and adding automatic evict-and-retry before blacklisting.
+  - Normalized 15 progressive/grayscale covers and 1 CMYK backdrop to Xbox-safe baseline RGB JPEGs and fetched official Steam/Libretro covers & wallpapers for 100% of installed Xbox 360 GOD/XBLA games (`75/75`), folder games, and PS1/SNES ROMs.
+  - Added `SO_INSECURE (0x5801)` + `GET /api/nav/<screen>` to `src/web_api.cpp` and `tools/capture_all_screens.py` for automated 720p hardware screenshot capture across all 7 dashboard screens.
+
 ### Added (Modern Xbox 360 Redesign, Personal Cloud QR Onboarding & Global HD Artwork Pipeline)
 - **Modern Xbox 360 Visual Identity & Shared Design Tokens (`src/theme_nextgen.h`, `src/ui_renderer.cpp`, `web/styles.css`):**
   - Unified native console and web design tokens (`#0A0C10` obsidian base, `#12161F` matte surfaces, `#FF6B2B` brand orange primary action, `#38BDF8` sky blue focus/navigation, `#22C55E` healthy state, `#EF4444` delete/risk only) with smooth 10-frame screen fade transitions.

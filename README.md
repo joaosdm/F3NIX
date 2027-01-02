@@ -12,12 +12,18 @@
 
 ## Key Features
 
-- **Modern Xbox 360 UI (Cinematic & Clean):**
-  - Open edge-to-edge canvas for full-screen vibrant 1280×720 game artwork with a 3-stop lateral dark scrim for effortless TV readability.
-  - Expressive lifted focus tile (`1.26×`) with aspect-ratio-preserving `object-fit: cover`, authentic Xbox 360 button glyphs (`A`, `B`, `X`, `Y`), and a compact **Apps & Services** strip with 1:1 minimalist icons.
-  - Dedicated **Emulators** tab with studio-grade HD covers and `1280×720` wallpapers for all 11 emulators + Orbita.
-- **Native Game, Emulator & ROM Discovery:**
-  - Automatically scans **GOD** and **XBLA** packages (parsing Big-Endian STFS headers for UTF-16BE titles and embedded PNG icons), extracted **XEX** titles, **Emulators**, and **Emulator ROMs** — grouping ROMs cleanly inside the **Emulators** tab with platform subtitles and automatic per-ROM HD covers & wallpapers.
+- **Next-Gen Console UI/UX (PS5 Home · Netflix Store · Smart TV):**
+  - Official F3NIX logo palette (`#080A0F` obsidian base, `#FF6A1A` / `#FF5514 → #FF9436` Phoenix orange CTAs, `#4CC9F0` ice-cyan accents, `#F4F7FA` silver-white text) with 3-weight **Inter** (`Regular`, `Medium`, `Bold`) UTF-8/Latin-1 typography (full PT-BR accents).
+  - **PS5-Style Home:** Top horizontal game carousel (`88×88` idle / `112×112` focused with luminous Focus Ring), open edge-to-edge 1280×720 HD wallpapers with dual contrast scrims, dynamic auto-width buttons/badges (zero text overflow), and unified graphical `FooterBar` controller prompts.
+  - **Dedicated Emulators Tab:** `[LT] / [RT]` platform pill bar, official Libretro boxart & snaps for PS1/SNES/retro ROMs, smart 2-line fallback cards for coverless ROMs, and support for 12 emulators (including `PCSXR-360`, `SNES360`, `AdvanXe360`, `RetroArch 360`).
+- **F3NIX TV (43 Free Legal PT-BR Channels + Native Video & Live 48 kHz Stereo Audio Player):**
+  - Built-in Smart TV guide with **43 free legal PT-BR channels** (Pluto TV Brasil 24/7 Movies, Animes, Series, Kids, News, Music, Documentaries + CazéTV, GE TV, TNT Sports Brasil, CNN Brasil, NASA Live) and custom studio broadcast logos (`assets/tv/`).
+  - Native fullscreen player streaming zero-disk in-memory MJPEG video (`/api/tv/mjpeg`) + live 48 kHz stereo PCM audio (`/api/tv/audio`) directly through the Xbox 360 kernel audio render driver (`src/tv_audio.cpp`), with auto-hiding Smart TV OSD.
+- **Offline Achievements & Classic Xbox 360 Popup:**
+  - Displays offline Gamerscore in the top bar, lists unlocked/locked per-game achievements inside `[X]` Game Options, and plays the authentic native Xbox 360 *bloop* chime (`xam.xex` ordinal `656`).
+- **Native Game, Original Xbox (`.xbe`), Emulator & ROM Discovery:**
+  - Automatically scans **GOD** and **XBLA** packages (Big-Endian STFS headers), extracted **XEX** titles, **Original Xbox `.xbe`** games (`XBEH` TitleID + NT device launch), **Emulators**, and **ROMs**.
+  - RAM-safe texture cache (`42`-texture LRU, `D3DFMT_R5G6B5` for JPEGs, evict-and-retry) ensuring covers and HD wallpapers never disappear while scrolling large libraries.
 - **Direct App Deletion:**
   - Uninstall games or emulators directly inside F3NIX (`X` → `A` Confirm / `B` Cancel) without leaving to the stock NXE Storage menu, including `.data` cleanup for GOD/XBLA and safety guards against deleting system folders.
 - **3-Column TV File Manager:**
@@ -63,25 +69,39 @@ F3NIX/
 ├── .gitignore                # Excludes local configs and build artifacts
 ├── preview_fenix_layout.png  # 720p visual layout preview
 ├── assets/
-│   └── f3nix_logo.png        # Official F3NIX branding banner
+│   ├── f3nix_logo.png        # Official F3NIX branding banner
+│   ├── font_regular/medium/bold.png # 3-weight Inter UTF-8/Latin-1 font atlases
+│   ├── tv/                   # 43 F3NIX TV broadcast channel logos
+│   ├── store/                # 16:9 studio covers for all F3NIX Store packages
+│   └── emulators/            # Studio HD covers & 720p wallpapers for emulators
 ├── src/
 │   ├── main.cpp              # 60 FPS main loop (Direct3D 9 + XInput)
-│   ├── theme_nextgen.h       # Liquid Glass palette & 720p layout metrics
-│   ├── ui_renderer.h / .cpp  # Direct3D 9 UI renderer
-│   ├── asset_loader.h / .cpp # D3D9 PNG/DDS texture cache (RAM-capped)
-│   ├── font_renderer.h / .cpp# Font wrapper & color-coded Xbox 360 button glyphs
+│   ├── theme_nextgen.h       # Official F3NIX palette & 720p layout tokens
+│   ├── ui_renderer.h / .cpp  # Direct3D 9 UI renderer (PS5 Home, Netflix Store, Smart TV)
+│   ├── asset_loader.h / .cpp # D3D9 R5G6B5/PNG LRU texture cache (42-slot RAM-safe)
+│   ├── font_renderer.h / .cpp# 3-weight Inter Latin-1 renderer + graphical button sprites
+│   ├── tv_audio.h / .cpp     # Native Xbox 360 48 kHz stereo kernel XAudio PCM player
+│   ├── achievements.h / .cpp # Offline Gamerscore & authentic Xbox 360 unlock popup
 │   ├── stfs_reader.h / .cpp  # Big-Endian STFS/GOD/XBLA header parser
-│   ├── scanner.h / .cpp      # Game scanner & category filters
+│   ├── scanner.h / .cpp      # Game (.xex/.xbe/GOD/XBLA) & ROM scanner
+│   ├── web_api.h / .cpp      # LAN Web Control API + /api/nav remote automation
 │   ├── app_manager.h / .cpp  # Safe direct app/game deletion
 │   ├── launcher.h / .cpp     # Title launching via XLaunchNewImage
 │   ├── smc.h / .cpp          # SMC temperature sensors & fan control
 │   ├── ftp_server.h / .cpp   # Authenticated FTP server
-│   └── config.h / .cpp       # Persistent Hdd1:\Fenix\fenix.ini loader/saver
+│   └── config.h / .cpp       # Persistent fenix.ini loader/saver
 └── tools/
-    ├── f3nix_cloud_bridge.py # Cross-platform cloud bridge (rclone/gclone/Google Drive)
+    ├── f3nix_cloud_bridge.py # Cross-platform cloud bridge (Store, OTA, Covers, TV, BYOC)
+    ├── f3nix_tv.py           # 43 free legal PT-BR channels + in-memory MJPEG & PCM engine
+    ├── f3nix_byoc.py         # Per-user Google Drive OAuth2 pairing & .zip/.7z/.rar extract
+    ├── f3nix_translator.py   # Automated Gemini 3.5 Flash PT-BR game subtitle pipeline
+    ├── generate_font_atlases.py # Generates 3-weight Inter Latin-1 PNG atlases & metrics
+    ├── generate_tv_and_store_art.py # Generates 43 TV logos & missing Store 16:9 covers
+    ├── fetch_emulator_covers.py # Official Libretro PS1/SNES boxart & snap fetcher
+    ├── fix_all_game_art.py   # Missing Steam/XboxUnity art fetcher & baseline JPEG normalizer
+    ├── capture_all_screens.py# Automated 720p hardware screenshot capture across all 7 screens
     ├── f3nix_stream_host.py  # Cross-platform PC relay host (GeForce NOW / Steam)
     ├── f3nix_installer.py    # Cross-platform (Windows & Linux) USB Plug & Play installer
-    ├── preview_layout.py     # PC 720p UI preview generator
     └── deploy_ftp.py         # Environment-driven 1-click FTP deployer
 ```
 

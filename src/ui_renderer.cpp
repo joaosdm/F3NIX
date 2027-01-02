@@ -1312,23 +1312,25 @@ static void RenderSettingsScreen(const AppState& state) {
     const float rx = sx + sw + 20.0f;
     const float rw = FenixTheme::SCREEN_W - rx - sx;
 
-    // Left Sidebar: 5 Focused Categories with Monochrome Icons
+    // Left Sidebar: 6 Focused Categories with Monochrome Icons
     DrawPanel(sx, sy, sw, sh, false, FenixTheme::RADIUS_MD);
-    const FenixI18n::Key::Value catKeys[5] = {
-        FenixI18n::Key::SetCatGeneral,
-        FenixI18n::Key::SetCatHealth,
-        FenixI18n::Key::SetCatLibrary,
-        FenixI18n::Key::SetCatNetwork,
-        FenixI18n::Key::SetCatSecurity
+    const char* catLabels[6] = {
+        FenixI18n::Tr(FenixI18n::Key::SetCatGeneral),
+        FenixI18n::Tr(FenixI18n::Key::SetCatHealth),
+        FenixI18n::Tr(FenixI18n::Key::SetCatLibrary),
+        FenixI18n::Tr(FenixI18n::Key::SetCatNetwork),
+        FenixI18n::Tr(FenixI18n::Key::SetCatSecurity),
+        "Atualizações"
     };
-    static const char* kSetIcons[5] = {
+    static const char* kSetIcons[6] = {
         "game:\\Assets\\icons\\icon_settings.png",
         "game:\\Assets\\icons\\icon_stream.png",
         "game:\\Assets\\icons\\icon_files.png",
         "game:\\Assets\\icons\\icon_cloud.png",
-        "game:\\Assets\\icons\\icon_orbita.png"
+        "game:\\Assets\\icons\\icon_orbita.png",
+        "game:\\Assets\\icons\\icon_cloud.png"
     };
-    for (int c = 0; c < 5; ++c) {
+    for (int c = 0; c < 6; ++c) {
         float cy = sy + 18.0f + c * 56.0f;
         bool active = (c == st.categoryIndex);
         if (active) {
@@ -1340,7 +1342,7 @@ static void RenderSettingsScreen(const AppState& state) {
             DrawRoundedTexturedRect(sx + 24.0f, cy + 13.0f, 20.0f, 20.0f, 4.0f, ic,
                                     0.0f, 0.0f, 1.0f, 1.0f, active ? 0xFFFFFFFF : 0x88FFFFFF);
         }
-        g_fonts.DrawText(sx + 54.0f, cy + 12.0f, FenixI18n::Tr(catKeys[c]),
+        g_fonts.DrawText(sx + 54.0f, cy + 12.0f, catLabels[c],
                          active ? FenixTheme::COLOR_TEXT_PRIMARY : FenixTheme::COLOR_TEXT_SECONDARY,
                          FenixTheme::FONT_BODY,
                          active ? FenixFont::FontWeight::Bold : FenixFont::FontWeight::Medium);
@@ -1348,7 +1350,7 @@ static void RenderSettingsScreen(const AppState& state) {
 
     // Right Pane: Active Category Content
     DrawPanel(rx, sy, rw, sh, false, FenixTheme::RADIUS_MD);
-    g_fonts.DrawText(rx + 24.0f, sy + 20.0f, FenixI18n::Tr(catKeys[st.categoryIndex]),
+    g_fonts.DrawText(rx + 24.0f, sy + 20.0f, catLabels[st.categoryIndex % 6],
                      FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE);
     DrawRect(rx + 24.0f, sy + 54.0f, rw - 48.0f, 1.0f, FenixTheme::COLOR_DIVIDER);
 
@@ -1431,7 +1433,7 @@ static void RenderSettingsScreen(const AppState& state) {
         DrawSettingsRow(rowX, rowY + 240.0f, rowW, st.selectedIndex == 3,
                         "Backup Cloud Saves", "Envia seus saves do perfil para o F3NIX Cloud",
                         false, false, "Sincronizar");
-    } else {
+    } else if (st.categoryIndex == 4) {
         // Seguranca e Sobre
         DrawSettingsRow(rowX, rowY, rowW, st.selectedIndex == 0,
                         "LiveBlock (Protecao)", "Bloqueia DNS da Xbox Live automaticamente",
@@ -1450,6 +1452,54 @@ static void RenderSettingsScreen(const AppState& state) {
             g_fonts.DrawText(rowX + 20.0f, abY + 86.0f,
                              st.launchCfg.fileFound ? ("launch.ini: " + st.launchCfg.loadedPath) : "launch.ini nao encontrado",
                              FenixTheme::COLOR_TEXT_MUTED, 0.78f);
+        }
+    } else {
+        // Atualizacoes (OTA)
+        const UpdateModalState& um = state.updateModal;
+        if (um.info.available || um.installing) {
+            char sizeBuf[48];
+            if (um.info.sizeBytes >= 1024ULL * 1024ULL) {
+                double mb = static_cast<double>(um.info.sizeBytes) / (1024.0 * 1024.0);
+                F3NIX_SNPRINTF(sizeBuf, sizeof(sizeBuf), "%.1f MB", mb);
+            } else if (um.info.sizeBytes > 0) {
+                double kb = static_cast<double>(um.info.sizeBytes) / 1024.0;
+                F3NIX_SNPRINTF(sizeBuf, sizeof(sizeBuf), "%.0f KB", kb);
+            } else {
+                F3NIX_SNPRINTF(sizeBuf, sizeof(sizeBuf), "~3.3 MB");
+            }
+
+            std::string verTitle = "Atualizacao versao " + um.info.version + "  (" + sizeBuf + ")";
+            DrawRoundedRect(rowX, rowY, rowW, 180.0f, FenixTheme::RADIUS_SM, FenixTheme::COLOR_SURFACE_ALT);
+            g_fonts.DrawText(rowX + 20.0f, rowY + 18.0f, verTitle,
+                             FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE, FenixFont::FontWeight::Bold);
+            std::string desc = um.info.notes.empty()
+                ? "Melhorias de desempenho, estabilidade e novos recursos do F3NIX."
+                : um.info.notes;
+            g_fonts.DrawText(rowX + 20.0f, rowY + 60.0f, TruncateText(desc, 68),
+                             FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+
+            if (um.installing) {
+                DrawProgressBar(rowX + 20.0f, rowY + 114.0f, rowW - 40.0f, 16.0f, um.progress, FenixTheme::COLOR_FOCUS);
+                char pctBuf[96];
+                F3NIX_SNPRINTF(pctBuf, sizeof(pctBuf), "%s (%d%%)",
+                               um.statusMessage.empty() ? "Baixando atualizacao..." : um.statusMessage.c_str(),
+                               static_cast<int>(um.progress * 100.0f));
+                g_fonts.DrawText(rowX + 20.0f, rowY + 140.0f, pctBuf, FenixTheme::COLOR_SUCCESS, FenixTheme::FONT_SM);
+            } else {
+                DrawSettingsRow(rowX, rowY + 200.0f, rowW, st.selectedIndex == 0,
+                                "Atualizar agora", "Baixa, aplica e instala automaticamente a atualizacao",
+                                false, false, "Instalar");
+            }
+        } else {
+            DrawRoundedRect(rowX, rowY, rowW, 130.0f, FenixTheme::RADIUS_SM, FenixTheme::COLOR_SURFACE_ALT);
+            g_fonts.DrawText(rowX + 20.0f, rowY + 22.0f, "Seu console esta atualizado",
+                             FenixTheme::COLOR_SUCCESS, FenixTheme::FONT_SUBTITLE, FenixFont::FontWeight::Bold);
+            g_fonts.DrawText(rowX + 20.0f, rowY + 62.0f,
+                             std::string("Versao instalada: ") + FenixUpdater::CURRENT_VERSION,
+                             FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+            DrawSettingsRow(rowX, rowY + 150.0f, rowW, st.selectedIndex == 0,
+                            "Verificar atualizacoes", "Consulta o servidor F3NIX Cloud em busca de novas versoes",
+                            false, false, "Verificar");
         }
     }
 

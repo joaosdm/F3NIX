@@ -1603,8 +1603,8 @@ int main() {
                 }
             } else if (state.activeScreen == FenixUI::Screen::Settings) {
                 FenixUI::SettingsScreenState& st = state.settingsScreen;
-                static const int kCatItemCounts[5] = { 2, 1, 3, 4, 2 };
-                int itemCount = kCatItemCounts[st.categoryIndex % 5];
+                static const int kCatItemCounts[6] = { 2, 1, 3, 4, 2, 1 };
+                int itemCount = kCatItemCounts[st.categoryIndex % 6];
                 if (st.taskRunning) {
                     // Gently advance indeterminate progress for scan/cloud tasks
                     if (st.taskProgress < 0.90f && st.taskProgress >= 0.25f && st.categoryIndex != 2) {
@@ -1619,11 +1619,11 @@ int main() {
                 } else if (pressed & XINPUT_GAMEPAD_B) {
                     state.activeScreen = FenixUI::Screen::Home;
                 } else if (pressed & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_DPAD_LEFT)) {
-                    st.categoryIndex = (st.categoryIndex + 4) % 5;
+                    st.categoryIndex = (st.categoryIndex + 5) % 6;
                     st.selectedIndex = 0;
                     st.statusMessage.clear();
                 } else if (pressed & (XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_DPAD_RIGHT)) {
-                    st.categoryIndex = (st.categoryIndex + 1) % 5;
+                    st.categoryIndex = (st.categoryIndex + 1) % 6;
                     st.selectedIndex = 0;
                     st.statusMessage.clear();
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
@@ -1712,6 +1712,30 @@ int main() {
                         std::string savePath = st.launchCfg.loadedPath.empty() ? "Hdd1:\\launch.ini" : st.launchCfg.loadedPath;
                         FenixDashlaunch::Save(st.launchCfg, savePath);
                         st.statusMessage = st.launchCfg.noupdater ? "NoUpdater ativado" : "NoUpdater desativado";
+                    } else if (st.categoryIndex == 5 && st.selectedIndex == 0) {
+                        if (state.updateModal.info.available && !state.updateModal.installing) {
+                            state.updateModal.installing = true;
+                            state.updateModal.progress = 0.0f;
+                            state.updateModal.statusMessage = "Baixando F3NIX " + state.updateModal.info.version + "...";
+                            UpdateInstallTask* instTask = new UpdateInstallTask();
+                            instTask->cfg = BuildCloudConfig(state.settings);
+                            instTask->modal = &state.updateModal;
+                            HANDLE hInst = CreateThread(NULL, 0, UpdateInstallThreadProc, instTask, 0, NULL);
+                            if (hInst) CloseHandle(hInst);
+                            else {
+                                delete instTask;
+                                state.updateModal.installing = false;
+                                state.updateModal.statusMessage = "Falha ao iniciar atualizacao";
+                            }
+                        } else if (!state.updateModal.installing) {
+                            st.statusMessage = "Verificando atualizacoes...";
+                            UpdateCheckTask* checkTask = new UpdateCheckTask();
+                            checkTask->cfg = BuildCloudConfig(state.settings);
+                            checkTask->modal = &state.updateModal;
+                            HANDLE hUpd = CreateThread(NULL, 0, UpdateCheckThreadProc, checkTask, 0, NULL);
+                            if (hUpd) CloseHandle(hUpd);
+                            else delete checkTask;
+                        }
                     }
                 }
             } else if (state.activeScreen == FenixUI::Screen::Store) {

@@ -145,7 +145,43 @@ static bool VerifyXex2Magic(const std::string& path, uint64_t expectedSize, cons
     std::fclose(f);
     return true;
 }
+static std::string ToUpperAscii(const std::string& s) {
+    std::string r = s;
+    for (std::size_t i = 0; i < r.size(); ++i) {
+        if (r[i] >= 'a' && r[i] <= 'f') r[i] = static_cast<char>(r[i] - 'a' + 'A');
+    }
+    return r;
+}
+
+static std::string ComputePathCrc32Hex(const std::string& path) {
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return "";
+    uint32_t actualCrc = ComputeFileCrc32(f);
+    std::fclose(f);
+    char hexBuf[16];
+    F3NIX_SNPRINTF(hexBuf, sizeof(hexBuf), "%08X", static_cast<unsigned int>(actualCrc));
+    return std::string(hexBuf);
+}
 #endif
+
+std::string GetInstalledXexPath() {
+#ifdef _XBOX
+    const char* candidates[3] = {
+        "game:\\F3NIX.xex",
+        "Usb0:\\F3NIX\\F3NIX.xex",
+        "Hdd1:\\F3NIX\\F3NIX.xex"
+    };
+    for (int i = 0; i < 3; ++i) {
+        DWORD attr = GetFileAttributesA(candidates[i]);
+        if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+            return candidates[i];
+        }
+    }
+    return "Usb0:\\F3NIX\\F3NIX.xex";
+#else
+    return "build/F3NIX.xex";
+#endif
+}
 
 bool CheckForUpdate(const FenixCloud::CloudConfig& cfg, UpdateInfo& outInfo) {
     outInfo = UpdateInfo();
@@ -190,8 +226,13 @@ bool CheckForUpdate(const FenixCloud::CloudConfig& cfg, UpdateInfo& outInfo) {
         else if (key == "notes") outInfo.notes = val;
     }
 
-    outInfo.available = (!outInfo.version.empty() && outInfo.version != CURRENT_VERSION);
-    return outInfo.available;
+    std::string localCrc = ComputePathCrc32Hex(GetInstalledXexPath());
+    if (!outInfo.crc32.empty() && !localCrc.empty()) {
+        outInfo.available = (localCrc != ToUpperAscii(outInfo.crc32));
+    } else {
+        outInfo.available = (!outInfo.version.empty() && outInfo.version != CURRENT_VERSION);
+    }
+    return true;
 #else
     (void)cfg;
     return false;
@@ -219,9 +260,9 @@ bool DownloadAndInstall(const FenixCloud::CloudConfig& cfg, const UpdateInfo& in
         return false;
     }
 
-    const std::string xexNew = "Hdd1:\\F3NIX\\F3NIX.xex.new";
-    const std::string xexCur = "Hdd1:\\F3NIX\\F3NIX.xex";
-    const std::string xexBak = "Hdd1:\\F3NIX\\F3NIX.xex.bak";
+    const std::string xexCur = GetInstalledXexPath();
+    const std::string xexNew = xexCur + ".new";
+    const std::string xexBak = xexCur + ".bak";
 
     FILE* out = std::fopen(xexNew.c_str(), "wb");
     if (!out) {

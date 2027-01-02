@@ -125,8 +125,8 @@ jobs:
         shell: pwsh
         env:
           F3NIX_VPS_TOKEN: ${{ secrets.F3NIX_VPS_TOKEN }}
-          OTA_VERSION: ${{ inputs.ota_version || '0.2.0-alpha' }}
-          OTA_NOTES: ${{ inputs.ota_notes || 'Automated Windows XEDK build' }}
+          OTA_VERSION: ${{ inputs.ota_version || format('0.2.{0}', github.run_number) }}
+          OTA_NOTES: ${{ inputs.ota_notes || github.event.head_commit.message || 'Melhorias e correcoes do F3NIX' }}
         run: |
           $xexPath = "build\F3NIX.xex"
           $headers = @{ Authorization = "Bearer $env:F3NIX_VPS_TOKEN" }

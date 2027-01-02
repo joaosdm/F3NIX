@@ -20,6 +20,7 @@ struct UpdateInfo {
 
 typedef void (*ProgressCallback)(float progress01);
 
+std::string GetInstalledXexPath();
 bool CheckForUpdate(const FenixCloud::CloudConfig& cfg, UpdateInfo& outInfo);
 bool DownloadAndInstall(const FenixCloud::CloudConfig& cfg, const UpdateInfo& info, ProgressCallback cb = 0);
 

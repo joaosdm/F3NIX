@@ -578,9 +578,11 @@ static DWORD WINAPI UpdateCheckThreadProc(LPVOID param) {
     UpdateCheckTask* task = static_cast<UpdateCheckTask*>(param);
     if (!task) return 0;
     FenixUpdater::UpdateInfo info;
-    if (FenixUpdater::CheckForUpdate(task->cfg, info) && info.available) {
+    if (FenixUpdater::CheckForUpdate(task->cfg, info)) {
         task->modal->info = info;
-        task->modal->open = true;
+        if (info.available) {
+            task->modal->open = true;
+        }
     }
     delete task;
     return 0;
@@ -800,9 +802,9 @@ static DWORD WINAPI UpdateInstallThreadProc(LPVOID param) {
     bool ok = FenixUpdater::DownloadAndInstall(task->cfg, task->modal->info, UpdateProgressCb);
     g_activeUpdateModal = NULL;
     if (ok) {
-        task->modal->statusMessage = "Update installed! Relaunching F3NIX...";
+        task->modal->statusMessage = "Atualizacao instalada! Reiniciando F3NIX...";
         Sleep(800);
-        FenixLauncher::LaunchXex("Hdd1:\\F3NIX\\F3NIX.xex");
+        FenixLauncher::LaunchXex(FenixUpdater::GetInstalledXexPath());
     } else {
         task->modal->statusMessage = "Update failed (XEX2 check or network error)";
         task->modal->installing = false;

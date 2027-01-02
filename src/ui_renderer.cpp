@@ -1469,24 +1469,27 @@ static void RenderSettingsScreen(const AppState& state) {
             }
 
             std::string verTitle = "Atualizacao versao " + um.info.version + "  (" + sizeBuf + ")";
-            DrawRoundedRect(rowX, rowY, rowW, 180.0f, FenixTheme::RADIUS_SM, FenixTheme::COLOR_SURFACE_ALT);
-            g_fonts.DrawText(rowX + 20.0f, rowY + 18.0f, verTitle,
+            DrawRoundedRect(rowX, rowY, rowW, 196.0f, FenixTheme::RADIUS_SM, FenixTheme::COLOR_SURFACE_ALT);
+            g_fonts.DrawText(rowX + 20.0f, rowY + 16.0f, verTitle,
                              FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE, FenixFont::FontWeight::Bold);
+            g_fonts.DrawText(rowX + 20.0f, rowY + 48.0f,
+                             std::string("Versao instalada no console: ") + FenixUpdater::CURRENT_VERSION,
+                             FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
             std::string desc = um.info.notes.empty()
                 ? "Melhorias de desempenho, estabilidade e novos recursos do F3NIX."
                 : um.info.notes;
-            g_fonts.DrawText(rowX + 20.0f, rowY + 60.0f, TruncateText(desc, 68),
+            g_fonts.DrawText(rowX + 20.0f, rowY + 78.0f, TruncateText(desc, 68),
                              FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
 
             if (um.installing) {
-                DrawProgressBar(rowX + 20.0f, rowY + 114.0f, rowW - 40.0f, 16.0f, um.progress, FenixTheme::COLOR_FOCUS);
+                DrawProgressBar(rowX + 20.0f, rowY + 128.0f, rowW - 40.0f, 16.0f, um.progress, FenixTheme::COLOR_FOCUS);
                 char pctBuf[96];
                 F3NIX_SNPRINTF(pctBuf, sizeof(pctBuf), "%s (%d%%)",
                                um.statusMessage.empty() ? "Baixando atualizacao..." : um.statusMessage.c_str(),
                                static_cast<int>(um.progress * 100.0f));
-                g_fonts.DrawText(rowX + 20.0f, rowY + 140.0f, pctBuf, FenixTheme::COLOR_SUCCESS, FenixTheme::FONT_SM);
+                g_fonts.DrawText(rowX + 20.0f, rowY + 154.0f, pctBuf, FenixTheme::COLOR_SUCCESS, FenixTheme::FONT_SM);
             } else {
-                DrawSettingsRow(rowX, rowY + 200.0f, rowW, st.selectedIndex == 0,
+                DrawSettingsRow(rowX, rowY + 216.0f, rowW, st.selectedIndex == 0,
                                 "Atualizar agora", "Baixa, aplica e instala automaticamente a atualizacao",
                                 false, false, "Instalar");
             }
@@ -1494,8 +1497,9 @@ static void RenderSettingsScreen(const AppState& state) {
             DrawRoundedRect(rowX, rowY, rowW, 130.0f, FenixTheme::RADIUS_SM, FenixTheme::COLOR_SURFACE_ALT);
             g_fonts.DrawText(rowX + 20.0f, rowY + 22.0f, "Seu console esta atualizado",
                              FenixTheme::COLOR_SUCCESS, FenixTheme::FONT_SUBTITLE, FenixFont::FontWeight::Bold);
+            std::string installedVer = um.info.version.empty() ? std::string(FenixUpdater::CURRENT_VERSION) : um.info.version;
             g_fonts.DrawText(rowX + 20.0f, rowY + 62.0f,
-                             std::string("Versao instalada: ") + FenixUpdater::CURRENT_VERSION,
+                             "Versao mais recente instalada: v" + installedVer,
                              FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
             DrawSettingsRow(rowX, rowY + 150.0f, rowW, st.selectedIndex == 0,
                             "Verificar atualizacoes", "Consulta o servidor F3NIX Cloud em busca de novas versoes",

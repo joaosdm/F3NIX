@@ -2344,7 +2344,8 @@ void Renderer::RenderFrame(const AppState& state) {
     // ========================================================================
 
     bool gamesTab = (state.activeCategory == FenixScanner::Category::Games);
-    bool emusTab  = !gamesTab;
+    bool playTab  = (state.activeCategory == FenixScanner::Category::FenixPlay);
+    bool emusTab  = (state.activeCategory == FenixScanner::Category::AppsAndEmus);
     DrawCategoryFallbackBackdrop(emusTab);
 
     if (!state.filteredIndices.empty()) {
@@ -2410,22 +2411,30 @@ void Renderer::RenderFrame(const AppState& state) {
     }
 
     const char* tabGamesLbl = FenixI18n::Tr(FenixI18n::Key::TabGames);
+    const char* tabPlayLbl  = "F3NIX Play";
     const char* tabEmusLbl  = FenixI18n::Tr(FenixI18n::Key::TabEmulators);
-    float tab1X = 200.0f;
-    float tab1W = g_fonts.MeasureTextWidth(tabGamesLbl, 1.02f, FenixFont::FontWeight::Bold);
-    float tab2X = tab1X + tab1W + 34.0f;
-    float tab2W = g_fonts.MeasureTextWidth(tabEmusLbl, 1.02f, FenixFont::FontWeight::Bold);
+    float tab1X = 196.0f;
+    float tab1W = g_fonts.MeasureTextWidth(tabGamesLbl, 1.00f, FenixFont::FontWeight::Bold);
+    float tab2X = tab1X + tab1W + 30.0f;
+    float tab2W = g_fonts.MeasureTextWidth(tabPlayLbl, 1.00f, FenixFont::FontWeight::Bold);
+    float tab3X = tab2X + tab2W + 30.0f;
+    float tab3W = g_fonts.MeasureTextWidth(tabEmusLbl, 1.00f, FenixFont::FontWeight::Bold);
 
     g_fonts.DrawText(tab1X, 23.0f, tabGamesLbl,
                      gamesTab ? FenixTheme::COLOR_TEXT_PRIMARY : 0x88F4F7FA,
-                     1.02f, gamesTab ? FenixFont::FontWeight::Bold : FenixFont::FontWeight::Medium);
-    g_fonts.DrawText(tab2X, 23.0f, tabEmusLbl,
+                     1.00f, gamesTab ? FenixFont::FontWeight::Bold : FenixFont::FontWeight::Medium);
+    g_fonts.DrawText(tab2X, 23.0f, tabPlayLbl,
+                     playTab ? FenixTheme::COLOR_TEXT_PRIMARY : 0x88F4F7FA,
+                     1.00f, playTab ? FenixFont::FontWeight::Bold : FenixFont::FontWeight::Medium);
+    g_fonts.DrawText(tab3X, 23.0f, tabEmusLbl,
                      emusTab ? FenixTheme::COLOR_TEXT_PRIMARY : 0x88F4F7FA,
-                     1.02f, emusTab ? FenixFont::FontWeight::Bold : FenixFont::FontWeight::Medium);
+                     1.00f, emusTab ? FenixFont::FontWeight::Bold : FenixFont::FontWeight::Medium);
     if (gamesTab) {
         DrawRoundedRect(tab1X, 52.0f, tab1W, 3.0f, 1.5f, FenixTheme::COLOR_ACCENT_FENIX);
-    } else {
+    } else if (playTab) {
         DrawRoundedRect(tab2X, 52.0f, tab2W, 3.0f, 1.5f, FenixTheme::COLOR_FOCUS);
+    } else {
+        DrawRoundedRect(tab3X, 52.0f, tab3W, 3.0f, 1.5f, FenixTheme::COLOR_FOCUS);
     }
 
     // Top-right: Discreet Gamerscore (silver/gray), Avatar + Gamertag, Clock
@@ -2489,7 +2498,7 @@ void Renderer::RenderFrame(const AppState& state) {
     for (int k = 0; emusTab && k < totalGames; ++k) {
         if (state.games[state.filteredIndices[k]].isRomEntry) { hasAnyRom = true; break; }
     }
-    bool useSquareTiles = gamesTab || hasAnyRom;
+    bool useSquareTiles = gamesTab || playTab || hasAnyRom;
     int maxVisible = useSquareTiles ? ((totalGames < 10) ? totalGames : 10) : ((totalGames < 6) ? totalGames : 6);
 
     for (int step = 0; step < maxVisible; ++step) {
@@ -2543,6 +2552,12 @@ void Renderer::RenderFrame(const AppState& state) {
                 : std::string("EMULADOR INSTALADO");
             g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 28.0f, tag,
                              FenixTheme::COLOR_FOCUS, FenixTheme::FONT_SM, FenixFont::FontWeight::Bold);
+        } else if (playTab) {
+            std::string tag = state.fenixPlay.paired
+                ? ("XBOX CLOUD GAMING  •  " + state.fenixPlay.gamertag)
+                : std::string("XBOX CLOUD GAMING  •  NUVEM");
+            g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 28.0f, tag,
+                             FenixTheme::COLOR_FOCUS, FenixTheme::FONT_SM, FenixFont::FontWeight::Bold);
         } else {
             g_fonts.DrawText(FenixTheme::MARGIN_X, heroY - 28.0f,
                              hasPlaytime ? "CONTINUAR JOGANDO" : "PRONTO PARA JOGAR",
@@ -2559,6 +2574,10 @@ void Renderer::RenderFrame(const AppState& state) {
             g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 62.0f,
                              active.isRomEntry ? "ROM Verificada  •  Pronta para jogar" : "Emulador pronto para executar",
                              FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY, FenixFont::FontWeight::Regular);
+        } else if (playTab) {
+            g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 62.0f,
+                             !active.subtitle.empty() ? active.subtitle : "Xbox Cloud Gaming  •  Streaming",
+                             FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY, FenixFont::FontWeight::Regular);
         } else {
             g_fonts.DrawText(FenixTheme::MARGIN_X, heroY + 62.0f,
                              hasPlaytime ? playStr : "Ainda não jogado",
@@ -2568,10 +2587,12 @@ void Renderer::RenderFrame(const AppState& state) {
         // Primary Phoenix Orange CTA [A] Jogar + Secondary [X] Opções (Dynamic Auto-Width)
         const float ctaY = heroY + 106.0f;
         bool playFocused = !state.focusQuickStrip;
+        const char* primaryLbl = playTab ? "Jogar na Nuvem" : "Jogar";
+        const char* secLbl     = playTab ? (state.fenixPlay.paired ? "Conta Conectada" : "Conta Microsoft") : "Opções";
         float playW = DrawActionPill(FenixTheme::MARGIN_X, ctaY, 172.0f, 46.0f,
-                                     FenixFont::XboxButton::A, "Jogar", true, playFocused);
+                                     FenixFont::XboxButton::A, primaryLbl, true, playFocused);
         DrawActionPill(FenixTheme::MARGIN_X + playW + 16.0f, ctaY, 152.0f, 46.0f,
-                       FenixFont::XboxButton::X, "Opções", false, state.optBtnPressFrames > 0);
+                       FenixFont::XboxButton::X, secLbl, false, state.optBtnPressFrames > 0);
     } else {
         g_fonts.DrawText(FenixTheme::MARGIN_X, heroY, FenixI18n::Tr(FenixI18n::Key::HomeEmptyTitle),
                          FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE, FenixFont::FontWeight::Bold);
@@ -2626,6 +2647,14 @@ void Renderer::RenderFrame(const AppState& state) {
             { FenixFont::XboxButton::X,    "Opções" }
         };
         DrawFooterBar(kEmuFooter, 4);
+    } else if (playTab) {
+        static const FooterPrompt kPlayFooter[4] = {
+            { FenixFont::XboxButton::LBRB, "Trocar aba" },
+            { FenixFont::XboxButton::A,    "Jogar na Nuvem" },
+            { FenixFont::XboxButton::X,    "Conta Microsoft" },
+            { FenixFont::XboxButton::DPad, "Acesso rápido" }
+        };
+        DrawFooterBar(kPlayFooter, 4);
     } else {
         static const FooterPrompt kHomeFooter[4] = {
             { FenixFont::XboxButton::LBRB, "Trocar aba" },
@@ -2634,6 +2663,70 @@ void Renderer::RenderFrame(const AppState& state) {
             { FenixFont::XboxButton::DPad, "Acesso rápido" }
         };
         DrawFooterBar(kHomeFooter, 4);
+    }
+
+    // --- F3NIX Play Microsoft Account Pairing Modal ---
+    if (state.fenixPlay.pairOpen) {
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xD8080A0F);
+        float mw = 740.0f, mh = 410.0f;
+        float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
+        float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
+        DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
+
+        DrawBadge(mx + 32.0f, my + 26.0f, 0.0f, 26.0f, "F3NIX PLAY  •  XBOX CLOUD GAMING", 0xFF1A2232, FenixTheme::COLOR_FOCUS);
+        g_fonts.DrawText(mx + 32.0f, my + 66.0f, "Conectar Conta Microsoft",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(mx + 32.0f, my + 112.0f, "1. Abra no celular ou PC:  https://api.f3nix.cloud/play/pair",
+                         FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(mx + 32.0f, my + 142.0f, "2. Digite o código abaixo para vincular sua conta Game Pass / Fortnite:",
+                         FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+
+        float cw = 320.0f, ch = 84.0f;
+        float cx = mx + (mw - cw) * 0.5f;
+        float cy = my + 190.0f;
+        DrawRoundedRect(cx, cy, cw, ch, 14.0f, 0xFF080A0F);
+        DrawRoundedRing(cx, cy, cw, ch, 14.0f, 2.0f, FenixTheme::COLOR_ACCENT_FENIX);
+        std::string codeTxt = state.fenixPlay.pairCode.empty() ? "XCL-...." : state.fenixPlay.pairCode;
+        float codeW = g_fonts.MeasureTextWidth(codeTxt, 1.75f, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(cx + (cw - codeW) * 0.5f, cy + 20.0f, codeTxt, FenixTheme::COLOR_TEXT_PRIMARY, 1.75f, FenixFont::FontWeight::Bold);
+
+        if (!state.fenixPlay.statusMessage.empty()) {
+            g_fonts.DrawText(mx + 32.0f, my + 296.0f, TruncateText(state.fenixPlay.statusMessage, 68),
+                             FenixTheme::COLOR_FOCUS, FenixTheme::FONT_SM);
+        }
+
+        float aw = DrawActionPill(mx + 32.0f, my + mh - 74.0f, 0.0f, 46.0f,
+                                  FenixFont::XboxButton::A, "Verificar Conexão", true, true);
+        DrawActionPill(mx + 32.0f + aw + 14.0f, my + mh - 74.0f, 0.0f, 46.0f,
+                       FenixFont::XboxButton::B, "Fechar", false, false);
+    }
+
+    // --- F3NIX Play Active Cloud Gaming Session Overlay ---
+    if (state.fenixPlay.sessionOpen) {
+        DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xEE080A0F);
+        float mw = 740.0f, mh = 340.0f;
+        float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
+        float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
+        DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
+
+        float bw1 = DrawBadge(mx + 32.0f, my + 28.0f, 0.0f, 26.0f, "F3NIX PLAY ATIVO", FenixTheme::COLOR_SUCCESS, 0xFFFFFFFF);
+        DrawBadge(mx + 32.0f + bw1 + 10.0f, my + 28.0f, 0.0f, 26.0f, "60Hz UDP XINPUT", 0xFF1A2232, FenixTheme::COLOR_FOCUS);
+
+        g_fonts.DrawText(mx + 32.0f, my + 72.0f, TruncateText(state.fenixPlay.activeGameTitle, 30),
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE, FenixFont::FontWeight::Bold);
+        std::string info = state.fenixPlay.relayHost.empty()
+            ? "Controle Xbox 360 transmitindo em 60 Hz para o F3NIX Play Relay na VPS."
+            : ("Conectado ao PC Relay LAN (" + state.fenixPlay.relayHost + ":47992) em 60 Hz.");
+        g_fonts.DrawText(mx + 32.0f, my + 124.0f, info, FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(mx + 32.0f, my + 158.0f,
+                         "Conta: " + (state.fenixPlay.gamertag.empty() ? std::string("Microsoft Cloud") : state.fenixPlay.gamertag),
+                         FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY);
+        g_fonts.DrawText(mx + 32.0f, my + 196.0f,
+                         "Dica: Execute tools/f3nix_play_host.py no seu PC para espelhar xbox.com/play em 60 FPS.",
+                         FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
+
+        DrawActionPill(mx + 32.0f, my + mh - 74.0f, 0.0f, 46.0f,
+                       FenixFont::XboxButton::B, "Encerrar Sessão", true, true);
     }
 
     // ========================================================================

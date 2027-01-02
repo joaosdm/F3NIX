@@ -13,13 +13,15 @@ struct GameType {
         Xbox360XEX,
         Emulator,
         Homebrew,
-        XboxClassic
+        XboxClassic,
+        CloudPlay
     };
 };
 
 struct Category {
     enum Value {
         Games = 0,
+        FenixPlay,
         AppsAndEmus,
         Count
     };

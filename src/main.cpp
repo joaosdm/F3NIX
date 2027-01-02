@@ -1,6 +1,7 @@
 #include "achievements.h"
 #include "app_manager.h"
 #include "cloud_client.h"
+#include "cloud_play.h"
 #include "cloud_saves.h"
 #include "config.h"
 #include "cover_scraper.h"
@@ -1027,6 +1028,12 @@ int main() {
         state.games = FenixScanner::ScanAllDefaultPaths();
         FenixCache::SaveLibrary(state.games);
     }
+    {
+        FenixCloud::CloudConfig playCfg = BuildCloudConfig(state.settings);
+        FenixCloudPlay::LoadCloudCatalog(playCfg, state.games);
+        FenixCloudPlay::CheckPairingStatus(playCfg, state.fenixPlay.paired,
+                                           state.fenixPlay.gamertag, state.fenixPlay.relayHost);
+    }
     RefreshFiltered(state);
     state.temps = FenixSMC::ReadTemperatures();
     state.activeUser = FenixProfile::ReadActiveUser();
@@ -1086,6 +1093,10 @@ int main() {
             state.focusQuickStrip = false;
             if (remoteNav == "home") {
                 state.activeCategory = FenixScanner::Category::Games;
+                RefreshFiltered(state);
+                state.activeScreen = FenixUI::Screen::Home;
+            } else if (remoteNav == "play") {
+                state.activeCategory = FenixScanner::Category::FenixPlay;
                 RefreshFiltered(state);
                 state.activeScreen = FenixUI::Screen::Home;
             } else if (remoteNav == "emulators") {
@@ -1205,6 +1216,37 @@ int main() {
                         delete instTask;
                         state.updateModal.installing = false;
                         state.updateModal.statusMessage = "Failed to start update thread";
+                    }
+                }
+            } else if (state.fenixPlay.sessionOpen) {
+                FenixCloudPlay::SendControllerInput(
+                    pad.Gamepad.wButtons,
+                    pad.Gamepad.bLeftTrigger,
+                    pad.Gamepad.bRightTrigger,
+                    pad.Gamepad.sThumbLX,
+                    pad.Gamepad.sThumbLY,
+                    pad.Gamepad.sThumbRX,
+                    pad.Gamepad.sThumbRY
+                );
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    FenixCloudPlay::StopSession();
+                    state.fenixPlay.sessionOpen = false;
+                }
+            } else if (state.fenixPlay.pairOpen) {
+                if (pressed & XINPUT_GAMEPAD_B) {
+                    state.fenixPlay.pairOpen = false;
+                } else if (pressed & XINPUT_GAMEPAD_A) {
+                    FenixCloud::CloudConfig playCfg = BuildCloudConfig(state.settings);
+                    bool pOk = false;
+                    std::string gt, rh;
+                    if (FenixCloudPlay::CheckPairingStatus(playCfg, pOk, gt, rh) && pOk) {
+                        state.fenixPlay.paired = true;
+                        state.fenixPlay.gamertag = gt;
+                        state.fenixPlay.relayHost = rh;
+                        state.fenixPlay.pairOpen = false;
+                        state.fenixPlay.statusMessage = "Conta Microsoft conectada: " + gt;
+                    } else {
+                        state.fenixPlay.statusMessage = "Aguardando autorização em api.f3nix.cloud/play/pair...";
                     }
                 }
             } else if (state.activeScreen == FenixUI::Screen::FileManager) {
@@ -2109,8 +2151,15 @@ int main() {
                     }
                     if (pressed & XINPUT_GAMEPAD_X) {
                         state.optBtnPressFrames = 8;
-                        state.quickMenuOpen = true;
-                        state.quickMenuCursor = 0;
+                        if (state.activeCategory == FenixScanner::Category::FenixPlay) {
+                            FenixCloud::CloudConfig playCfg = BuildCloudConfig(state.settings);
+                            FenixCloudPlay::StartPairing(playCfg, state.fenixPlay.pairCode, state.fenixPlay.pairUrl);
+                            state.fenixPlay.statusMessage = "Digite o código no celular ou PC e pressione A para verificar.";
+                            state.fenixPlay.pairOpen = true;
+                        } else {
+                            state.quickMenuOpen = true;
+                            state.quickMenuCursor = 0;
+                        }
                     }
                     if (pressed & XINPUT_GAMEPAD_START) {
                         state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
@@ -2124,12 +2173,27 @@ int main() {
                             state.playBtnPressFrames = 8;
                             int idx = state.filteredIndices[state.selectedIndex];
                             const FenixScanner::GameEntry& g = state.games[idx];
-                            state.playtime.RecordLaunch(g.titleId.empty() ? g.title : g.titleId);
-                            state.playtime.Save();
-                            if (state.settings.cloudEnabled && !g.titleId.empty()) {
-                                FenixCloudSaves::BackupTitleSaves(BuildCloudConfig(state.settings), g.titleId);
+                            if (g.type == FenixScanner::GameType::CloudPlay) {
+                                FenixCloud::CloudConfig playCfg = BuildCloudConfig(state.settings);
+                                if (!state.fenixPlay.paired) {
+                                    FenixCloudPlay::StartPairing(playCfg, state.fenixPlay.pairCode, state.fenixPlay.pairUrl);
+                                    state.fenixPlay.statusMessage = "Vincule sua conta Microsoft uma única vez para jogar na nuvem.";
+                                    state.fenixPlay.pairOpen = true;
+                                } else {
+                                    std::string gid = (g.execPath.compare(0, 8, "cloud://") == 0) ? g.execPath.substr(8) : g.titleId;
+                                    state.fenixPlay.activeGameId = gid;
+                                    state.fenixPlay.activeGameTitle = g.title;
+                                    FenixCloudPlay::StartSession(playCfg, gid, state.fenixPlay.relayHost);
+                                    state.fenixPlay.sessionOpen = true;
+                                }
+                            } else {
+                                state.playtime.RecordLaunch(g.titleId.empty() ? g.title : g.titleId);
+                                state.playtime.Save();
+                                if (state.settings.cloudEnabled && !g.titleId.empty()) {
+                                    FenixCloudSaves::BackupTitleSaves(BuildCloudConfig(state.settings), g.titleId);
+                                }
+                                FenixLauncher::LaunchXex(g.execPath);
                             }
-                            FenixLauncher::LaunchXex(g.execPath);
                         }
                     }
                     if (pressed & XINPUT_GAMEPAD_BACK) {

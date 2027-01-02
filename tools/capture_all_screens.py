@@ -14,14 +14,15 @@ PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8080
 OUT_DIR = sys.argv[3] if len(sys.argv) > 3 else "screenshots"
 
 SCREENS = [
-    ("home",      "01_home.png",      1.8),
-    ("emulators", "02_emulators.png", 2.0),
-    ("store",     "03_store.png",     2.5),
-    ("tv",        "04_fenix_tv.png",  2.5),
-    ("tvplay",    "05_tv_player.png", 9.0),
-    ("cloud",     "06_cloud.png",     1.8),
-    ("settings",  "07_settings.png",  1.8),
-    ("home",      None,               0.5),
+    ("home",      "01_home.png",       1.8),
+    ("play",      "08_fenix_play.png", 2.2),
+    ("emulators", "02_emulators.png",  2.0),
+    ("store",     "03_store.png",      2.5),
+    ("tv",        "04_fenix_tv.png",   2.5),
+    ("tvplay",    "05_tv_player.png",  9.0),
+    ("cloud",     "06_cloud.png",      1.8),
+    ("settings",  "07_settings.png",   1.8),
+    ("home",      None,                0.5),
 ]
 
 def main():

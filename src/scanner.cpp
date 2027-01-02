@@ -332,6 +332,9 @@ std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category:
                          games[i].type == GameType::Xbox360XEX ||
                          games[i].type == GameType::XboxClassic);
                 break;
+            case Category::FenixPlay:
+                match = (games[i].type == GameType::CloudPlay);
+                break;
             case Category::AppsAndEmus:
                 match = (games[i].type == GameType::Emulator);
                 break;
@@ -346,6 +349,7 @@ std::vector<int> FilterByCategory(const std::vector<GameEntry>& games, Category:
 const char* CategoryName(Category::Value cat) {
     switch (cat) {
         case Category::Games:       return "Games";
+        case Category::FenixPlay:   return "F3NIX Play";
         case Category::AppsAndEmus: return "Emulators";
         default:                    return "";
     }
@@ -359,6 +363,7 @@ const char* GameTypeBadge(GameType::Value type) {
         case GameType::Emulator:    return "EMU";
         case GameType::Homebrew:    return "HOMEBREW";
         case GameType::XboxClassic: return "XBOX";
+        case GameType::CloudPlay:   return "CLOUD";
         default:                    return "APP";
     }
 }

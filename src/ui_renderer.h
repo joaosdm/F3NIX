@@ -195,6 +195,21 @@ struct UpdateModalState {
     UpdateModalState() : open(false), installing(false), progress(0.0f) {}
 };
 
+struct FenixPlayModalState {
+    bool pairOpen;
+    bool sessionOpen;
+    bool paired;
+    std::string gamertag;
+    std::string pairCode;
+    std::string pairUrl;
+    std::string relayHost;
+    std::string activeGameId;
+    std::string activeGameTitle;
+    std::string statusMessage;
+
+    FenixPlayModalState() : pairOpen(false), sessionOpen(false), paired(false) {}
+};
+
 struct AppState {
     Screen::Value activeScreen;
     bool focusQuickStrip;
@@ -241,6 +256,7 @@ struct AppState {
     EmulatorHubState emulatorHub;
     StoreScreenState storeScreen;
     FenixTVState fenixTV;
+    FenixPlayModalState fenixPlay;
     UpdateModalState updateModal;
     FenixPlaytime::Tracker playtime;
     FenixSystemLink::Status systemLink;

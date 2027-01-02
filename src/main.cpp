@@ -375,6 +375,34 @@ static void RefreshCloudBrowser(FenixUI::CloudBrowserState& cb, const FenixConfi
     cb.scrollOffset = 0;
 }
 
+static void StartCloudPairing(FenixUI::CloudBrowserState& cb, const FenixConfig::Settings& s) {
+    cb.welcomeMode = false;
+    cb.setupMode = false;
+    cb.pairingMode = true;
+    cb.online = false;
+    cb.entries.clear();
+    FenixCloud::Client client(BuildCloudConfig(s));
+    std::string resp;
+    if (client.FetchText("/api/pair/start", resp) && !resp.empty()) {
+        while (!resp.empty() && (f3nix_str_back(resp) == '\n' || f3nix_str_back(resp) == '\r')) {
+            f3nix_str_pop_back(resp);
+        }
+        std::size_t p1 = resp.find('|');
+        std::size_t p2 = (p1 != std::string::npos) ? resp.find('|', p1 + 1) : std::string::npos;
+        if (p1 != std::string::npos && p2 != std::string::npos) {
+            cb.pairCode = resp.substr(0, p1);
+            cb.pairPollToken = resp.substr(p1 + 1, p2 - p1 - 1);
+            cb.pairUrl = resp.substr(p2 + 1);
+            cb.statusMessage = "Aguardando autenticacao no celular/PC...";
+            return;
+        }
+    }
+    cb.pairCode = "OFFLINE";
+    cb.pairPollToken.clear();
+    cb.pairUrl = "https://api.f3nix.cloud/pair";
+    cb.statusMessage = "Escaneie o QR Code ou pressione [X] para modo manual.";
+}
+
 static std::string ParentRemotePath(const std::string& path) {
     if (path.empty() || path == "/") return "/";
     std::string p = path;
@@ -1118,6 +1146,15 @@ int main() {
                     LaunchFenixTVChannel(state.fenixTV, state.settings, state.fenixTV.allChannels[state.fenixTV.filteredIndices[0]]);
                 }
             } else if (remoteNav == "cloud") {
+                state.cloudBrowser.currentPath = "/";
+                state.cloudBrowser.setupMode = false;
+                if (state.settings.cloudPaired) {
+                    state.cloudBrowser.welcomeMode = false;
+                    state.cloudBrowser.pairingMode = false;
+                    RefreshCloudBrowser(state.cloudBrowser, state.settings);
+                } else {
+                    StartCloudPairing(state.cloudBrowser, state.settings);
+                }
                 state.activeScreen = FenixUI::Screen::CloudBrowser;
             } else if (remoteNav == "settings") {
                 state.settingsScreen.launchCfg = FenixDashlaunch::LoadAuto();
@@ -1346,8 +1383,9 @@ int main() {
                     bool shouldPoll = ((pressed & XINPUT_GAMEPAD_A) != 0) || (nowTick - lastPollTick >= 3000);
                     if (pressed & XINPUT_GAMEPAD_B) {
                         cb.pairingMode = false;
-                        cb.welcomeMode = true;
+                        cb.welcomeMode = false;
                         cb.statusMessage.clear();
+                        state.activeScreen = FenixUI::Screen::Home;
                     } else if (pressed & XINPUT_GAMEPAD_X) {
                         cb.pairingMode = false;
                         cb.setupMode = true;
@@ -1389,40 +1427,14 @@ int main() {
                         cb.setupCursor = 0;
                         cb.statusMessage.clear();
                     } else if (pressed & XINPUT_GAMEPAD_A) {
-                        FenixCloud::Client client(BuildCloudConfig(state.settings));
-                        std::string resp;
-                        if (client.FetchText("/api/pair/start", resp) && !resp.empty()) {
-                            while (!resp.empty() && (f3nix_str_back(resp) == '\n' || f3nix_str_back(resp) == '\r')) {
-                                f3nix_str_pop_back(resp);
-                            }
-                            std::size_t p1 = resp.find('|');
-                            std::size_t p2 = (p1 != std::string::npos) ? resp.find('|', p1 + 1) : std::string::npos;
-                            if (p1 != std::string::npos && p2 != std::string::npos) {
-                                cb.pairCode = resp.substr(0, p1);
-                                cb.pairPollToken = resp.substr(p1 + 1, p2 - p1 - 1);
-                                cb.pairUrl = resp.substr(p2 + 1);
-                                cb.welcomeMode = false;
-                                cb.pairingMode = true;
-                                cb.statusMessage = "Aguardando autenticacao no celular/PC...";
-                            } else {
-                                cb.welcomeMode = false;
-                                cb.setupMode = true;
-                                cb.setupCursor = 0;
-                            }
-                        } else {
-                            cb.welcomeMode = false;
-                            cb.setupMode = true;
-                            cb.setupCursor = 0;
-                            cb.statusMessage = "Sem resposta do servidor de pareamento. Use modo manual.";
-                        }
+                        StartCloudPairing(cb, state.settings);
                     }
                 } else if (cb.setupMode) {
                     if (pressed & XINPUT_GAMEPAD_B) {
                         if (state.settings.cloudPaired && cb.online) {
                             cb.setupMode = false;
                         } else {
-                            cb.setupMode = false;
-                            cb.welcomeMode = true;
+                            StartCloudPairing(cb, state.settings);
                         }
                     } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
                         cb.setupCursor = (cb.setupCursor + 1) % 5;
@@ -2095,11 +2107,10 @@ int main() {
                             state.cloudBrowser.setupCursor = 0;
                             if (state.settings.cloudPaired) {
                                 state.cloudBrowser.welcomeMode = false;
+                                state.cloudBrowser.pairingMode = false;
                                 RefreshCloudBrowser(state.cloudBrowser, state.settings);
                             } else {
-                                state.cloudBrowser.welcomeMode = true;
-                                state.cloudBrowser.online = false;
-                                state.cloudBrowser.entries.clear();
+                                StartCloudPairing(state.cloudBrowser, state.settings);
                             }
                             state.activeScreen = FenixUI::Screen::CloudBrowser;
                         } else if (state.quickStripIndex == 4) {

@@ -212,25 +212,32 @@ def get_game(game_id: str) -> dict | None:
 
 
 def start_pair_code() -> dict:
-    code = "XCL-" + secrets.token_hex(2).upper()
+    # 6-char cryptographic code with strict 5-minute TTL (prevents brute force)
+    now = time.time()
+    code = "XCL-" + secrets.token_hex(3).upper()
     with _LOCK:
-        _PAIR_CODES[code] = {"created": time.time(), "done": False, "gamertag": ""}
+        # Prune expired codes (> 300s)
+        for k in list(_PAIR_CODES.keys()):
+            if now - _PAIR_CODES[k]["created"] > 300.0:
+                _PAIR_CODES.pop(k, None)
+        _PAIR_CODES[code] = {"created": now, "done": False, "gamertag": ""}
     return {"code": code, "url": "https://api.f3nix.cloud/play/pair"}
 
 
 def complete_pair(code: str, gamertag: str, relay_host: str = "") -> bool:
     code = code.strip().upper()
+    now = time.time()
     with _LOCK:
         entry = _PAIR_CODES.get(code)
-        if not entry:
+        if not entry or entry.get("done") or (now - entry["created"] > 300.0):
             return False
-        entry["done"] = True
-        entry["gamertag"] = gamertag.strip() or "Xbox Cloud User"
+        # Single-use burn: immediately consume code so it cannot be reused
+        _PAIR_CODES.pop(code, None)
     _save_pairing({
         "paired": True,
-        "gamertag": gamertag.strip() or "Xbox Cloud User",
-        "relay_host": relay_host.strip(),
-        "updated_at": int(time.time()),
+        "gamertag": gamertag.strip()[:32] or "Xbox Cloud User",
+        "relay_host": relay_host.strip()[:64],
+        "updated_at": int(now),
     })
     return True
 

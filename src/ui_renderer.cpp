@@ -870,15 +870,17 @@ static void RenderFileManagerScreen(const AppState& state) {
 
 static void RenderCloudBrowserScreen(const AppState& state) {
     const CloudBrowserState& cb = state.cloudBrowser;
-    std::string sub = cb.welcomeMode
-        ? "Conecte sua propria nuvem pessoal ao Xbox 360"
-        : (cb.setupMode
-            ? "Configure endereco, porta e chave da sua nuvem"
-            : (state.settings.advancedMode
-                ? (state.settings.cloudHost + "  >  " + cb.currentPath)
-                : (std::string(FenixI18n::Tr(FenixI18n::Key::CloudPersonalDrive)) + "  >  " + cb.currentPath)));
+    std::string sub = cb.pairingMode
+        ? "Conecte sua conta Google Drive via QR Code ou código"
+        : (cb.welcomeMode
+            ? "Conecte sua própria nuvem pessoal ao Xbox 360"
+            : (cb.setupMode
+                ? "Configure endereço, porta e chave da sua nuvem"
+                : (state.settings.advancedMode
+                    ? (state.settings.cloudHost + "  >  " + cb.currentPath)
+                    : (std::string(FenixI18n::Tr(FenixI18n::Key::CloudPersonalDrive)) + "  >  " + cb.currentPath))));
     DrawScreenHeader(FenixI18n::Tr(FenixI18n::Key::ScreenCloudBrowser), sub,
-                     (!cb.welcomeMode && cb.online) ? FenixI18n::Tr(FenixI18n::Key::SetOnline) : NULL,
+                     (!cb.welcomeMode && !cb.pairingMode && cb.online) ? FenixI18n::Tr(FenixI18n::Key::SetOnline) : NULL,
                      FenixTheme::COLOR_SUCCESS);
 
     float px = FenixTheme::MARGIN_X;
@@ -890,36 +892,76 @@ static void RenderCloudBrowserScreen(const AppState& state) {
     float panelH = 516.0f;
 
     if (cb.pairingMode) {
-        DrawPanel(px, py, pw, panelH, true, FenixTheme::RADIUS_LG);
-        DrawBadge(px + 32.0f, py + 28.0f, 190.0f, 26.0f, "CONECTAR SUA NUVEM", 0xFF1E293B, FenixTheme::COLOR_FOCUS);
-        g_fonts.DrawText(px + 32.0f, py + 72.0f, "Pareamento Google Drive & OneDrive",
-                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE);
-        g_fonts.DrawText(px + 32.0f, py + 118.0f, "1. Abra no celular ou PC:  " + (cb.pairUrl.empty() ? std::string("https://api.f3nix.cloud/pair") : cb.pairUrl),
+        // Direct 2-Column Authentication & QR Code Screen (zero overflow)
+        DrawPanel(px, py, leftW, panelH, true, FenixTheme::RADIUS_LG);
+        float b1w = DrawBadge(px + 28.0f, py + 26.0f, 0.0f, 28.0f, "CONECTAR SUA NUVEM", 0xFF1A2232, FenixTheme::COLOR_FOCUS);
+        DrawBadge(px + 28.0f + b1w + 10.0f, py + 26.0f, 0.0f, 28.0f, "Google Drive OAuth", 0xCC0F172A, 0xFF86EFAC);
+
+        g_fonts.DrawText(px + 28.0f, py + 70.0f, "Autenticação F3NIX Cloud",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(px + 28.0f, py + 116.0f, "1. Escaneie o QR Code ao lado ou acesse api.f3nix.cloud/pair",
                          FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
-        g_fonts.DrawText(px + 32.0f, py + 150.0f, "2. Digite o codigo abaixo e faca login na SUA conta Google Drive ou OneDrive:",
+        g_fonts.DrawText(px + 28.0f, py + 146.0f, "2. Digite o código abaixo e autorize sua conta Google Drive:",
                          FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
 
-        float codeW = 360.0f, codeH = 96.0f;
-        float codeX = px + (pw - codeW) * 0.5f;
-        float codeY = py + 206.0f;
-        DrawRoundedRect(codeX, codeY, codeW, codeH, FenixTheme::RADIUS_LG, 0xFF0F172A);
+        float codeW = 360.0f, codeH = 88.0f;
+        float codeX = px + 28.0f;
+        float codeY = py + 194.0f;
+        DrawRoundedRect(codeX, codeY, codeW, codeH, FenixTheme::RADIUS_LG, 0xFF080A0F);
         DrawRoundedRing(codeX, codeY, codeW, codeH, FenixTheme::RADIUS_LG, 2.0f, FenixTheme::COLOR_ACCENT_FENIX);
-        g_fonts.DrawText(codeX + 86.0f, codeY + 26.0f, cb.pairCode.empty() ? "FNX-...." : cb.pairCode,
-                         FenixTheme::COLOR_TEXT_PRIMARY, 1.85f);
+        std::string pairTxt = cb.pairCode.empty() ? "FNX-...." : cb.pairCode;
+        float pairW = g_fonts.MeasureTextWidth(pairTxt, 1.85f, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(codeX + (codeW - pairW) * 0.5f, codeY + 20.0f, pairTxt,
+                         FenixTheme::COLOR_TEXT_PRIMARY, 1.85f, FenixFont::FontWeight::Bold);
 
-        g_fonts.DrawText(px + 32.0f, py + 332.0f,
-                         cb.statusMessage.empty() ? "Aguardando autenticacao no celular/PC..." : TruncateText(cb.statusMessage, 82),
+        g_fonts.DrawText(px + 28.0f, py + 310.0f,
+                         cb.statusMessage.empty() ? "Aguardando autenticação no celular/PC..." : TruncateText(cb.statusMessage, 64),
                          FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY);
-        g_fonts.DrawText(px + 32.0f, py + 366.0f,
-                         "Seus arquivos sao 100% privados e suportam extracao automatica de .zip, .7z e .rar.",
+        g_fonts.DrawText(px + 28.0f, py + 344.0f,
+                         "Seus arquivos são 100% privados • Suporte a .zip, .7z e .rar",
                          FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
 
-        DrawActionPill(px + 32.0f, py + panelH - 76.0f, 224.0f, 44.0f,
-                       FenixFont::XboxButton::A, "Verificar Agora", true, true);
-        DrawActionPill(px + 274.0f, py + panelH - 76.0f, 220.0f, 44.0f,
-                       FenixFont::XboxButton::X, "Configurar Manual", false, false);
-        DrawActionPill(px + 512.0f, py + panelH - 76.0f, 160.0f, 44.0f,
-                       FenixFont::XboxButton::B, "Cancelar", false, false);
+        float w1 = DrawActionPill(px + 28.0f, py + panelH - 76.0f, 0.0f, 46.0f,
+                                  FenixFont::XboxButton::A, "Verificar Agora", true, true);
+        float w2 = DrawActionPill(px + 28.0f + w1 + 12.0f, py + panelH - 76.0f, 0.0f, 46.0f,
+                                  FenixFont::XboxButton::X, "Manual", false, false);
+        DrawActionPill(px + 28.0f + w1 + 12.0f + w2 + 12.0f, py + panelH - 76.0f, 0.0f, 46.0f,
+                       FenixFont::XboxButton::B, "Voltar", false, false);
+
+        // Right Pane: Crisp Scannable QR Code -> https://api.f3nix.cloud/pair
+        DrawPanel(rightX, py, rightW, panelH, false, FenixTheme::RADIUS_LG);
+        g_fonts.DrawText(rightX + 32.0f, py + 28.0f, "Autenticar pelo Celular",
+                         FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_SUBTITLE, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(rightX + 32.0f, py + 62.0f, "Aponte a câmera para o QR Code:",
+                         FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM);
+
+        float qrBox = 248.0f;
+        float qrX = rightX + (rightW - qrBox) * 0.5f;
+        float qrY = py + 112.0f;
+        DrawRoundedRect(qrX, qrY, qrBox, qrBox, 16.0f, 0xFFFFFFFF);
+        DrawRoundedRing(qrX - 2.0f, qrY - 2.0f, qrBox + 4.0f, qrBox + 4.0f, 18.0f, 2.0f, 0x884CC9F0);
+        IDirect3DTexture9* qrTex = TryLoadCachedFile("game:\\Assets\\icons\\cloud_qr.png");
+        if (qrTex) {
+            DrawTexturedRect(qrX + 14.0f, qrY + 14.0f, qrBox - 28.0f, qrBox - 28.0f, qrTex);
+        } else {
+            g_fonts.DrawText(qrX + 26.0f, qrY + 110.0f, "api.f3nix.cloud/pair", 0xFF080A0F, FenixTheme::FONT_SM, FenixFont::FontWeight::Bold);
+        }
+
+        const char* pairUrlTxt = "https://api.f3nix.cloud/pair";
+        float urlW = g_fonts.MeasureTextWidth(pairUrlTxt, 0.84f, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(rightX + (rightW - urlW) * 0.5f, qrY + qrBox + 26.0f, pairUrlTxt,
+                         FenixTheme::COLOR_FOCUS, 0.84f, FenixFont::FontWeight::Bold);
+        const char* secTxt = "Login seguro via Google OAuth 2.0 (HTTPS)";
+        float secW = g_fonts.MeasureTextWidth(secTxt, 0.72f, FenixFont::FontWeight::Regular);
+        g_fonts.DrawText(rightX + (rightW - secW) * 0.5f, qrY + qrBox + 58.0f, secTxt,
+                         FenixTheme::COLOR_TEXT_SECONDARY, 0.72f, FenixFont::FontWeight::Regular);
+
+        static const FooterPrompt kPairFooter[3] = {
+            { FenixFont::XboxButton::A, "Verificar" },
+            { FenixFont::XboxButton::X, "Configurar Manual" },
+            { FenixFont::XboxButton::B, "Voltar" }
+        };
+        DrawFooterBar(kPairFooter, 3);
         return;
     }
 
@@ -983,9 +1025,9 @@ static void RenderCloudBrowserScreen(const AppState& state) {
             g_fonts.DrawText(qrX + 54.0f, qrY + 110.0f, "f3nix.cloud", 0xFF080A0F, FenixTheme::FONT_SUBTITLE, FenixFont::FontWeight::Bold);
         }
 
-        float urlW = g_fonts.MeasureTextWidth("https://f3nix.cloud", FenixTheme::FONT_BODY, FenixFont::FontWeight::Bold);
-        g_fonts.DrawText(rightX + (rightW - urlW) * 0.5f, qrY + qrBox + 26.0f, "https://f3nix.cloud",
-                         FenixTheme::COLOR_FOCUS, FenixTheme::FONT_BODY, FenixFont::FontWeight::Bold);
+        float urlW = g_fonts.MeasureTextWidth("https://api.f3nix.cloud/pair", 0.84f, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(rightX + (rightW - urlW) * 0.5f, qrY + qrBox + 26.0f, "https://api.f3nix.cloud/pair",
+                         FenixTheme::COLOR_FOCUS, 0.84f, FenixFont::FontWeight::Bold);
         const char* compatTxt = "Compatível com Google Drive, PC e NAS";
         float cmpW = g_fonts.MeasureTextWidth(compatTxt, 0.74f, FenixFont::FontWeight::Regular);
         g_fonts.DrawText(rightX + (rightW - cmpW) * 0.5f, qrY + qrBox + 58.0f, compatTxt,
@@ -2666,10 +2708,10 @@ void Renderer::RenderFrame(const AppState& state) {
         DrawFooterBar(kHomeFooter, 4);
     }
 
-    // --- F3NIX Play Microsoft Account Pairing Modal ---
+    // --- F3NIX Play Microsoft Account Pairing Modal (with Scannable QR Code) ---
     if (state.fenixPlay.pairOpen) {
         DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0xD8080A0F);
-        float mw = 740.0f, mh = 410.0f;
+        float mw = 880.0f, mh = 430.0f;
         float mx = (FenixTheme::SCREEN_W - mw) * 0.5f;
         float my = (FenixTheme::SCREEN_H - mh) * 0.5f;
         DrawPanel(mx, my, mw, mh, true, FenixTheme::RADIUS_LG);
@@ -2677,22 +2719,24 @@ void Renderer::RenderFrame(const AppState& state) {
         DrawBadge(mx + 32.0f, my + 26.0f, 0.0f, 26.0f, "F3NIX PLAY  •  XBOX CLOUD GAMING", 0xFF1A2232, FenixTheme::COLOR_FOCUS);
         g_fonts.DrawText(mx + 32.0f, my + 66.0f, "Conectar Conta Microsoft",
                          FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE, FenixFont::FontWeight::Bold);
-        g_fonts.DrawText(mx + 32.0f, my + 112.0f, "1. Abra no celular ou PC:  https://api.f3nix.cloud/play/pair",
+        g_fonts.DrawText(mx + 32.0f, my + 114.0f, "1. Escaneie o QR Code ao lado com o celular",
                          FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
-        g_fonts.DrawText(mx + 32.0f, my + 142.0f, "2. Digite o código abaixo para vincular sua conta Game Pass / Fortnite:",
+        g_fonts.DrawText(mx + 32.0f, my + 142.0f, "   ou acesse: https://api.f3nix.cloud/play/pair",
+                         FenixTheme::COLOR_FOCUS, FenixTheme::FONT_SM);
+        g_fonts.DrawText(mx + 32.0f, my + 174.0f, "2. Digite o código abaixo para vincular sua conta:",
                          FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
 
-        float cw = 320.0f, ch = 84.0f;
-        float cx = mx + (mw - cw) * 0.5f;
-        float cy = my + 190.0f;
+        float cw = 340.0f, ch = 82.0f;
+        float cx = mx + 32.0f;
+        float cy = my + 212.0f;
         DrawRoundedRect(cx, cy, cw, ch, 14.0f, 0xFF080A0F);
         DrawRoundedRing(cx, cy, cw, ch, 14.0f, 2.0f, FenixTheme::COLOR_ACCENT_FENIX);
-        std::string codeTxt = state.fenixPlay.pairCode.empty() ? "XCL-...." : state.fenixPlay.pairCode;
-        float codeW = g_fonts.MeasureTextWidth(codeTxt, 1.75f, FenixFont::FontWeight::Bold);
-        g_fonts.DrawText(cx + (cw - codeW) * 0.5f, cy + 20.0f, codeTxt, FenixTheme::COLOR_TEXT_PRIMARY, 1.75f, FenixFont::FontWeight::Bold);
+        std::string codeTxt = state.fenixPlay.pairCode.empty() ? "XCL-......" : state.fenixPlay.pairCode;
+        float codeW = g_fonts.MeasureTextWidth(codeTxt, 1.55f, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(cx + (cw - codeW) * 0.5f, cy + 22.0f, codeTxt, FenixTheme::COLOR_TEXT_PRIMARY, 1.55f, FenixFont::FontWeight::Bold);
 
         if (!state.fenixPlay.statusMessage.empty()) {
-            g_fonts.DrawText(mx + 32.0f, my + 296.0f, TruncateText(state.fenixPlay.statusMessage, 68),
+            g_fonts.DrawText(mx + 32.0f, my + 308.0f, TruncateText(state.fenixPlay.statusMessage, 54),
                              FenixTheme::COLOR_FOCUS, FenixTheme::FONT_SM);
         }
 
@@ -2700,6 +2744,27 @@ void Renderer::RenderFrame(const AppState& state) {
                                   FenixFont::XboxButton::A, "Verificar Conexão", true, true);
         DrawActionPill(mx + 32.0f + aw + 14.0f, my + mh - 74.0f, 0.0f, 46.0f,
                        FenixFont::XboxButton::B, "Fechar", false, false);
+
+        // Right Column: Crisp Scannable QR Code -> https://api.f3nix.cloud/play/pair
+        float qrBox = 228.0f;
+        float qrX = mx + mw - qrBox - 42.0f;
+        float qrY = my + 68.0f;
+        DrawRoundedRect(qrX, qrY, qrBox, qrBox, 16.0f, 0xFFFFFFFF);
+        DrawRoundedRing(qrX - 2.0f, qrY - 2.0f, qrBox + 4.0f, qrBox + 4.0f, 18.0f, 2.0f, 0x884CC9F0);
+        IDirect3DTexture9* playQrTex = TryLoadCachedFile("game:\\Assets\\icons\\play_qr.png");
+        if (playQrTex) {
+            DrawTexturedRect(qrX + 12.0f, qrY + 12.0f, qrBox - 24.0f, qrBox - 24.0f, playQrTex);
+        } else {
+            g_fonts.DrawText(qrX + 18.0f, qrY + 102.0f, "api.f3nix.cloud/play", 0xFF080A0F, 0.72f, FenixFont::FontWeight::Bold);
+        }
+        const char* playUrl = "api.f3nix.cloud/play/pair";
+        float puW = g_fonts.MeasureTextWidth(playUrl, 0.78f, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(qrX + (qrBox - puW) * 0.5f, qrY + qrBox + 18.0f, playUrl,
+                         FenixTheme::COLOR_FOCUS, 0.78f, FenixFont::FontWeight::Bold);
+        const char* scanHint = "Escaneie para autenticar";
+        float shW = g_fonts.MeasureTextWidth(scanHint, 0.72f, FenixFont::FontWeight::Regular);
+        g_fonts.DrawText(qrX + (qrBox - shW) * 0.5f, qrY + qrBox + 44.0f, scanHint,
+                         FenixTheme::COLOR_TEXT_SECONDARY, 0.72f, FenixFont::FontWeight::Regular);
     }
 
     // --- F3NIX Play Active Cloud Gaming Session Overlay ---

@@ -39,7 +39,8 @@ def main():
         time.sleep(wait_s)
         if fname:
             out_path = os.path.join(OUT_DIR, fname)
-            res = subprocess.run([sys.executable, cap_script, out_path, HOST], capture_output=True, text=True)
+            n_frames = "1" if nav == "tvplay" else "3"
+            res = subprocess.run([sys.executable, cap_script, out_path, HOST, n_frames], capture_output=True, text=True)
             print("  " + (res.stdout.strip() or res.stderr.strip()), flush=True)
 
 if __name__ == "__main__":

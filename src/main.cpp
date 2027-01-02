@@ -179,6 +179,49 @@ static void RefreshFenixTVFilter(FenixUI::FenixTVState& tv) {
 
 static FenixCloud::CloudConfig BuildCloudConfig(const FenixConfig::Settings& s);
 
+static void ParseFenixTVPayload(const std::string& payload,
+                                std::vector<FenixUI::FenixTVChannel>& outChannels,
+                                std::vector<std::string>& outCategories) {
+    outChannels.clear();
+    outCategories.clear();
+    outCategories.push_back("Todos");
+    std::size_t start = 0;
+    while (start < payload.size()) {
+        std::size_t end = payload.find('\n', start);
+        if (end == std::string::npos) end = payload.size();
+        std::string line = payload.substr(start, end - start);
+        if (!line.empty() && f3nix_str_back(line) == '\r') f3nix_str_pop_back(line);
+        if (!line.empty()) {
+            std::vector<std::string> parts;
+            std::size_t pos = 0;
+            while (pos <= line.size()) {
+                std::size_t bar = line.find('|', pos);
+                if (bar == std::string::npos) { parts.push_back(line.substr(pos)); break; }
+                parts.push_back(line.substr(pos, bar - pos));
+                pos = bar + 1;
+            }
+            if (parts.size() >= 6 && !parts[0].empty()) {
+                FenixUI::FenixTVChannel ch;
+                ch.id = parts[0];
+                ch.name = parts[1];
+                ch.category = parts[2];
+                ch.status = parts[3];
+                ch.description = parts[4];
+                ch.streamUrl = parts[5];
+                outChannels.push_back(ch);
+                if (!ch.category.empty()) {
+                    bool exists = false;
+                    for (std::size_t ci = 0; ci < outCategories.size(); ++ci) {
+                        if (outCategories[ci] == ch.category) { exists = true; break; }
+                    }
+                    if (!exists) outCategories.push_back(ch.category);
+                }
+            }
+        }
+        start = end + 1;
+    }
+}
+
 static void FetchFenixTVChannels(FenixUI::FenixTVState& tv, const FenixConfig::Settings& settings) {
     tv.allChannels.clear();
     tv.categories.clear();
@@ -189,41 +232,7 @@ static void FetchFenixTVChannels(FenixUI::FenixTVState& tv, const FenixConfig::S
     std::string payload;
     if (client.FetchText("/api/tv/channels", payload) && !payload.empty()) {
         tv.online = true;
-        std::size_t start = 0;
-        while (start < payload.size()) {
-            std::size_t end = payload.find('\n', start);
-            if (end == std::string::npos) end = payload.size();
-            std::string line = payload.substr(start, end - start);
-            if (!line.empty() && f3nix_str_back(line) == '\r') f3nix_str_pop_back(line);
-            if (!line.empty()) {
-                std::vector<std::string> parts;
-                std::size_t pos = 0;
-                while (pos <= line.size()) {
-                    std::size_t bar = line.find('|', pos);
-                    if (bar == std::string::npos) { parts.push_back(line.substr(pos)); break; }
-                    parts.push_back(line.substr(pos, bar - pos));
-                    pos = bar + 1;
-                }
-                if (parts.size() >= 6 && !parts[0].empty()) {
-                    FenixUI::FenixTVChannel ch;
-                    ch.id = parts[0];
-                    ch.name = parts[1];
-                    ch.category = parts[2];
-                    ch.status = parts[3];
-                    ch.description = parts[4];
-                    ch.streamUrl = parts[5];
-                    tv.allChannels.push_back(ch);
-                    if (!ch.category.empty()) {
-                        bool exists = false;
-                        for (std::size_t ci = 0; ci < tv.categories.size(); ++ci) {
-                            if (tv.categories[ci] == ch.category) { exists = true; break; }
-                        }
-                        if (!exists) tv.categories.push_back(ch.category);
-                    }
-                }
-            }
-            start = end + 1;
-        }
+        ParseFenixTVPayload(payload, tv.allChannels, tv.categories);
         tv.statusMessage = "Selecione um canal e pressione A para assistir.";
     } else {
         tv.statusMessage = "VPS F3NIX TV offline. Verifique sua conexao de rede.";
@@ -231,6 +240,121 @@ static void FetchFenixTVChannels(FenixUI::FenixTVState& tv, const FenixConfig::S
     tv.activeCategoryIndex = 0;
     RefreshFenixTVFilter(tv);
 }
+
+#ifdef _XBOX
+static CRITICAL_SECTION g_asyncCatalogCs;
+static bool g_asyncCatalogCsInit = false;
+static bool g_tvFetchBusy = false;
+static bool g_tvFetchReady = false;
+static bool g_pendingTvOnline = false;
+static std::string g_pendingTvStatus;
+static std::vector<FenixUI::FenixTVChannel> g_pendingTvChannels;
+static std::vector<std::string> g_pendingTvCategories;
+
+static bool g_storeFetchBusy = false;
+static bool g_storeFetchReady = false;
+static std::vector<FenixStore::StorePackage> g_pendingStorePackages;
+
+static void EnsureAsyncCatalogCs() {
+    if (!g_asyncCatalogCsInit) {
+        InitializeCriticalSection(&g_asyncCatalogCs);
+        g_asyncCatalogCsInit = true;
+    }
+}
+
+static DWORD WINAPI TvCatalogFetchThreadProc(LPVOID param) {
+    FenixCloud::CloudConfig* cfg = static_cast<FenixCloud::CloudConfig*>(param);
+    std::vector<FenixUI::FenixTVChannel> chs;
+    std::vector<std::string> cats;
+    cats.push_back("Todos");
+    bool online = false;
+    std::string statusMsg;
+
+    FenixCloud::Client client(*cfg);
+    delete cfg;
+    std::string payload;
+    if (client.FetchText("/api/tv/channels", payload) && !payload.empty()) {
+        online = true;
+        ParseFenixTVPayload(payload, chs, cats);
+        statusMsg = "Selecione um canal e pressione A para assistir.";
+    } else {
+        statusMsg = "VPS F3NIX TV offline. Verifique sua conexao de rede.";
+    }
+
+    EnterCriticalSection(&g_asyncCatalogCs);
+    g_pendingTvChannels.swap(chs);
+    g_pendingTvCategories.swap(cats);
+    g_pendingTvOnline = online;
+    g_pendingTvStatus = statusMsg;
+    g_tvFetchReady = true;
+    g_tvFetchBusy = false;
+    LeaveCriticalSection(&g_asyncCatalogCs);
+    return 0;
+}
+
+static DWORD WINAPI StoreCatalogFetchThreadProc(LPVOID param) {
+    FenixCloud::CloudConfig* cfg = static_cast<FenixCloud::CloudConfig*>(param);
+    std::vector<FenixStore::StorePackage> pkgs = FenixStore::FetchCatalog(*cfg);
+    delete cfg;
+
+    EnterCriticalSection(&g_asyncCatalogCs);
+    g_pendingStorePackages.swap(pkgs);
+    g_storeFetchReady = true;
+    g_storeFetchBusy = false;
+    LeaveCriticalSection(&g_asyncCatalogCs);
+    return 0;
+}
+
+static void StartAsyncTvFetch(FenixUI::FenixTVState& tv, const FenixConfig::Settings& settings) {
+    EnsureAsyncCatalogCs();
+    EnterCriticalSection(&g_asyncCatalogCs);
+    if (g_tvFetchBusy) {
+        LeaveCriticalSection(&g_asyncCatalogCs);
+        return;
+    }
+    g_tvFetchBusy = true;
+    LeaveCriticalSection(&g_asyncCatalogCs);
+
+    if (tv.allChannels.empty()) {
+        tv.statusMessage = "Carregando canais F3NIX TV...";
+    }
+    FenixCloud::CloudConfig* cfg = new FenixCloud::CloudConfig(BuildCloudConfig(settings));
+    HANDLE h = CreateThread(NULL, 0, TvCatalogFetchThreadProc, cfg, 0, NULL);
+    if (h) {
+        CloseHandle(h);
+    } else {
+        delete cfg;
+        EnterCriticalSection(&g_asyncCatalogCs);
+        g_tvFetchBusy = false;
+        LeaveCriticalSection(&g_asyncCatalogCs);
+    }
+}
+
+static void StartAsyncStoreFetch(FenixUI::StoreScreenState& ss, const FenixConfig::Settings& settings) {
+    EnsureAsyncCatalogCs();
+    EnterCriticalSection(&g_asyncCatalogCs);
+    if (g_storeFetchBusy) {
+        LeaveCriticalSection(&g_asyncCatalogCs);
+        return;
+    }
+    g_storeFetchBusy = true;
+    LeaveCriticalSection(&g_asyncCatalogCs);
+
+    if (ss.allPackages.empty()) {
+        ss.statusMessage = "Carregando catalogo da loja...";
+    }
+    FenixCloud::CloudConfig* cfg = new FenixCloud::CloudConfig(BuildCloudConfig(settings));
+    HANDLE h = CreateThread(NULL, 0, StoreCatalogFetchThreadProc, cfg, 0, NULL);
+    if (h) {
+        CloseHandle(h);
+    } else {
+        delete cfg;
+        EnterCriticalSection(&g_asyncCatalogCs);
+        g_storeFetchBusy = false;
+        LeaveCriticalSection(&g_asyncCatalogCs);
+    }
+}
+#endif
 
 struct FenixTVPlayerTask {
     FenixCloud::CloudConfig cfg;
@@ -1117,6 +1241,46 @@ int main() {
         if (state.optBtnPressFrames > 0)  state.optBtnPressFrames--;
         if (state.fenixTV.osdFrames > 0)  state.fenixTV.osdFrames--;
         FenixAchievements::TickPopup(state.achievementToast);
+#ifdef _XBOX
+        if (g_asyncCatalogCsInit) {
+            bool tvDone = false;
+            bool storeDone = false;
+            EnterCriticalSection(&g_asyncCatalogCs);
+            if (g_tvFetchReady) {
+                state.fenixTV.allChannels.swap(g_pendingTvChannels);
+                state.fenixTV.categories.swap(g_pendingTvCategories);
+                state.fenixTV.online = g_pendingTvOnline;
+                state.fenixTV.statusMessage = g_pendingTvStatus;
+                g_tvFetchReady = false;
+                tvDone = true;
+            }
+            if (g_storeFetchReady) {
+                state.storeScreen.allPackages.swap(g_pendingStorePackages);
+                g_storeFetchReady = false;
+                storeDone = true;
+            }
+            LeaveCriticalSection(&g_asyncCatalogCs);
+            if (tvDone) {
+                if (state.fenixTV.activeCategoryIndex >= static_cast<int>(state.fenixTV.categories.size())) {
+                    state.fenixTV.activeCategoryIndex = 0;
+                }
+                RefreshFenixTVFilter(state.fenixTV);
+            }
+            if (storeDone) {
+                BuildStoreRows(state.storeScreen, state.games);
+                state.storeScreen.statusMessage.clear();
+                FenixCloud::CloudConfig storeCfg = BuildCloudConfig(state.settings);
+                if (storeCfg.enabled && !storeCfg.host.empty() && !state.storeScreen.allPackages.empty()) {
+                    StoreArtFetchTask* artTask = new StoreArtFetchTask();
+                    artTask->cfg = storeCfg;
+                    artTask->pkgs = state.storeScreen.allPackages;
+                    HANDLE hArt = CreateThread(NULL, 0, StoreArtFetchThreadProc, artTask, 0, NULL);
+                    if (hArt) CloseHandle(hArt);
+                    else delete artTask;
+                }
+            }
+        }
+#endif
 
         // Remote screen navigation helper (GET http://<xbox>:9999/api/nav/<screen>)
         std::string remoteNav = FenixWebAPI::PopRemoteNavRequest();
@@ -1674,10 +1838,8 @@ int main() {
                         if (h) CloseHandle(h);
                         else { delete t; st.taskRunning = false; st.taskDone = true; st.taskSuccess = false; st.taskDetail = "Erro ao iniciar servico."; }
                     } else if (st.categoryIndex == 2 && st.selectedIndex == 2) {
-                        state.storeScreen.allPackages = FenixStore::FetchCatalog(BuildCloudConfig(state.settings));
-                        BuildStoreRows(state.storeScreen, state.games);
-                        state.storeScreen.statusMessage.clear();
                         state.activeScreen = FenixUI::Screen::Store;
+                        StartAsyncStoreFetch(state.storeScreen, state.settings);
                     } else if (st.categoryIndex == 3 && st.selectedIndex == 0) {
                         state.settings.ftpEnabled = !state.settings.ftpEnabled;
                         FenixConfig::Save(state.settings);
@@ -1933,7 +2095,7 @@ int main() {
                         RefreshFenixTVFilter(tv);
                     }
                 } else if (pressed & XINPUT_GAMEPAD_Y) {
-                    FetchFenixTVChannels(tv, state.settings);
+                    StartAsyncTvFetch(tv, state.settings);
                 } else if (pressed & XINPUT_GAMEPAD_A) {
                     if (total > 0 && tv.selectedIndex < total) {
                         LaunchFenixTVChannel(tv, state.settings, tv.allChannels[tv.filteredIndices[tv.selectedIndex]]);
@@ -2114,22 +2276,11 @@ int main() {
                     }
                     if (pressed & XINPUT_GAMEPAD_A) {
                         if (state.quickStripIndex == 0) {
-                            FenixCloud::CloudConfig storeCfg = BuildCloudConfig(state.settings);
-                            state.storeScreen.allPackages = FenixStore::FetchCatalog(storeCfg);
-                            BuildStoreRows(state.storeScreen, state.games);
-                            state.storeScreen.statusMessage.clear();
                             state.activeScreen = FenixUI::Screen::Store;
-                            if (storeCfg.enabled && !storeCfg.host.empty() && !state.storeScreen.allPackages.empty()) {
-                                StoreArtFetchTask* artTask = new StoreArtFetchTask();
-                                artTask->cfg = storeCfg;
-                                artTask->pkgs = state.storeScreen.allPackages;
-                                HANDLE hArt = CreateThread(NULL, 0, StoreArtFetchThreadProc, artTask, 0, NULL);
-                                if (hArt) CloseHandle(hArt);
-                                else delete artTask;
-                            }
+                            StartAsyncStoreFetch(state.storeScreen, state.settings);
                         } else if (state.quickStripIndex == 1) {
-                            FetchFenixTVChannels(state.fenixTV, state.settings);
                             state.activeScreen = FenixUI::Screen::FenixTV;
+                            StartAsyncTvFetch(state.fenixTV, state.settings);
                         } else if (state.quickStripIndex == 2) {
                             FenixOrbita::Launch();
                         } else if (state.quickStripIndex == 3) {

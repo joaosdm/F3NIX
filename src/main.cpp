@@ -1008,7 +1008,11 @@ int main() {
     bool needsRescan = state.games.empty();
     bool hasAnyCachedRom = false;
     for (std::size_t i = 0; !needsRescan && i < state.games.size(); ++i) {
-        if (state.games[i].isRomEntry) hasAnyCachedRom = true;
+        if (state.games[i].isRomEntry) {
+            hasAnyCachedRom = true;
+            if (state.games[i].title.find("Game Track") != std::string::npos) needsRescan = true;
+            if (i > 0 && state.games[i - 1].isRomEntry && state.games[i].title == state.games[i - 1].title) needsRescan = true;
+        }
         if (state.games[i].titleId == "FFFE07D1" || state.games[i].titleId == "FFFE07D2" ||
             state.games[i].title.find("Progress Cache") != std::string::npos ||
             state.games[i].title.find('_') != std::string::npos ||
@@ -1121,6 +1125,25 @@ int main() {
             static DWORD nextRepeatTick = 0;
             static DWORD snapHoldStart = 0;
             static DWORD snapCooldownUntil = 0;
+            static bool prevLt = false;
+            static bool prevRt = false;
+
+            bool curLt = (pad.Gamepad.bLeftTrigger > 120);
+            bool curRt = (pad.Gamepad.bRightTrigger > 120);
+            bool ltPressed = curLt && !prevLt;
+            bool rtPressed = curRt && !prevRt;
+            prevLt = curLt;
+            prevRt = curRt;
+
+            if ((ltPressed || rtPressed) && state.activeScreen == FenixUI::Screen::Home &&
+                state.activeCategory == FenixScanner::Category::AppsAndEmus &&
+                state.emulatorGroups.size() > 1) {
+                int ng = static_cast<int>(state.emulatorGroups.size());
+                state.activeEmulatorGroup = rtPressed
+                    ? ((state.activeEmulatorGroup + 1) % ng)
+                    : ((state.activeEmulatorGroup + ng - 1) % ng);
+                RefreshFiltered(state);
+            }
 
             // Secret global screenshot shortcut: hold LB + RB for 1.2s -> notifies PC listener (UDP 47991)
             const WORD kSnapCombo = XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER;
@@ -1775,23 +1798,33 @@ int main() {
                         tv.speedIndex = (tv.speedIndex + 1) % 3;
                     } else if (pressed & XINPUT_GAMEPAD_DPAD_LEFT) {
                         tv.speedIndex = (tv.speedIndex + 2) % 3;
-                    } else if ((pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) && total > 0) {
+                    } else if (((pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) || (pressed & XINPUT_GAMEPAD_DPAD_DOWN)) && total > 0) {
                         tv.selectedIndex = (tv.selectedIndex + 1) % total;
                         const FenixUI::FenixTVChannel& nextCh = tv.allChannels[tv.filteredIndices[tv.selectedIndex]];
                         tv.playingChannelId = nextCh.id;
                         tv.playingChannelName = nextCh.name;
+                        tv.osdFrames = 240;
                         tv.frameSeq = 0;
                         FenixTvAudio::SwitchChannel(nextCh.id);
-                    } else if ((pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) && total > 0) {
+                    } else if (((pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) || (pressed & XINPUT_GAMEPAD_DPAD_UP)) && total > 0) {
                         tv.selectedIndex = (tv.selectedIndex + total - 1) % total;
                         const FenixUI::FenixTVChannel& prevCh = tv.allChannels[tv.filteredIndices[tv.selectedIndex]];
                         tv.playingChannelId = prevCh.id;
                         tv.playingChannelName = prevCh.name;
+                        tv.osdFrames = 240;
                         tv.frameSeq = 0;
                         FenixTvAudio::SwitchChannel(prevCh.id);
                     }
                 } else if (pressed & XINPUT_GAMEPAD_B) {
                     state.activeScreen = FenixUI::Screen::Home;
+                } else if (pressed & XINPUT_GAMEPAD_X) {
+                    if (total > 0 && tv.selectedIndex < total) {
+                        FenixUI::FenixTVChannel& ch = tv.allChannels[tv.filteredIndices[tv.selectedIndex]];
+                        ch.favorite = !ch.favorite;
+                        tv.statusMessage = ch.favorite
+                            ? ("Adicionado aos favoritos: " + ch.name)
+                            : ("Removido dos favoritos: " + ch.name);
+                    }
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
                     if (total > 0 && tv.selectedIndex + 1 < total) {
                         tv.selectedIndex++;

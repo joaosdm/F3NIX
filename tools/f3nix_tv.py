@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-F3NIX TV — Free Legal Brazilian Portuguese Live Channels & Free Movies Proxy
+F3NIX TV — Free Legal Brazilian Portuguêse Live Channels & Free Movies Proxy
 
-Curated 100% free & legal channels in Portuguese (BR):
+Curated 100% free & legal channels in Portuguêse (BR):
   - Esportes (CazeTV, GE TV, TNT Sports BR, Desimpedidos)
   - Filmes Gratis (Pluto TV Cine Sucessos, Adrenalina Pura, Terror, Suspense, Comedia, Drama, Crime, Familia, Classicos, Bang Bang + NetMovies Oficial)
   - Animes (Naruto BR, One Piece BR, Pluto TV Anime, Anime Acao, South Park)
   - Series (CSI Miami, NCIS, Star Trek TNG, Kenan & Kel, MasterChef, MacGyver, Comedy Central)
-  - Infantil (Avatar, Bob Esponja, Nickelodeon Classico, Nickelodeon Toons)
+  - Infantil (Avatar, Bob Esponja, Nickelodeon Clássico, Nickelodeon Toons)
   - Noticias (CNN Brasil, Jovem Pan News, SBT News, Record News, Band Jornalismo, BM&C News, Canal UOL)
   - Musica & Documentarios (MTV Biggest Pop, MTV Classic, MTV Rocks, NatureTime, Pluto Animais, Pluto Aliens, NASA Live)
 """
@@ -24,23 +24,23 @@ TV_CHANNELS = [
     {
         "id": "pluto_sucessos",
         "name": "Pluto TV Cine Sucessos",
-        "category": "Filmes Gratis",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-5f120e94a5714d00074576a1.m3u8",
         "type": "hls",
         "description": "Grandes sucessos do cinema 24h dublados/legendados gratuitamente pela Pluto TV Brasil.",
     },
     {
         "id": "pluto_adrenalina",
-        "name": "Adrenalina Pura TV (Acao)",
-        "category": "Filmes Gratis",
+        "name": "Adrenalina Pura TV (Ação)",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-61b790b985706b00072cb797.m3u8",
         "type": "hls",
-        "description": "Filmes de acao, thriller e adrenalina 24h gratuitos em Portugues pela Pluto TV Brasil.",
+        "description": "Filmes de ação, thriller e adrenalina 24h gratuitos em Português pela Pluto TV Brasil.",
     },
     {
         "id": "pluto_terror",
         "name": "Pluto TV Cine Terror",
-        "category": "Filmes Gratis",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-5f12111c9e6c2c00078ef3bb.m3u8",
         "type": "hls",
         "description": "Maratona 24h de filmes de terror e horror gratuitos pela Pluto TV Brasil.",
@@ -48,23 +48,23 @@ TV_CHANNELS = [
     {
         "id": "pluto_suspense",
         "name": "Pluto TV Filmes Suspense",
-        "category": "Filmes Gratis",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-5f171d3442a0500007362f22.m3u8",
         "type": "hls",
-        "description": "Filmes de suspense, misterio e investigacao 24h gratuitos em Portugues.",
+        "description": "Filmes de suspense, mistério e investigação 24h gratuitos em Português.",
     },
     {
         "id": "pluto_comedia",
-        "name": "Pluto TV Cine Comedia",
-        "category": "Filmes Gratis",
+        "name": "Pluto TV Cine Comédia",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-5f12101f0b12f00007844c7c.m3u8",
         "type": "hls",
-        "description": "Comedias classicas e modernas 24h gratuitamente pela Pluto TV Brasil.",
+        "description": "Comédias clássicas e modernas 24h gratuitamente pela Pluto TV Brasil.",
     },
     {
         "id": "pluto_drama",
         "name": "Pluto TV Cine Drama",
-        "category": "Filmes Gratis",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-5f1210d14ae1f80007bafb1d.m3u8",
         "type": "hls",
         "description": "Dramas premiados e historias marcantes 24h gratuitos pela Pluto TV Brasil.",
@@ -72,15 +72,15 @@ TV_CHANNELS = [
     {
         "id": "pluto_crime",
         "name": "Pluto TV Cine Crime",
-        "category": "Filmes Gratis",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-6479ff764f5ba5000878dfe2.m3u8",
         "type": "hls",
-        "description": "Filmes policiais, mafias e thrillers criminais 24h gratuitos em Portugues.",
+        "description": "Filmes policiais, mafias e thrillers criminais 24h gratuitos em Português.",
     },
     {
         "id": "pluto_familia",
-        "name": "Pluto TV Cine Familia",
-        "category": "Filmes Gratis",
+        "name": "Pluto TV Cine Família",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-5f171f032cd22e0007f17f3d.m3u8",
         "type": "hls",
         "description": "Filmes leves e aventuras para toda a familia 24h gratuitamente pela Pluto TV.",
@@ -89,11 +89,11 @@ TV_CHANNELS = [
     # ---- ESPORTES (Ao vivo em horarios de transmissao no YouTube) ----
     {
         "id": "cazetv",
-        "name": "CazeTV (Ao Vivo)",
+        "name": "CazéTV (Ao Vivo)",
         "category": "Esportes",
         "source": "https://www.youtube.com/@CazeTV/live",
         "type": "ytdlp",
-        "description": "Transmissoes esportivas ao vivo, futebol, campeonatos e resenha gratuita no YouTube.",
+        "description": "Transmissões esportivas ao vivo, futebol, campeonatos e resenha gratuita no YouTube.",
     },
     {
         "id": "getv",
@@ -117,20 +117,20 @@ TV_CHANNELS = [
         "category": "Esportes",
         "source": "https://www.youtube.com/@desimpedidos/live",
         "type": "ytdlp",
-        "description": "Futebol, entretenimento esportivo e transmissoes ao vivo em Portugues no YouTube.",
+        "description": "Futebol, entretenimento esportivo e transmissões ao vivo em Português no YouTube.",
     },
     {
         "id": "pluto_classicos",
-        "name": "Pluto TV Cine Classicos",
-        "category": "Filmes Gratis",
+        "name": "Pluto TV Cine Clássicos",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-5fa1612a669ba0000702017b.m3u8",
         "type": "hls",
-        "description": "Classicos inesqueciveis do cinema mundial 24h gratuitos em Portugues.",
+        "description": "Clássicos inesquecíveis do cinema mundial 24h gratuitos em Português.",
     },
     {
         "id": "pluto_bangbang",
         "name": "Pluto TV Bang Bang",
-        "category": "Filmes Gratis",
+        "category": "Filmes Grátis",
         "source": "https://jmp2.uk/plu-663b9dc7cb3ea10008f1a0ce.m3u8",
         "type": "hls",
         "description": "Faroestes classicos (estilo Red Dead!) 24h gratuitos pela Pluto TV Brasil.",
@@ -138,10 +138,10 @@ TV_CHANNELS = [
     {
         "id": "netmovies_br",
         "name": "NetMovies Oficial (YouTube)",
-        "category": "Filmes Gratis",
+        "category": "Filmes Grátis",
         "source": "https://www.youtube.com/@NetMovies/live",
         "type": "ytdlp",
-        "description": "Filmes completos dublados em Portugues 100% oficiais e gratuitos no YouTube.",
+        "description": "Filmes completos dublados em Português 100% oficiais e gratuitos no YouTube.",
     },
 
     # ---- ANIMES ----
@@ -151,7 +151,7 @@ TV_CHANNELS = [
         "category": "Animes",
         "source": "https://jmp2.uk/plu-5f6df5a173d7340007c559f7.m3u8",
         "type": "hls",
-        "description": "Canal oficial gratuito 24h de Naruto em Portugues na Pluto TV Brasil.",
+        "description": "Canal oficial gratuito 24h de Naruto em Português na Pluto TV Brasil.",
     },
     {
         "id": "pluto_onepiece",
@@ -159,7 +159,7 @@ TV_CHANNELS = [
         "category": "Animes",
         "source": "https://jmp2.uk/plu-624b1c8d4321e200073ee421.m3u8",
         "type": "hls",
-        "description": "Maratona oficial gratuita 24h de One Piece em Portugues na Pluto TV Brasil.",
+        "description": "Maratona oficial gratuita 24h de One Piece em Português na Pluto TV Brasil.",
     },
     {
         "id": "pluto_anime",
@@ -171,11 +171,11 @@ TV_CHANNELS = [
     },
     {
         "id": "pluto_anime_acao",
-        "name": "Pluto TV Anime Acao",
+        "name": "Pluto TV Anime Ação",
         "category": "Animes",
         "source": "https://jmp2.uk/plu-604b79c558393100078faeef.m3u8",
         "type": "hls",
-        "description": "Batalhas epicas e animes de acao 24h gratuitos em Portugues.",
+        "description": "Batalhas epicas e animes de acao 24h gratuitos em Português.",
     },
     {
         "id": "pluto_southpark",
@@ -190,39 +190,39 @@ TV_CHANNELS = [
     {
         "id": "pluto_csi",
         "name": "CSI: Miami Brasil",
-        "category": "Series",
+        "category": "Séries",
         "source": "https://jmp2.uk/plu-63eb9c5351f5d000085e8d7e.m3u8",
         "type": "hls",
-        "description": "Investigacoes policiais de CSI: Miami 24h gratuitas em Portugues.",
+        "description": "Investigacoes policiais de CSI: Miami 24h gratuitas em Português.",
     },
     {
         "id": "pluto_ncis",
         "name": "NCIS Brasil",
-        "category": "Series",
+        "category": "Séries",
         "source": "https://jmp2.uk/plu-63eb9fdda995710008991c54.m3u8",
         "type": "hls",
-        "description": "Serie policial NCIS 24h gratuita em Portugues pela Pluto TV Brasil.",
+        "description": "Serie policial NCIS 24h gratuita em Português pela Pluto TV Brasil.",
     },
     {
         "id": "pluto_startrek",
         "name": "Jornada nas Estrelas: A Nova Geracao",
-        "category": "Series",
+        "category": "Séries",
         "source": "https://jmp2.uk/plu-69162ad79505d0f3b1ebf07d.m3u8",
         "type": "hls",
-        "description": "Classico da ficcao cientifica Star Trek: TNG 24h gratuito em Portugues.",
+        "description": "Classico da ficcao cientifica Star Trek: TNG 24h gratuito em Português.",
     },
     {
         "id": "pluto_kenankel",
         "name": "Kenan & Kel Brasil",
-        "category": "Series",
+        "category": "Séries",
         "source": "https://jmp2.uk/plu-5ffcc5130fd98c0007f2e216.m3u8",
         "type": "hls",
-        "description": "Comedia classica dos anos 90 Kenan & Kel 24h gratuita em Portugues.",
+        "description": "Comedia classica dos anos 90 Kenan & Kel 24h gratuita em Português.",
     },
     {
         "id": "pluto_masterchef",
         "name": "MasterChef Brasil",
-        "category": "Series",
+        "category": "Séries",
         "source": "https://jmp2.uk/plu-6077045b6031bd00078de127.m3u8",
         "type": "hls",
         "description": "Temporadas completas de MasterChef Brasil 24h gratuitas na Pluto TV.",
@@ -230,7 +230,7 @@ TV_CHANNELS = [
     {
         "id": "pluto_macgyver",
         "name": "MacGyver (Classico)",
-        "category": "Series",
+        "category": "Séries",
         "source": "https://jmp2.uk/plu-63eb9dc84e83e70008abea92.m3u8",
         "type": "hls",
         "description": "Aventuras classicas de MacGyver 24h gratuitas pela Pluto TV Brasil.",
@@ -238,10 +238,10 @@ TV_CHANNELS = [
     {
         "id": "pluto_comedycentral",
         "name": "Comedy Central Pluto TV",
-        "category": "Series",
+        "category": "Séries",
         "source": "https://jmp2.uk/plu-5f357e91b18f0b00073583d2.m3u8",
         "type": "hls",
-        "description": "Stand-up, series de humor e especiais 24h gratuitos em Portugues.",
+        "description": "Stand-up, series de humor e especiais 24h gratuitos em Português.",
     },
 
     # ---- INFANTIL ----
@@ -251,7 +251,7 @@ TV_CHANNELS = [
         "category": "Infantil",
         "source": "https://jmp2.uk/plu-6759eeb1bd523200083b4f29.m3u8",
         "type": "hls",
-        "description": "A saga completa de Avatar: A Lenda de Aang 24h gratuita em Portugues.",
+        "description": "A saga completa de Avatar: A Lenda de Aang 24h gratuita em Português.",
     },
     {
         "id": "pluto_bobesponja",
@@ -263,18 +263,18 @@ TV_CHANNELS = [
     },
     {
         "id": "pluto_nickclassico",
-        "name": "Nickelodeon Classico",
+        "name": "Nickelodeon Clássico",
         "category": "Infantil",
         "source": "https://jmp2.uk/plu-6824ce10c5d53e1351ceb8d1.m3u8",
         "type": "hls",
-        "description": "Desenhos retro inesqueciveis da Nickelodeon 24h gratuitos em Portugues.",
+        "description": "Desenhos retro inesqueciveis da Nickelodeon 24h gratuitos em Português.",
     },
 
     # ---- NOTICIAS ----
     {
         "id": "cnnbrasil",
         "name": "CNN Brasil",
-        "category": "Noticias",
+        "category": "Notícias",
         "source": "https://www.youtube.com/@CNNbrasil/live",
         "type": "ytdlp",
         "description": "Jornalismo ao vivo 24 horas do Brasil e do mundo gratuitamente no YouTube.",
@@ -282,7 +282,7 @@ TV_CHANNELS = [
     {
         "id": "jpnews",
         "name": "Jovem Pan News",
-        "category": "Noticias",
+        "category": "Notícias",
         "source": "https://www.youtube.com/@jovempannews/live",
         "type": "ytdlp",
         "description": "Noticias, analises e programas ao vivo 24h gratuitamente no YouTube.",
@@ -290,7 +290,7 @@ TV_CHANNELS = [
     {
         "id": "sbtnews",
         "name": "SBT News",
-        "category": "Noticias",
+        "category": "Notícias",
         "source": "https://www.youtube.com/@SBTNews/live",
         "type": "ytdlp",
         "description": "Telejornais e coberturas ao vivo do SBT gratuitos no YouTube.",
@@ -298,7 +298,7 @@ TV_CHANNELS = [
     {
         "id": "recordnews",
         "name": "Record News",
-        "category": "Noticias",
+        "category": "Notícias",
         "source": "https://www.youtube.com/@RecordNews/live",
         "type": "ytdlp",
         "description": "Sinal ao vivo 24h da Record News gratuito no YouTube.",
@@ -306,7 +306,7 @@ TV_CHANNELS = [
     {
         "id": "bandjornalismo",
         "name": "Band Jornalismo",
-        "category": "Noticias",
+        "category": "Notícias",
         "source": "https://www.youtube.com/@BandJornalismo/live",
         "type": "ytdlp",
         "description": "Programacao jornalistica ao vivo da Band gratuita no YouTube.",
@@ -314,15 +314,15 @@ TV_CHANNELS = [
     {
         "id": "pluto_bmcnews",
         "name": "BM&C News (Economia)",
-        "category": "Noticias",
+        "category": "Notícias",
         "source": "https://jmp2.uk/plu-666c9c60a7efd40008f552f0.m3u8",
         "type": "hls",
-        "description": "Economia, mercado financeiro e noticias ao vivo 24h em Portugues.",
+        "description": "Economia, mercado financeiro e noticias ao vivo 24h em Português.",
     },
     {
         "id": "pluto_uol",
         "name": "Canal UOL (Ao Vivo)",
-        "category": "Noticias",
+        "category": "Notícias",
         "source": "https://jmp2.uk/plu-64b9370b409629000802d32b.m3u8",
         "type": "hls",
         "description": "Programas ao vivo, noticias, esportes e debates do UOL gratuitos.",
@@ -332,7 +332,7 @@ TV_CHANNELS = [
     {
         "id": "pluto_mtvpop",
         "name": "MTV Biggest Pop Brasil",
-        "category": "Musica",
+        "category": "Música",
         "source": "https://jmp2.uk/plu-6047fbdbbb776a0007e7f2ff.m3u8",
         "type": "hls",
         "description": "Clipes musicais dos maiores sucessos do Pop 24h gratuitos pela Pluto TV.",
@@ -340,7 +340,7 @@ TV_CHANNELS = [
     {
         "id": "pluto_mtvclassic",
         "name": "MTV Classic Brasil",
-        "category": "Musica",
+        "category": "Música",
         "source": "https://jmp2.uk/plu-66a01dcb8561260008b0a41d.m3u8",
         "type": "hls",
         "description": "Clipes classicos dos anos 80, 90 e 2000 24h gratuitos na Pluto TV.",
@@ -348,7 +348,7 @@ TV_CHANNELS = [
     {
         "id": "pluto_mtvrocks",
         "name": "MTV Rocks Brasil",
-        "category": "Musica",
+        "category": "Música",
         "source": "https://jmp2.uk/plu-66a01e07d2d50d0008100d6a.m3u8",
         "type": "hls",
         "description": "Rock classico, alternativo e indie 24h gratuitos pela Pluto TV.",
@@ -356,23 +356,23 @@ TV_CHANNELS = [
     {
         "id": "pluto_nature",
         "name": "NatureTime Brasil",
-        "category": "Documentarios",
+        "category": "Documentários",
         "source": "https://jmp2.uk/plu-681ba2ad93d3d19bcab47433.m3u8",
         "type": "hls",
-        "description": "Documentarios de natureza e vida selvagem em HD dublados em Portugues.",
+        "description": "Documentarios de natureza e vida selvagem em HD dublados em Português.",
     },
     {
         "id": "pluto_aliens",
-        "name": "Pluto TV Aliens & Misterios",
-        "category": "Documentarios",
+        "name": "Pluto TV Aliens & Mistérios",
+        "category": "Documentários",
         "source": "https://jmp2.uk/plu-6806d65e84f24b70109485fa.m3u8",
         "type": "hls",
-        "description": "Documentarios sobre misterios do universo, ovnis e historia antiga.",
+        "description": "Documentarios sobre mistérios do universo, ovnis e historia antiga.",
     },
     {
         "id": "nasatv",
-        "name": "NASA Live (Espaco HD)",
-        "category": "Documentarios",
+        "name": "NASA Live (Espaço HD)",
+        "category": "Documentários",
         "source": "https://www.youtube.com/@NASA/live",
         "type": "ytdlp",
         "description": "Transmissao ao vivo oficial da Estacao Espacial Internacional e missoes da NASA.",

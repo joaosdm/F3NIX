@@ -214,14 +214,14 @@ void FontRenderer::DrawText(float x, float y, const std::string& rawText, uint32
         if (idx != 0) {
             int col = idx % kAtlasCols;
             int row = idx / kAtlasCols;
-            // Half-texel inset prevents bleeding from neighboring glyphs at 720p
-            float u0 = col * invCols + 0.0005f;
-            float v0 = row * invRows + 0.0006f;
-            float u1 = (col + 1) * invCols - 0.0005f;
-            float v1 = (row + 1) * invRows - 0.0006f;
+            // Generous 2-texel UV inset + D3D9 -0.5f half-texel screen offset eliminates 1px bleeding!
+            float u0 = col * invCols + 0.0020f;
+            float v0 = row * invRows + 0.0024f;
+            float u1 = (col + 1) * invCols - 0.0020f;
+            float v1 = (row + 1) * invRows - 0.0024f;
 
-            float gx = curX - (cellPx - advPx) * 0.5f;
-            float gy = y - emPx * 0.24f;
+            float gx = std::floor(curX - (cellPx - advPx) * 0.5f) - 0.5f;
+            float gy = std::floor(y - emPx * 0.24f) - 0.5f;
             D3DCOLOR dcol = static_cast<D3DCOLOR>(color);
 
             AtlasGlyphVertex vtx0 = { gx,          gy,          dcol, u0, v0 };
@@ -306,14 +306,19 @@ void FontRenderer::DrawXboxButtonGlyph(float cx, float cy, float radius, XboxBut
         return;
     }
 
-    // Clean pill badge for LB / RB / LT / RT / D-Pad
+    // Clean pill badge for LB / RB / LT / RT / LB/RB / LT/RT / D-Pad
     if (btn == XboxButton::LB || btn == XboxButton::RB || btn == XboxButton::LT ||
-        btn == XboxButton::RT || btn == XboxButton::DPad) {
-        const char* lbl = (btn == XboxButton::LB) ? "LB" :
-                          (btn == XboxButton::RB) ? "RB" :
-                          (btn == XboxButton::LT) ? "LT" :
-                          (btn == XboxButton::RT) ? "RT" : "+";
-        float pw = (btn == XboxButton::DPad) ? (radius * 2.2f) : (radius * 2.9f);
+        btn == XboxButton::RT || btn == XboxButton::DPad ||
+        btn == XboxButton::LBRB || btn == XboxButton::LTRT) {
+        const char* lbl = (btn == XboxButton::LB)   ? "LB" :
+                          (btn == XboxButton::RB)   ? "RB" :
+                          (btn == XboxButton::LT)   ? "LT" :
+                          (btn == XboxButton::RT)   ? "RT" :
+                          (btn == XboxButton::LBRB) ? "LB / RB" :
+                          (btn == XboxButton::LTRT) ? "LT / RT" : "+";
+        float pw = (btn == XboxButton::DPad) ? (radius * 2.2f) :
+                   (btn == XboxButton::LBRB || btn == XboxButton::LTRT) ? (radius * 5.8f) :
+                   (radius * 2.9f);
         float ph = radius * 1.85f;
         DrawQuadSimple(m_device, cx - pw * 0.5f - 1.0f, cy - ph * 0.5f - 1.0f, pw + 2.0f, ph + 2.0f, 0x44C8D6E5);
         DrawQuadSimple(m_device, cx - pw * 0.5f, cy - ph * 0.5f, pw, ph, 0xE01E293B);

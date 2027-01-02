@@ -111,15 +111,14 @@ def render_atlas(weight: str, font_path: str, out_png: Path):
         advances.append(adv / float(FONT_PX))
 
         if ch.strip():
-            # Draw centered horizontally inside 64x64 cell, aligned to shared baseline
+            # Draw centered horizontally inside 64x64 cell with >= 5px safe padding on all edges
+            # to completely eliminate texture bleeding under bilinear filtering on Xbox 360 D3D9!
             bbox = use_font.getbbox(ch, anchor="ls")
-            gw = bbox[2] - bbox[0]
             gx = cx + (CELL - adv) * 0.5
-            # Keep inside cell bounds
-            if gx + bbox[0] < cx + 2:
-                gx = cx + 2 - bbox[0]
-            if gx + bbox[2] > cx + CELL - 2:
-                gx = cx + CELL - 2 - bbox[2]
+            if gx + bbox[0] < cx + 5:
+                gx = cx + 5 - bbox[0]
+            if gx + bbox[2] > cx + CELL - 5:
+                gx = cx + CELL - 5 - bbox[2]
             gy = cy + baseline_y
             draw.text((gx, gy), ch, font=use_font, fill=(255, 255, 255, 255), anchor="ls")
 

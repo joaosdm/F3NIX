@@ -180,6 +180,29 @@ std::vector<std::string> ListRoms(const EmulatorProfile& emu) {
 #endif
 
     std::sort(roms.begin(), roms.end());
+
+    // Deduplicate .bin/.img/.iso entries whenever a matching .cue exists (prevents Bomberman/Metal Slug/Simpsons duplicates!)
+    std::set<std::string> cueStems;
+    for (size_t i = 0; i < roms.size(); ++i) {
+        std::string low = ToLower(roms[i]);
+        if (low.size() > 4 && low.substr(low.size() - 4) == ".cue") {
+            cueStems.insert(low.substr(0, low.size() - 4));
+        }
+    }
+    if (!cueStems.empty()) {
+        std::vector<std::string> dedup;
+        dedup.reserve(roms.size());
+        for (size_t i = 0; i < roms.size(); ++i) {
+            std::string low = ToLower(roms[i]);
+            bool isBinLike = (low.size() > 4) &&
+                (low.substr(low.size() - 4) == ".bin" || low.substr(low.size() - 4) == ".img");
+            if (isBinLike && cueStems.find(low.substr(0, low.size() - 4)) != cueStems.end()) {
+                continue;
+            }
+            dedup.push_back(roms[i]);
+        }
+        roms.swap(dedup);
+    }
     return roms;
 }
 

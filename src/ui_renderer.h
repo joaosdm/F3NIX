@@ -39,6 +39,9 @@ struct FenixTVChannel {
     std::string status;
     std::string description;
     std::string streamUrl;
+    bool favorite;
+
+    FenixTVChannel() : favorite(false) {}
 };
 
 struct FenixTVState {

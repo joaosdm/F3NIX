@@ -413,18 +413,20 @@ struct FooterPrompt {
 static void DrawFooterBar(const FooterPrompt* items, int count, float y = FenixTheme::FOOTER_BAR_Y) {
     float x = FenixTheme::MARGIN_X;
     for (int i = 0; i < count; ++i) {
+        bool extraWide = (items[i].btn == FenixFont::XboxButton::LBRB ||
+                          items[i].btn == FenixFont::XboxButton::LTRT);
         bool wideGlyph = (items[i].btn == FenixFont::XboxButton::LB ||
                           items[i].btn == FenixFont::XboxButton::RB ||
                           items[i].btn == FenixFont::XboxButton::LT ||
                           items[i].btn == FenixFont::XboxButton::RT);
-        float glyphOffset = wideGlyph ? 18.0f : 11.0f;
+        float glyphOffset = extraWide ? 32.0f : (wideGlyph ? 18.0f : 11.0f);
         SetColorPipeline();
         g_fonts.DrawXboxButtonGlyph(x + glyphOffset, y + 9.0f, 10.5f, items[i].btn);
-        float textX = x + (wideGlyph ? 40.0f : 28.0f);
+        float textX = x + (extraWide ? 70.0f : (wideGlyph ? 40.0f : 28.0f));
         g_fonts.DrawText(textX, y, items[i].label, FenixTheme::COLOR_TEXT_SECONDARY,
                          FenixTheme::FONT_SM, FenixFont::FontWeight::Medium);
         float tw = g_fonts.MeasureTextWidth(items[i].label, FenixTheme::FONT_SM, FenixFont::FontWeight::Medium);
-        x = textX + tw + 30.0f;
+        x = textX + tw + 28.0f;
     }
 }
 
@@ -931,9 +933,9 @@ static void RenderCloudBrowserScreen(const AppState& state) {
 
         g_fonts.DrawText(px + 28.0f, py + 70.0f, "Bem-vindo ao F3NIX Cloud",
                          FenixTheme::COLOR_TEXT_PRIMARY, FenixTheme::FONT_TITLE, FenixFont::FontWeight::Bold);
-        g_fonts.DrawText(px + 28.0f, py + 116.0f, "Conecte sua própria nuvem (Google Drive, PC ou NAS) para baixar",
+        g_fonts.DrawText(px + 28.0f, py + 116.0f, "Conecte sua própria nuvem (Google Drive, PC ou NAS)",
                          FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY, FenixFont::FontWeight::Regular);
-        g_fonts.DrawText(px + 28.0f, py + 144.0f, "jogos, sincronizar saves e enviar arquivos direto para o console.",
+        g_fonts.DrawText(px + 28.0f, py + 144.0f, "para baixar jogos, sincronizar saves e enviar arquivos.",
                          FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY, FenixFont::FontWeight::Regular);
 
         DrawRect(px + 28.0f, py + 188.0f, leftW - 56.0f, 1.0f, FenixTheme::COLOR_DIVIDER);
@@ -1413,9 +1415,9 @@ static void RenderSettingsScreen(const AppState& state) {
     }
 
     static const FooterPrompt kSetFooter[3] = {
-        { FenixFont::XboxButton::A,  "Selecionar" },
-        { FenixFont::XboxButton::LB, "Categoria" },
-        { FenixFont::XboxButton::B,  "Voltar" }
+        { FenixFont::XboxButton::A,    "Selecionar" },
+        { FenixFont::XboxButton::LBRB, "Categoria" },
+        { FenixFont::XboxButton::B,    "Voltar" }
     };
     DrawFooterBar(kSetFooter, 3);
 
@@ -1620,9 +1622,11 @@ static void RenderStoreScreen(const AppState& state) {
         }
     }
 
-    // Top Bar
+    // Top Bar (exact dynamic spacing — zero Store100% collision!)
     g_fonts.DrawText(px, 16.0f, "F3NIX Store", FenixTheme::COLOR_TEXT_PRIMARY, 1.16f, FenixFont::FontWeight::Bold);
-    g_fonts.DrawText(px + 154.0f, 22.0f, "100% Open Source & Grátis", FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM, FenixFont::FontWeight::Regular);
+    float storeTitleW = g_fonts.MeasureTextWidth("F3NIX Store", 1.16f, FenixFont::FontWeight::Bold);
+    g_fonts.DrawText(px + storeTitleW + 14.0f, 21.0f, "•  100% Open Source & Grátis",
+                     FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_SM, FenixFont::FontWeight::Regular);
     IDirect3DTexture9* wm = TryLoadCachedFile("game:\\Assets\\f3nix_wordmark.png");
     if (wm) {
         DrawTexturedRect(FenixTheme::SCREEN_W - 42.0f - 102.0f, 18.0f, 102.0f, 27.0f, wm);
@@ -1656,13 +1660,13 @@ static void RenderStoreScreen(const AppState& state) {
             : "Pacote oficial open-source do ecossistema F3NIX com instalação em 1 clique.";
         DrawWrappedText2Lines(px, 168.0f, desc, FenixTheme::COLOR_TEXT_SECONDARY, 0.84f, 60, 22.0f);
 
-        // Dynamic Auto-Width Netflix Hero CTAs
+        // Dynamic Auto-Width Netflix Hero CTAs (no competing focus ring — card in shelf holds focus!)
         float ctaW = DrawActionPill(px, 224.0f, 168.0f, 46.0f,
-                                    FenixFont::XboxButton::X,
-                                    installed ? "Atualizar" : "Instalar", true, true);
+                                    FenixFont::XboxButton::A,
+                                    installed ? "Jogar" : "Detalhes", true, false);
         DrawActionPill(px + ctaW + 14.0f, 224.0f, 152.0f, 46.0f,
-                       FenixFont::XboxButton::A,
-                       installed ? "Jogar" : "Detalhes", false, false);
+                       FenixFont::XboxButton::X,
+                       installed ? "Atualizar" : "Instalar", false, false);
     } else {
         DrawEmptyState(px, 90.0f, pw, 160.0f, FenixI18n::Tr(FenixI18n::Key::StoreEmpty), "");
     }
@@ -1977,19 +1981,18 @@ static void RenderFenixTVScreen(const AppState& state) {
             bx += bw2 + 10.0f;
             DrawBadge(bx, FenixTheme::SCREEN_H - 64.0f, 0.0f, 24.0f, "ÁUDIO PT-BR", 0xCC1A2232, 0xFF86EFAC);
 
-            // Right-side graphical quick prompts
+            // Right-side graphical quick prompts (including Up/Down Zapping!)
             static const FooterPrompt kOsdPrompts[4] = {
-                { FenixFont::XboxButton::A,  "Pausar" },
-                { FenixFont::XboxButton::LB, "Trocar Canal" },
-                { FenixFont::XboxButton::Y,  "Qualidade" },
-                { FenixFont::XboxButton::B,  "Voltar" }
+                { FenixFont::XboxButton::DPad, "Trocar Canal" },
+                { FenixFont::XboxButton::A,    "Pausar" },
+                { FenixFont::XboxButton::Y,    "Qualidade" },
+                { FenixFont::XboxButton::B,    "Voltar" }
             };
-            float ox = px + pw - 530.0f;
+            float ox = px + pw - 540.0f;
             for (int p = 0; p < 4; ++p) {
-                bool wide = (kOsdPrompts[p].btn == FenixFont::XboxButton::LB);
                 SetColorPipeline();
-                g_fonts.DrawXboxButtonGlyph(ox + (wide ? 16.0f : 10.0f), FenixTheme::SCREEN_H - 72.0f, 10.0f, kOsdPrompts[p].btn);
-                float tx = ox + (wide ? 36.0f : 26.0f);
+                g_fonts.DrawXboxButtonGlyph(ox + 10.0f, FenixTheme::SCREEN_H - 72.0f, 10.0f, kOsdPrompts[p].btn);
+                float tx = ox + 26.0f;
                 g_fonts.DrawText(tx, FenixTheme::SCREEN_H - 81.0f, kOsdPrompts[p].label, FenixTheme::COLOR_TEXT_SECONDARY, 0.76f, FenixFont::FontWeight::Medium);
                 ox = tx + g_fonts.MeasureTextWidth(kOsdPrompts[p].label, 0.76f, FenixFont::FontWeight::Medium) + 22.0f;
             }
@@ -2070,8 +2073,11 @@ static void RenderFenixTVScreen(const AppState& state) {
             g_fonts.DrawText(px + 80.0f, ry + 36.0f, sub,
                              sel ? FenixTheme::COLOR_FOCUS : FenixTheme::COLOR_TEXT_SECONDARY, 0.74f, FenixFont::FontWeight::Regular);
 
-            // Live red dot on the right
-            DrawRoundedRect(px + leftW - 36.0f, ry + 28.0f, 8.0f, 8.0f, 4.0f, FenixTheme::COLOR_DANGER);
+            // Live red dot + gold star if favorited
+            if (ch.favorite) {
+                g_fonts.DrawText(px + leftW - 60.0f, ry + 20.0f, "★", FenixTheme::COLOR_WARNING, 0.92f, FenixFont::FontWeight::Bold);
+            }
+            DrawRoundedRect(px + leftW - 34.0f, ry + 28.0f, 8.0f, 8.0f, 4.0f, FenixTheme::COLOR_DANGER);
         }
     }
 
@@ -2104,25 +2110,35 @@ static void RenderFenixTVScreen(const AppState& state) {
                          "Categoria: " + active.category + "  •  Transmissão direta via F3NIX Proxy",
                          FenixTheme::COLOR_TEXT_SECONDARY, 0.76f, FenixFont::FontWeight::Regular);
 
-        // Synopsis (NO green instruction box!)
+        // Synopsis + Player Quick Tips Card (fills space cleanly!)
         std::string desc = !active.description.empty() ? active.description : "Canal aberto gratuito transmitido via F3NIX TV.";
-        DrawWrappedText2Lines(rightX + 24.0f, bodyY + 276.0f, desc, FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY, 50, 26.0f);
+        DrawWrappedText2Lines(rightX + 24.0f, bodyY + 266.0f, desc, FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY, 50, 26.0f);
 
-        // Expanded Action Buttons (Dynamic Auto-Width)
+        DrawRoundedRect(rightX + 24.0f, bodyY + 340.0f, rightW - 48.0f, 64.0f, 12.0f, 0x990D121D);
+        DrawRoundedRing(rightX + 24.0f, bodyY + 340.0f, rightW - 48.0f, 64.0f, 12.0f, 1.0f, FenixTheme::COLOR_BORDER_SUBTLE);
+        g_fonts.DrawText(rightX + 40.0f, bodyY + 352.0f, "Zapping Rápido no Player",
+                         FenixTheme::COLOR_FOCUS, 0.78f, FenixFont::FontWeight::Bold);
+        g_fonts.DrawText(rightX + 40.0f, bodyY + 376.0f, "Use Cima/Baixo ou LB/RB para trocar de canal sem sair do vídeo.",
+                         FenixTheme::COLOR_TEXT_SECONDARY, 0.74f, FenixFont::FontWeight::Regular);
+
+        // Expanded Action Buttons (Dynamic Auto-Width: Assistir + Favoritar + Atualizar)
         float actY = bodyY + bodyH - 80.0f;
         float aw1 = DrawActionPill(rightX + 24.0f, actY, 0.0f, 46.0f,
                                    FenixFont::XboxButton::A, "Assistir Agora", true, true);
-        DrawActionPill(rightX + 24.0f + aw1 + 14.0f, actY, 0.0f, 46.0f,
-                       FenixFont::XboxButton::Y, "Atualizar Canais", false, false);
+        float aw2 = DrawActionPill(rightX + 24.0f + aw1 + 12.0f, actY, 0.0f, 46.0f,
+                                   FenixFont::XboxButton::X, active.favorite ? "★ Favorito" : "Favoritar", false, false);
+        DrawActionPill(rightX + 24.0f + aw1 + aw2 + 24.0f, actY, 0.0f, 46.0f,
+                       FenixFont::XboxButton::Y, "Atualizar", false, false);
     }
 
-    static const FooterPrompt kTvFooter[4] = {
+    static const FooterPrompt kTvFooter[5] = {
         { FenixFont::XboxButton::DPad, "Canais" },
-        { FenixFont::XboxButton::LB,   "Categoria" },
+        { FenixFont::XboxButton::LBRB, "Categoria" },
+        { FenixFont::XboxButton::X,    "Favoritar" },
         { FenixFont::XboxButton::A,    "Assistir" },
         { FenixFont::XboxButton::B,    "Voltar" }
     };
-    DrawFooterBar(kTvFooter, 4);
+    DrawFooterBar(kTvFooter, 5);
 }
 
 #endif
@@ -2377,6 +2393,10 @@ void Renderer::RenderFrame(const AppState& state) {
                 }
                 DrawTexturedRectUV(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, g_activeBackdropTex, bu0, bv0, bu1, bv1);
             }
+            if (emusTab) {
+                // Extra 48% dark overlay over colorful retro gameplay backdrops so text stays 100% readable!
+                DrawRect(0.0f, 0.0f, FenixTheme::SCREEN_W, FenixTheme::SCREEN_H, 0x7A080A0F);
+            }
             DrawScrimOverlay();
         }
     }
@@ -2600,17 +2620,17 @@ void Renderer::RenderFrame(const AppState& state) {
     // --- 5. Unified Graphical FooterBar ---
     if (emusTab) {
         static const FooterPrompt kEmuFooter[4] = {
-            { FenixFont::XboxButton::LB, "Trocar aba" },
-            { FenixFont::XboxButton::Y,  "Trocar plataforma" },
-            { FenixFont::XboxButton::A,  "Jogar" },
-            { FenixFont::XboxButton::X,  "Opções" }
+            { FenixFont::XboxButton::LBRB, "Trocar aba" },
+            { FenixFont::XboxButton::LTRT, "Trocar plataforma" },
+            { FenixFont::XboxButton::A,    "Jogar" },
+            { FenixFont::XboxButton::X,    "Opções" }
         };
         DrawFooterBar(kEmuFooter, 4);
     } else {
         static const FooterPrompt kHomeFooter[4] = {
-            { FenixFont::XboxButton::LB, "Trocar aba" },
-            { FenixFont::XboxButton::A,  "Selecionar" },
-            { FenixFont::XboxButton::X,  "Opções" },
+            { FenixFont::XboxButton::LBRB, "Trocar aba" },
+            { FenixFont::XboxButton::A,    "Selecionar" },
+            { FenixFont::XboxButton::X,    "Opções" },
             { FenixFont::XboxButton::DPad, "Acesso rápido" }
         };
         DrawFooterBar(kHomeFooter, 4);

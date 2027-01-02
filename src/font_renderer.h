@@ -20,7 +20,9 @@ struct XboxButton {
         RB,
         LT,
         RT,
-        DPad
+        DPad,
+        LBRB,
+        LTRT
     };
 };
 

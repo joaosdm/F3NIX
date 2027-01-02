@@ -301,49 +301,64 @@ std::vector<RemoteEntry> Client::ListFolder(const std::string& remotePath) const
 
 bool Client::DownloadFile(const std::string& remotePath, const std::string& localPath, ProgressCallback cb) const {
 #ifdef _XBOX
-    SOCKET s = ConnectToBridge(m_cfg);
-    if (s == INVALID_SOCKET) return false;
-
     std::string urlPath = (remotePath.compare(0, 5, "/api/") == 0)
         ? remotePath
         : ("/api/download?path=" + remotePath);
-    std::string req = "GET " + urlPath + " HTTP/1.1\r\nHost: " + m_cfg.host + "\r\n" +
-                      BuildAuthHeader(m_cfg) + "Connection: close\r\n\r\n";
-    send(s, req.c_str(), static_cast<int>(req.size()), 0);
 
-    std::string headers;
-    std::vector<char> leftover;
-    if (!ReadHttpHeaders(s, headers, leftover)) {
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        if (attempt > 0) Sleep(700);
+        SOCKET s = ConnectToBridge(m_cfg);
+        if (s == INVALID_SOCKET) continue;
+
+        // Larger receive timeout (35s) for big Store packages over Wi-Fi / USB 2.0
+        DWORD dlTimeoutMs = 35000;
+        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&dlTimeoutMs), sizeof(dlTimeoutMs));
+
+        std::string req = "GET " + urlPath + " HTTP/1.1\r\nHost: " + m_cfg.host + "\r\n" +
+                          BuildAuthHeader(m_cfg) + "Connection: close\r\n\r\n";
+        if (send(s, req.c_str(), static_cast<int>(req.size()), 0) == SOCKET_ERROR) {
+            closesocket(s);
+            continue;
+        }
+
+        std::string headers;
+        std::vector<char> leftover;
+        if (!ReadHttpHeaders(s, headers, leftover)) {
+            closesocket(s);
+            continue;
+        }
+
+        uint64_t total = ParseContentLength(headers);
+        FILE* out = std::fopen(localPath.c_str(), "wb");
+        if (!out) {
+            closesocket(s);
+            return false;
+        }
+
+        uint64_t done = 0;
+        if (!leftover.empty()) {
+            std::fwrite(&leftover[0], 1, leftover.size(), out);
+            done += leftover.size();
+        }
+
+        std::vector<char> chunk(65536);
+        int n;
+        while ((n = recv(s, &chunk[0], static_cast<int>(chunk.size()), 0)) > 0) {
+            std::fwrite(&chunk[0], 1, static_cast<size_t>(n), out);
+            done += static_cast<uint64_t>(n);
+            if (cb && total > 0) {
+                cb(static_cast<float>(done) / static_cast<float>(total), done, total);
+            }
+        }
+
+        std::fclose(out);
         closesocket(s);
-        return false;
-    }
 
-    uint64_t total = ParseContentLength(headers);
-    FILE* out = std::fopen(localPath.c_str(), "wb");
-    if (!out) {
-        closesocket(s);
-        return false;
-    }
-
-    uint64_t done = 0;
-    if (!leftover.empty()) {
-        std::fwrite(&leftover[0], 1, leftover.size(), out);
-        done += leftover.size();
-    }
-
-    std::vector<char> chunk(65536);
-    int n;
-    while ((n = recv(s, &chunk[0], static_cast<int>(chunk.size()), 0)) > 0) {
-        std::fwrite(&chunk[0], 1, static_cast<size_t>(n), out);
-        done += static_cast<uint64_t>(n);
-        if (cb && total > 0) {
-            cb(static_cast<float>(done) / static_cast<float>(total), done, total);
+        if (total == 0 || done >= total) {
+            return true;
         }
     }
-
-    std::fclose(out);
-    closesocket(s);
-    return true;
+    return false;
 #else
     (void)remotePath; (void)localPath; (void)cb;
     return false;

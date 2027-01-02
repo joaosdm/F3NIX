@@ -89,6 +89,17 @@ static void ScanRomsRecursive(const std::string& dir,
         } else {
             if (HasSupportedExtension(name, exts)) {
                 std::string low = ToLower(name);
+                // Skip BIOS files and raw multi-track audio/data .bin splits (launch via .cue instead!)
+                if (low.find("scph") != std::string::npos ||
+                    low.find("bios") != std::string::npos ||
+                    low.find("track1") != std::string::npos ||
+                    low.find("track2") != std::string::npos ||
+                    low.find("track 1") != std::string::npos ||
+                    low.find("track 2") != std::string::npos ||
+                    (low.size() > 4 && low.substr(low.size() - 4) == ".bin" &&
+                     (low.find("game_track") != std::string::npos || low.find("(track ") != std::string::npos))) {
+                    continue;
+                }
                 if (seenLower.find(low) == seenLower.end()) {
                     seenLower.insert(low);
                     out.push_back(name);

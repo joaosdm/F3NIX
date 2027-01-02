@@ -33,6 +33,8 @@ static volatile bool g_running = false;
 static volatile bool g_paused = false;
 static volatile bool g_threadActive = false;
 static volatile uint32_t g_channelGen = 0;
+static uint8_t g_alignTail[4];
+static std::size_t g_alignTailLen = 0;
 static FenixCloud::CloudConfig g_cfg;
 static std::string g_channelId;
 
@@ -64,6 +66,7 @@ static void RingClear() {
     EnterCriticalSection(&g_ringCs);
     g_ringRead = 0;
     g_ringWrite = 0;
+    g_alignTailLen = 0;
     LeaveCriticalSection(&g_ringCs);
 }
 
@@ -73,14 +76,19 @@ static std::size_t RingAvailable() {
     return (w >= r) ? (w - r) : (RING_CAP - r + w);
 }
 
-static void RingPush(const uint8_t* data, std::size_t len) {
-    if (!data || len == 0 || !g_ringCsInit) return;
-    EnterCriticalSection(&g_ringCs);
-    std::size_t freeSpace = RING_CAP - 1 - RingAvailable();
+static void RingPushAligned4(const uint8_t* data, std::size_t len) {
+    // len MUST be a multiple of 4 (1 stereo 16-bit frame = 4 bytes)
+    if (len == 0) return;
+    std::size_t freeSpace = (RING_CAP - 4) - RingAvailable();
     if (len > freeSpace) {
-        // Drop oldest bytes to stay low-latency live
-        std::size_t drop = len - freeSpace;
-        g_ringRead = (g_ringRead + drop) % RING_CAP;
+        // Round drop UP to a multiple of 4 bytes so stereo 16-bit framing NEVER misaligns!
+        std::size_t drop = ((len - freeSpace) + 3u) & ~static_cast<std::size_t>(3u);
+        if (drop >= RING_CAP) {
+            g_ringRead = 0;
+            g_ringWrite = 0;
+        } else {
+            g_ringRead = (g_ringRead + drop) % RING_CAP;
+        }
     }
     std::size_t first = RING_CAP - g_ringWrite;
     if (first > len) first = len;
@@ -89,6 +97,37 @@ static void RingPush(const uint8_t* data, std::size_t len) {
         std::memcpy(g_ring, data + first, len - first);
     }
     g_ringWrite = (g_ringWrite + len) % RING_CAP;
+}
+
+static void RingPush(const uint8_t* data, std::size_t len) {
+    if (!data || len == 0 || !g_ringCsInit) return;
+    EnterCriticalSection(&g_ringCs);
+
+    // Complete any partial 4-byte stereo sample left over from previous TCP recv()
+    if (g_alignTailLen > 0) {
+        std::size_t need = 4 - g_alignTailLen;
+        if (len < need) {
+            std::memcpy(g_alignTail + g_alignTailLen, data, len);
+            g_alignTailLen += len;
+            LeaveCriticalSection(&g_ringCs);
+            return;
+        }
+        std::memcpy(g_alignTail + g_alignTailLen, data, need);
+        RingPushAligned4(g_alignTail, 4);
+        g_alignTailLen = 0;
+        data += need;
+        len -= need;
+    }
+
+    std::size_t alignedLen = len & ~static_cast<std::size_t>(3u);
+    if (alignedLen > 0) {
+        RingPushAligned4(data, alignedLen);
+    }
+    std::size_t rem = len - alignedLen;
+    if (rem > 0) {
+        std::memcpy(g_alignTail, data + alignedLen, rem);
+        g_alignTailLen = rem;
+    }
     LeaveCriticalSection(&g_ringCs);
 }
 
@@ -123,8 +162,12 @@ static void __cdecl AudioRenderCallback(void* /*ctx*/) {
             float* fl = g_planarFrame;
             float* fr = g_planarFrame + 256;
             for (int i = 0; i < 256; ++i) {
-                fl[i] = static_cast<float>(s[i * 2 + 0]) * invScale;
-                fr[i] = static_cast<float>(s[i * 2 + 1]) * invScale;
+                float l = static_cast<float>(s[i * 2 + 0]) * invScale;
+                float r = static_cast<float>(s[i * 2 + 1]) * invScale;
+                if (l > 0.95f) l = 0.95f; else if (l < -0.95f) l = -0.95f;
+                if (r > 0.95f) r = 0.95f; else if (r < -0.95f) r = -0.95f;
+                fl[i] = l;
+                fr[i] = r;
             }
         }
     }

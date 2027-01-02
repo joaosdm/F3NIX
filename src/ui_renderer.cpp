@@ -1888,7 +1888,15 @@ static std::string ChannelInitials(const std::string& name) {
     return out;
 }
 
-static void DrawChannelLogoBadge(float x, float y, float sz, const std::string& name, const std::string& cat) {
+static void DrawChannelLogoBadge(float x, float y, float sz, const std::string& id, const std::string& name, const std::string& cat) {
+    if (!id.empty()) {
+        IDirect3DTexture9* logoTex = TryLoadCachedFile("game:\\Assets\\tv\\" + id + ".jpg");
+        if (logoTex) {
+            DrawRoundedTexturedRect(x, y, sz, sz, 10.0f, logoTex, 0.0f, 0.0f, 1.0f, 1.0f, 0xFFFFFFFF);
+            DrawRoundedRing(x, y, sz, sz, 10.0f, 1.0f, 0x33FFFFFF);
+            return;
+        }
+    }
     D3DCOLOR bg = ChannelBrandColor(name, cat);
     DrawRoundedRect(x, y, sz, sz, 10.0f, bg);
     DrawRoundedRectGradient(x, y, sz, sz, 10.0f, 0x33FFFFFF, 0x44000000);
@@ -1955,7 +1963,7 @@ static void RenderFenixTVScreen(const AppState& state) {
             DrawRoundedRect(px, FenixTheme::SCREEN_H - 114.0f, pw, 84.0f, 16.0f, 0xD9080A0F);
             DrawRoundedRing(px, FenixTheme::SCREEN_H - 114.0f, pw, 84.0f, 16.0f, 1.0f, FenixTheme::COLOR_BORDER_SUBTLE);
 
-            DrawChannelLogoBadge(px + 18.0f, FenixTheme::SCREEN_H - 96.0f, 48.0f, tv.playingChannelName, "");
+            DrawChannelLogoBadge(px + 18.0f, FenixTheme::SCREEN_H - 96.0f, 48.0f, tv.playingChannelId, tv.playingChannelName, "");
             g_fonts.DrawText(px + 80.0f, FenixTheme::SCREEN_H - 98.0f, TruncateText(tv.playingChannelName, 30),
                              FenixTheme::COLOR_TEXT_PRIMARY, 1.06f, FenixFont::FontWeight::Bold);
 
@@ -2054,7 +2062,7 @@ static void RenderFenixTVScreen(const AppState& state) {
             if (sel) {
                 DrawFocusRing(px + 14.0f, ry, leftW - 28.0f, 64.0f, 10.0f, FenixTheme::COLOR_ACCENT_FENIX);
             }
-            DrawChannelLogoBadge(px + 24.0f, ry + 10.0f, 44.0f, ch.name, ch.category);
+            DrawChannelLogoBadge(px + 24.0f, ry + 10.0f, 44.0f, ch.id, ch.name, ch.category);
 
             g_fonts.DrawText(px + 80.0f, ry + 11.0f, TruncateText(ch.name, 26),
                              sel ? 0xFFFFFFFF : FenixTheme::COLOR_TEXT_PRIMARY, 0.90f, FenixFont::FontWeight::Bold);
@@ -2077,7 +2085,7 @@ static void RenderFenixTVScreen(const AppState& state) {
         DrawRoundedRectGradient(monX, monY, monW, monH, FenixTheme::RADIUS_MD, 0x44FF6A1A, 0xDD080A0F);
         DrawRoundedRing(monX, monY, monW, monH, FenixTheme::RADIUS_MD, 1.0f, FenixTheme::COLOR_BORDER_SUBTLE);
 
-        DrawChannelLogoBadge(monX + 22.0f, monY + 24.0f, 68.0f, active.name, active.category);
+        DrawChannelLogoBadge(monX + 22.0f, monY + 24.0f, 68.0f, active.id, active.name, active.category);
 
         float bx = monX + 108.0f;
         float w1 = DrawBadge(bx, monY + 26.0f, 0.0f, 24.0f, "AO VIVO", FenixTheme::COLOR_DANGER, 0xFFFFFFFF);

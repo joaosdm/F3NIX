@@ -67,7 +67,7 @@ struct FenixTVState {
     FenixTVState()
         : activeCategoryIndex(0), selectedIndex(0), scrollOffset(0), online(false),
           playerOpen(false), playerPaused(false), playerThreadRunning(false),
-          qualityIndex(1), speedIndex(0), subtitlesOn(true), audioTrackIndex(0),
+          qualityIndex(0), speedIndex(0), subtitlesOn(true), audioTrackIndex(0),
           osdFrames(0), frameSeq(0) {}
 };
 

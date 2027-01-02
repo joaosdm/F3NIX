@@ -65,9 +65,13 @@ static const float FONT_HERO        = 2.10f; // ~46px (Hero Game / Movie Titles)
 static const float HEADER_H         = 68.0f;
 static const float FOOTER_BAR_Y     = 670.0f;
 
-// Home PS5-style Top Carousel
-static const float TILE_IDLE_SIZE   = 88.0f;
-static const float TILE_FOCUS_SIZE  = 112.0f;
+// Home PS5-style Top Carousel (3:4 Vertical Game Boxart Cards)
+static const float TILE_IDLE_W      = 96.0f;
+static const float TILE_IDLE_H      = 128.0f;
+static const float TILE_FOCUS_W     = 122.0f;
+static const float TILE_FOCUS_H     = 162.0f;
+static const float TILE_IDLE_SIZE   = 96.0f;
+static const float TILE_FOCUS_SIZE  = 122.0f;
 static const float TILE_GAP         = 14.0f;
 
 // Home Compact Quick Access Strip

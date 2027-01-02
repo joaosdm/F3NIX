@@ -465,9 +465,10 @@ static void DrawGameTile(float x, float y, float w, float h, bool focused, IDire
             } else if (texAspect < dstAspect * 0.98f) {
                 float keepFrac = texAspect / dstAspect;
                 float vSpan = (v1 - v0);
+                // Upper bias (0.15 top / 0.85 bottom) preserves game titles & logos at the top of 2:3 posters
                 float totalTrim = vSpan * (1.0f - keepFrac);
-                v0 += totalTrim * 0.35f;
-                v1 -= totalTrim * 0.65f;
+                v0 += totalTrim * 0.15f;
+                v1 -= totalTrim * 0.85f;
             }
         }
         DrawRoundedTexturedRect(x, y, w, h, rad, coverTex, u0, v0, u1, v1, tint);
@@ -2505,13 +2506,13 @@ void Renderer::RenderFrame(const AppState& state) {
         int i = (state.selectedIndex + step) % totalGames;
         bool focused = (!state.focusQuickStrip) && (step == 0);
         float tileW = useSquareTiles
-            ? (focused ? FenixTheme::TILE_FOCUS_SIZE : FenixTheme::TILE_IDLE_SIZE)
+            ? (focused ? FenixTheme::TILE_FOCUS_W : FenixTheme::TILE_IDLE_W)
             : (focused ? 210.0f : 164.0f);
         float tileH = useSquareTiles
-            ? (focused ? FenixTheme::TILE_FOCUS_SIZE : FenixTheme::TILE_IDLE_SIZE)
+            ? (focused ? FenixTheme::TILE_FOCUS_H : FenixTheme::TILE_IDLE_H)
             : (focused ? 118.0f : 92.0f);
         if (curX + tileW > FenixTheme::SCREEN_W - FenixTheme::MARGIN_X + 12.0f) break;
-        float ty = focused ? rowBaseY : (rowBaseY + 12.0f);
+        float ty = focused ? rowBaseY : (rowBaseY + 17.0f);
         const FenixScanner::GameEntry& g = state.games[state.filteredIndices[i]];
 
         bool isWrapCover = false;
@@ -2537,8 +2538,8 @@ void Renderer::RenderFrame(const AppState& state) {
         curX += tileW + gap;
     }
 
-    // --- 3. Hero Section (y: 280..520px, left side — leaves right side open for artwork!) ---
-    const float heroY = emusTab ? 314.0f : 292.0f;
+    // --- 3. Hero Section (positioned cleanly below 162px 3:4 focused poster card) ---
+    const float heroY = emusTab ? 344.0f : 318.0f;
     if (!state.filteredIndices.empty()) {
         const FenixScanner::GameEntry& active = state.games[state.filteredIndices[state.selectedIndex]];
         std::string playKey = active.titleId.empty() ? active.title : active.titleId;

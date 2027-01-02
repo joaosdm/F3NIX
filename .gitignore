@@ -18,3 +18,4 @@ __pycache__/
 .font_cache/
 screenshots/
 .rom_art_cache/
+.game_art_fix/

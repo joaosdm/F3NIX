@@ -116,8 +116,9 @@ struct EmulatorHubState {
 };
 
 struct SettingsScreenState {
-    int categoryIndex; // 0=General, 1=Health, 2=Library, 3=Network&Cloud, 4=Security&About
+    int categoryIndex; // 0=General, 1=Health, 2=Library, 3=Network&Cloud, 4=Security&About, 5=Updates
     int selectedIndex;
+    bool focusInItems; // false = left sidebar categories, true = right pane items
     FenixDashlaunch::LaunchConfig launchCfg;
     std::string statusMessage;
 
@@ -130,7 +131,7 @@ struct SettingsScreenState {
     std::string taskDetail;
 
     SettingsScreenState()
-        : categoryIndex(0), selectedIndex(0),
+        : categoryIndex(0), selectedIndex(0), focusInItems(false),
           taskRunning(false), taskDone(false), taskSuccess(true), taskProgress(0.0f) {}
 };
 
@@ -187,12 +188,13 @@ struct StreamPlayState {
 
 struct UpdateModalState {
     bool open;
+    bool checking;
     bool installing;
     float progress;
     FenixUpdater::UpdateInfo info;
     std::string statusMessage;
 
-    UpdateModalState() : open(false), installing(false), progress(0.0f) {}
+    UpdateModalState() : open(false), checking(false), installing(false), progress(0.0f) {}
 };
 
 struct FenixPlayModalState {

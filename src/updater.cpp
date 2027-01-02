@@ -96,16 +96,25 @@ static bool ReadHttpHeader(SOCKET s, int& statusCode, uint64_t& contentLength, s
 }
 
 static uint32_t ComputeFileCrc32(FILE* f) {
+    static uint32_t table[256];
+    static bool tableInit = false;
+    if (!tableInit) {
+        for (uint32_t i = 0; i < 256; ++i) {
+            uint32_t c = i;
+            for (int b = 0; b < 8; ++b) {
+                c = (c & 1u) ? ((c >> 1) ^ 0xEDB88320u) : (c >> 1);
+            }
+            table[i] = c;
+        }
+        tableInit = true;
+    }
     uint32_t crc = 0xFFFFFFFFu;
-    unsigned char buf[16384];
+    unsigned char buf[65536];
     std::fseek(f, 0, SEEK_SET);
     std::size_t n;
     while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
         for (std::size_t i = 0; i < n; ++i) {
-            crc ^= static_cast<uint32_t>(buf[i]);
-            for (int b = 0; b < 8; ++b) {
-                crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
-            }
+            crc = table[(crc ^ buf[i]) & 0xFFu] ^ (crc >> 8);
         }
     }
     return ~crc;

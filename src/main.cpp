@@ -696,18 +696,32 @@ static FenixUI::UpdateModalState* g_activeUpdateModal = NULL;
 struct UpdateCheckTask {
     FenixCloud::CloudConfig cfg;
     FenixUI::UpdateModalState* modal;
+    bool autoPopup;
+    UpdateCheckTask() : modal(NULL), autoPopup(true) {}
 };
 
 static DWORD WINAPI UpdateCheckThreadProc(LPVOID param) {
     UpdateCheckTask* task = static_cast<UpdateCheckTask*>(param);
-    if (!task) return 0;
+    if (!task || !task->modal) {
+        delete task;
+        return 0;
+    }
+    task->modal->checking = true;
     FenixUpdater::UpdateInfo info;
     if (FenixUpdater::CheckForUpdate(task->cfg, info)) {
         task->modal->info = info;
         if (info.available) {
-            task->modal->open = true;
+            task->modal->statusMessage = "Atualizacao disponivel: v" + info.version;
+            if (task->autoPopup) {
+                task->modal->open = true;
+            }
+        } else {
+            task->modal->statusMessage = "Verificado com sucesso.";
         }
+    } else {
+        task->modal->statusMessage = "Nao foi possivel conectar ao servidor (" + task->cfg.host + ").";
     }
+    task->modal->checking = false;
     delete task;
     return 0;
 }
@@ -1783,21 +1797,43 @@ int main() {
                         st.taskDone = false;
                     }
                 } else if (pressed & XINPUT_GAMEPAD_B) {
-                    state.activeScreen = FenixUI::Screen::Home;
-                } else if (pressed & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_DPAD_LEFT)) {
+                    if (st.focusInItems) {
+                        st.focusInItems = false;
+                    } else {
+                        state.activeScreen = FenixUI::Screen::Home;
+                    }
+                } else if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) {
                     st.categoryIndex = (st.categoryIndex + 5) % 6;
                     st.selectedIndex = 0;
                     st.statusMessage.clear();
-                } else if (pressed & (XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_DPAD_RIGHT)) {
+                } else if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
                     st.categoryIndex = (st.categoryIndex + 1) % 6;
                     st.selectedIndex = 0;
                     st.statusMessage.clear();
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_LEFT) {
+                    st.focusInItems = false;
+                } else if (pressed & XINPUT_GAMEPAD_DPAD_RIGHT) {
+                    st.focusInItems = true;
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_DOWN) {
-                    st.selectedIndex = (st.selectedIndex + 1) % itemCount;
+                    if (st.focusInItems) {
+                        st.selectedIndex = (st.selectedIndex + 1) % itemCount;
+                    } else {
+                        st.categoryIndex = (st.categoryIndex + 1) % 6;
+                        st.selectedIndex = 0;
+                        st.statusMessage.clear();
+                    }
                 } else if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
-                    st.selectedIndex = (st.selectedIndex + itemCount - 1) % itemCount;
+                    if (st.focusInItems) {
+                        st.selectedIndex = (st.selectedIndex + itemCount - 1) % itemCount;
+                    } else {
+                        st.categoryIndex = (st.categoryIndex + 5) % 6;
+                        st.selectedIndex = 0;
+                        st.statusMessage.clear();
+                    }
                 } else if (pressed & XINPUT_GAMEPAD_A) {
-                    if (st.categoryIndex == 0 && st.selectedIndex == 0) {
+                    if (!st.focusInItems) {
+                        st.focusInItems = true;
+                    } else if (st.categoryIndex == 0 && st.selectedIndex == 0) {
                         FenixI18n::Language::Value nextLang = FenixI18n::CycleLanguage();
                         state.settings.language = FenixI18n::GetLanguageCode(nextLang);
                         FenixConfig::Save(state.settings);
@@ -1891,14 +1927,21 @@ int main() {
                                 state.updateModal.installing = false;
                                 state.updateModal.statusMessage = "Falha ao iniciar atualizacao";
                             }
-                        } else if (!state.updateModal.installing) {
-                            st.statusMessage = "Verificando atualizacoes...";
+                        } else if (!state.updateModal.installing && !state.updateModal.checking) {
+                            state.updateModal.checking = true;
+                            state.updateModal.statusMessage = "Verificando servidor F3NIX...";
+                            st.statusMessage.clear();
                             UpdateCheckTask* checkTask = new UpdateCheckTask();
                             checkTask->cfg = BuildCloudConfig(state.settings);
                             checkTask->modal = &state.updateModal;
+                            checkTask->autoPopup = false;
                             HANDLE hUpd = CreateThread(NULL, 0, UpdateCheckThreadProc, checkTask, 0, NULL);
                             if (hUpd) CloseHandle(hUpd);
-                            else delete checkTask;
+                            else {
+                                delete checkTask;
+                                state.updateModal.checking = false;
+                                state.updateModal.statusMessage = "Falha ao iniciar verificacao.";
+                            }
                         }
                     }
                 }

@@ -1334,7 +1334,8 @@ static void RenderSettingsScreen(const AppState& state) {
         float cy = sy + 18.0f + c * 56.0f;
         bool active = (c == st.categoryIndex);
         if (active) {
-            DrawRoundedRect(sx + 12.0f, cy, sw - 24.0f, 46.0f, FenixTheme::RADIUS_SM, FenixTheme::COLOR_SURFACE_FOCUS);
+            DrawRoundedRect(sx + 12.0f, cy, sw - 24.0f, 46.0f, FenixTheme::RADIUS_SM,
+                            st.focusInItems ? FenixTheme::COLOR_SURFACE_ALT : FenixTheme::COLOR_SURFACE_FOCUS);
             DrawFocusBarLeft(sx + 12.0f, cy + 8.0f, 30.0f);
         }
         IDirect3DTexture9* ic = TryLoadCachedFile(kSetIcons[c]);
@@ -1489,21 +1490,28 @@ static void RenderSettingsScreen(const AppState& state) {
                                static_cast<int>(um.progress * 100.0f));
                 g_fonts.DrawText(rowX + 20.0f, rowY + 154.0f, pctBuf, FenixTheme::COLOR_SUCCESS, FenixTheme::FONT_SM);
             } else {
-                DrawSettingsRow(rowX, rowY + 216.0f, rowW, st.selectedIndex == 0,
+                DrawSettingsRow(rowX, rowY + 216.0f, rowW, st.focusInItems && st.selectedIndex == 0,
                                 "Atualizar agora", "Baixa, aplica e instala automaticamente a atualizacao",
                                 false, false, "Instalar");
             }
         } else {
-            DrawRoundedRect(rowX, rowY, rowW, 130.0f, FenixTheme::RADIUS_SM, FenixTheme::COLOR_SURFACE_ALT);
-            g_fonts.DrawText(rowX + 20.0f, rowY + 22.0f, "Seu console esta atualizado",
-                             FenixTheme::COLOR_SUCCESS, FenixTheme::FONT_SUBTITLE, FenixFont::FontWeight::Bold);
+            DrawRoundedRect(rowX, rowY, rowW, 146.0f, FenixTheme::RADIUS_SM, FenixTheme::COLOR_SURFACE_ALT);
+            g_fonts.DrawText(rowX + 20.0f, rowY + 20.0f,
+                             um.checking ? "Verificando atualizacoes..." : "Seu console esta atualizado",
+                             um.checking ? FenixTheme::COLOR_FOCUS : FenixTheme::COLOR_SUCCESS,
+                             FenixTheme::FONT_SUBTITLE, FenixFont::FontWeight::Bold);
             std::string installedVer = um.info.version.empty() ? std::string(FenixUpdater::CURRENT_VERSION) : um.info.version;
-            g_fonts.DrawText(rowX + 20.0f, rowY + 62.0f,
+            g_fonts.DrawText(rowX + 20.0f, rowY + 58.0f,
                              "Versao mais recente instalada: v" + installedVer,
                              FenixTheme::COLOR_TEXT_SECONDARY, FenixTheme::FONT_BODY);
-            DrawSettingsRow(rowX, rowY + 150.0f, rowW, st.selectedIndex == 0,
-                            "Verificar atualizacoes", "Consulta o servidor F3NIX Cloud em busca de novas versoes",
-                            false, false, "Verificar");
+            if (!um.statusMessage.empty()) {
+                g_fonts.DrawText(rowX + 20.0f, rowY + 94.0f, TruncateText(um.statusMessage, 68),
+                                 FenixTheme::COLOR_TEXT_MUTED, FenixTheme::FONT_SM);
+            }
+            DrawSettingsRow(rowX, rowY + 166.0f, rowW, st.focusInItems && st.selectedIndex == 0,
+                            um.checking ? "Verificando..." : "Verificar atualizacoes",
+                            "Consulta o servidor F3NIX Cloud em busca de novas versoes",
+                            false, false, um.checking ? "..." : "Verificar");
         }
     }
 

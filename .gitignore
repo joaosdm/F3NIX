@@ -19,3 +19,7 @@ __pycache__/
 screenshots/
 .rom_art_cache/
 .game_art_fix/
+
+# Internal docs (keep only root README.md public)
+*.md
+!README.md
